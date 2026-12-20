@@ -1,0 +1,79 @@
+---
+title: AOT compilers
+type: concept
+summary: Ahead-of-time compilers turn JavaScript into native code, IL, bytecode or Wasm before it runs; they either accept a typed subset or ship a JavaScript runtime, and they give up eval and usually Proxy.
+tags: [converters, aot, transpiler, wasm, csharp, java, cpp]
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-wasm.md, raw/converters/js-to-go-rust.md]
+updated: 2026-12-20
+---
+
+# AOT compilers
+
+An ahead-of-time compiler takes JavaScript (or TypeScript) and produces something a target runtime can execute without a JavaScript parser: native code, LLVM IR, C, C++, .NET IL, JVM bytecode or WebAssembly. It is the approach that comes closest to "converting" JavaScript, and it is where most active converter work is happening.
+
+## Two kinds
+
+| | Typed-subset compilers | Full-language compilers with a runtime |
+|---|---|---|
+| Input | TypeScript or JavaScript whose types are statically known, or a documented feature list | Arbitrary JavaScript |
+| What it emits | Native code, LLVM IR, C++ or Wasm | Native code, C, IL, JVM bytecode or Wasm **plus a runtime library** |
+| Unsupported constructs | Rejected at build time, sometimes with a boxed "dynamic" fallback | Rare; `eval` is handled by an embedded interpreter or refused |
+| Examples | scriptc, Perry, tslang (TypeScriptCompiler), TypeScript2Cxx, geatsc, ts2c, NectarJS/Nerd | Static Hermes, Porffor, oseo, JROC, Rhino's `jsc`, Nashorn's bytecode compiler, GaltaJS, JS² |
+| Output a person would maintain? | Only for the small source-to-source tools (ts2c, jspp, JS-CMP) | No: JROC ships `JavaScriptRuntime.dll`; GaltaJS emits Java that calls its own runtime; Static Hermes's C is compiler IR |
+
+## What the active projects claim (as of 2026-12-20)
+
+| Project | Target | Status | Notes |
+|---|---|---|---|
+| Static Hermes (`shermes`) | C → native or Wasm via clang/LLVM | Active; native compilation labelled experimental | Full ES2015+ language; embedded interpreter for `eval` |
+| Porffor | JS → IR → C → native | Active, alpha | No runtime code generation; `Error.stack` has no frames; no documented Wasm target |
+| scriptc (Vercel Labs) | TS/JS → typed IR → LLVM IR | Active, experimental | Ships a `coverage` command because the compilable fraction varies per program |
+| Perry | TS/JS → LLVM → native | Active | Project claims a 97% pass rate on Node's test suite (unverified) |
+| oseo | JS/TS → native code | Active, early | Compiles every function ahead of time using type annotations as guarded hints |
+| tslang (TypeScriptCompiler) | TS → LLVM/MLIR | Active | TypeScript input with C/C++ interop |
+| JROC (formerly js2il) | JS → .NET IL | Active | Reports 96.82% of a pinned test262 corpus; `eval` unsupported |
+| YantraJS | JS → .NET IL | Active | Its README and `UNSUPPORTED.md` disagree on generators and `async`/`await` |
+| Rhino `jsc` | JS → JVM `.class` files | Active | Part of Rhino 1.9.3 |
+| GaltaJS | JS → Java source | Active, "prototyping library" | Claims zero failing test262 files in three modes (unverified) |
+| JS² (js2wasm) | JS/TS → WasmGC | Active, research prototype | Reports 88.1% on Test262; standalone with no host imports |
+| Jawsm | JS → Wasm GC | Dormant since 2025-04-06 | About 25% of Test262 per its README |
+
+## What they give up
+
+The same gaps appear across projects:
+
+- **Dynamic code.** `eval`, `new Function` and `node:vm`.
+- **Meta-programming.** `Proxy` and `Reflect` are missing in JS², a named gap in Perry, partial in Porffor.
+- **Weak references, shared memory, `Temporal`, full `Intl`, sloppy mode** — each missing in at least one project.
+- **Node.js and npm compatibility.** None of the typed-subset or Wasm AOT compilers has a Node library story; Porffor targets Node compatibility directly (28 of 50 core modules by its own count).
+- **A JIT.** Wasm has none, so AOT compilers speculate with type feedback and emit guards; none is complete.
+
+## When an AOT compiler is the right choice
+
+- You need a **native binary** or a **Wasm module** and the input is typed or small.
+- You need **deterministic execution** or a **hard sandbox boundary** (Javy, ComponentizeJS).
+- You need **JavaScript compiled to a Java-callable or .NET-callable artefact** and accept that it ties the output to its own runtime.
+
+When the input is arbitrary real-world JavaScript, the converter documents point to [embedding an engine](embedded-engines.md) instead.
+
+## Related pages
+
+- [Why JavaScript-to-X is hard](why-js-to-x-is-hard.md) — the semantic list these projects confront.
+- [Embedded engines](embedded-engines.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
+- [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
+- Source pages: [C/C++](../sources/js-to-c-cpp.md) · [C#](../sources/js-to-csharp.md) · [Java](../sources/js-to-java.md) · [WebAssembly](../sources/js-to-wasm.md)
+
+## Sources
+
+- [raw/converters/js-to-c-cpp.md §1, §3, §4](../../raw/converters/js-to-c-cpp.md) — Static Hermes, Porffor, scriptc, Perry, oseo, tslang, ts2c and the rest.
+- [raw/converters/js-to-csharp.md §1, §3.6, §4](../../raw/converters/js-to-csharp.md) — JROC, YantraJS, Jurassic, IronJS.
+- [raw/converters/js-to-java.md §1, §3, §4.1](../../raw/converters/js-to-java.md) — GaltaJS, Rhino `jsc`, Nashorn bytecode.
+- [raw/converters/js-to-wasm.md §1, §3, §6](../../raw/converters/js-to-wasm.md) — JS², Jawsm, Static Hermes, Porffor, Wasmnizer-ts.
+- [raw/converters/js-to-go-rust.md §1](../../raw/converters/js-to-go-rust.md) — Godzilla and ts2go as the near-absence of the approach in Go.
+
+## Unverified
+
+- Every conformance and performance figure is a project claim.
+- Static Hermes's GC and string internals, and its full flag set, were not verified.
+- Porffor's per-feature Test262 percentages were not transcribed; its overall pass rate is not published.
+- YantraJS's generator and `async` support is contradicted by its own documents.

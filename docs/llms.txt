@@ -1,0 +1,41 @@
+# JavaScript, C++ and C# specifications, and JavaScript converters — LLM wiki
+
+> A snapshot of 20 December 2026 in two parts: the structure of the ECMA-262, ISO/IEC 14882 and ECMA-334 specifications, and the state of JavaScript-to-other-language converters (C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua, WebAssembly). Twelve research documents in `raw/` are the read-only evidence; `wiki/` reorganises them into cross-linked pages without adding new facts. Nothing was built or benchmarked — every conformance figure is a project's own claim.
+
+Paths are relative to this file.
+
+## Start here
+
+- [SCHEMA.md](SCHEMA.md): the control document — layers, page format, citation rules, workflows (query, ingest, refresh, lint) and the rules for maintaining the wiki.
+- [wiki/index.md](wiki/index.md): one line per wiki page — read this first to find the page that answers a question.
+- [wiki/overview.md](wiki/overview.md): the five findings that hold across all of the research, and where to start reading.
+- [wiki/conventions.md](wiki/conventions.md): how pages cite raw documents and label project claims and unverified items.
+- [wiki/log.md](wiki/log.md): append-only journal of what changed, newest first.
+
+## Analyses
+
+- [wiki/analyses/spec-comparison.md](wiki/analyses/spec-comparison.md): how the three specifications differ in governance, writing style, citation, undefined behaviour, memory model and library boundary.
+- [wiki/analyses/spec-currency.md](wiki/analyses/spec-currency.md): which edition is current for each language, what is pending (C++26 ballot, ECMA-334 8th edition, ECMAScript 2027), and what to re-check.
+- [wiki/analyses/converter-landscape.md](wiki/analyses/converter-landscape.md): all seven converter targets in one table — entries, best source-to-source option, what dominates in practice.
+- [wiki/analyses/choosing-a-js-converter.md](wiki/analyses/choosing-a-js-converter.md): decision guide for embedding, AOT compiling or translating JavaScript into another language.
+
+## Raw research documents
+
+- [raw/README.md](raw/README.md): the original index of the twelve research documents.
+- [raw/javascript.md](raw/javascript.md): ECMA-262 — structure, notation, editions, boundaries.
+- [raw/cpp.md](raw/cpp.md): ISO/IEC 14882 — structure, notation, editions, the C++26 timeline.
+- [raw/csharp.md](raw/csharp.md): ECMA-334 — structure, notation, versions, the gap between standard and shipped language.
+- [raw/comparison.md](raw/comparison.md): the three specifications compared side by side.
+- [raw/converters/js-to-c-cpp.md](raw/converters/js-to-c-cpp.md): JavaScript to C, C++ and native code — 41 entries.
+- [raw/converters/js-to-csharp.md](raw/converters/js-to-csharp.md): JavaScript to C# and .NET — 26 entries plus 8 reverse.
+- [raw/converters/js-to-java.md](raw/converters/js-to-java.md): JavaScript to Java and the JVM — 19 entries plus 10 reverse.
+- [raw/converters/js-to-python-ruby.md](raw/converters/js-to-python-ruby.md): JavaScript to Python (18) and Ruby (9).
+- [raw/converters/js-to-go-rust.md](raw/converters/js-to-go-rust.md): JavaScript to Go (19) and Rust (14).
+- [raw/converters/js-to-php-lua.md](raw/converters/js-to-php-lua.md): JavaScript to PHP (14) and Lua (9 transpilers, 6 embeddings).
+- [raw/converters/js-to-wasm.md](raw/converters/js-to-wasm.md): JavaScript to WebAssembly — 17 implementations plus runtimes.
+
+## Optional
+
+- [wiki/index.md#sources](wiki/index.md#sources): one page per raw document, with headline findings and caveats.
+- [wiki/index.md#concepts](wiki/index.md#concepts): recurring ideas — how specifications are written, standardisation processes, Test262 and conformance claims, why JavaScript-to-X is hard, AOT compilers, embedded engines.
+- [wiki/index.md#entities](wiki/index.md#entities): specification bodies, standards documents, JavaScript engines.
