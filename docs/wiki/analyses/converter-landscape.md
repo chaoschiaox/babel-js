@@ -17,7 +17,7 @@ The seven converter documents, in one place. Scope: implementations that take Ja
 
 1. **Embedded engines and bindings.** The production answer everywhere. Real ECMAScript semantics; no source in the target language.
 2. **AOT compilers that ship a runtime** — Static Hermes, Porffor, JROC, Rhino's `jsc`, GaltaJS, JS². They produce native code, IL, bytecode, or source that is a thin layer over a JavaScript runtime, not code a person would maintain.
-3. **Subset transpilers** — ts2c, NectarJS/Nerd, js2php, CASTL, Godzilla. ES3/ES5-era subsets, mostly dormant; none handles Node.js APIs, `eval`, `Proxy` or dynamic `require`.
+3. **Subset transpilers** — ts2c, NectarJS/Nerd, js2php, CASTL, Godzilla. ES3/ES5-era subsets, mostly dormant; apart from CASTL (which bundles a Lua-compiled copy of itself plus Esprima for `eval()`/`Function()` and basic `--node` `require`), none handles Node.js APIs, `eval`, `Proxy` or dynamic `require`.
 
 The reason is the same in every document and is set out in [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md).
 
@@ -60,7 +60,7 @@ None of these is a path from modern JavaScript to maintainable target-language s
 | Approach | Active projects (2026-12-20) |
 |---|---|
 | Typed-subset AOT to native or Wasm | scriptc (Vercel Labs), Perry, tslang, TypeScript2Cxx, geatsc |
-| Full-language AOT with a runtime | Static Hermes (Meta), Porffor, oseo, JROC, JS² |
+| Full-language AOT (with a runtime or WasmGC) | Static Hermes (Meta), Porffor, oseo, JROC; JS² (standalone WasmGC, separate interpreter only for runtime `eval`) |
 | Pure-language engines with high claimed conformance | Ekuma, go-quickjs, goant (Go); Brimstone, Zipp (Rust); Monflabs Nashorn, GaltaJS (JVM) |
 | Engine-on-Wasm | Javy, ComponentizeJS + StarlingMonkey |
 | Bindings | Javet, ClearScript, rquickjs, rusty_v8, mozjs, QuickJS bindings |

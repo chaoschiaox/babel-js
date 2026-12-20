@@ -15,9 +15,9 @@ Covers implementations that take JavaScript (or a JavaScript/TypeScript-like lan
 
 17 implementations in three approaches:
 
-1. **Ship a real engine inside Wasm** (the dominant, production approach): Javy (QuickJS via `rquickjs`; used for Shopify Functions), ComponentizeJS + StarlingMonkey (SpiderMonkey compiled to Wasm, Wizer snapshot, WASI 0.2 component), quickjs-emscripten, wasm-jseval, wasmedge-quickjs, Extism's JS PDK.
-2. **AOT-compile JavaScript directly to Wasm**: JS² / js2wasm (Loopdive; WasmGC; standalone with no host imports), Jawsm, Static Hermes (via C and Emscripten, with an embedded interpreter for `eval`), Porffor (JS → IR → C; no documented Wasm target), Wasmnizer-ts, Speedy.js, Perry.
-3. **TypeScript-like languages that are not JavaScript**: AssemblyScript, Wasmnizer-ts, Walt. They require static types and have different semantics.
+1. **Ship a real engine inside Wasm** (8 entries; the dominant production approach): Javy (QuickJS via `rquickjs`; used for Shopify Functions), ComponentizeJS + StarlingMonkey (SpiderMonkey compiled to Wasm, Wizer snapshot, WASI 0.2 component), quickjs-emscripten, wasm-jseval, wasmedge-quickjs, Extism's JS PDK, QuickJS-ng (Wasm builds), and Boa (Wasm playground/target).
+2. **AOT-compile JavaScript/TypeScript to Wasm or C** (6 entries): JS² / js2wasm (Loopdive; WasmGC; standalone with no host imports), Jawsm, Static Hermes (via C and Emscripten, with an embedded interpreter for `eval`), Speedy.js, Perry, plus Porffor (JS → IR → C; included in the raw survey for comparison though it has no documented Wasm target).
+3. **TypeScript-like languages that are not JavaScript** (3 entries): AssemblyScript, Wasmnizer-ts, Walt. They require static types and have different semantics.
 
 Supporting tools and runtimes: Wizer, jco, Emscripten; Wasmtime, Wasmer, WasmEdge, WAMR, wasm3, wazero, Chicory, Extism.
 

@@ -11,6 +11,7 @@ Research snapshot: **20 December 2026**. Everything here was gathered from live 
 | [csharp.md](csharp.md) | The C# specification (ECMA-334) | The shipped language is C# 15 (November 2026), but the latest published standard is the 7th edition (C# 7, December 2023) and the public draft is a C# 14 alpha. |
 | [comparison.md](comparison.md) | The three specifications side by side | How they differ in currency, governance, writing style, type and memory models, and library boundary. |
 | [converters/](converters/) | JavaScript-to-other-language converters | Seven documents covering C/C++, C#, Java, Python and Ruby, Go and Rust, PHP and Lua, and WebAssembly. |
+| [formal-verification/](formal-verification/) | Formal verification of compilers, runtimes, semantics, and Rattle | Eighteen documents: six first-pass surveys, eight 2026 deep dives, and four Rattle + `babel` lane investigations. |
 
 ## The specification documents
 
@@ -41,19 +42,19 @@ Scope: implementations that take JavaScript as input and target another language
 
 1. **Embedded engines and bindings.** The production answer everywhere. You get real ECMAScript semantics; you do not get source in the target language.
 2. **AOT compilers that ship a runtime** — Static Hermes, Porffor, JROC, Rhino's `jsc`, GaltaJS. They produce IL, bytecode, or source that is a thin layer over a JavaScript runtime, not code a person would maintain.
-3. **Subset transpilers** — ts2c, NectarJS/Nerd, js2php, CASTL, Godzilla. They cover ES3/ES5-era subsets, are mostly dormant, and none handles Node.js APIs, `eval`, `Proxy` or dynamic `require`.
+3. **Subset transpilers** — ts2c, NectarJS/Nerd, js2php, CASTL, Godzilla. They cover ES3/ES5-era subsets and are mostly dormant; apart from CASTL (which implements `eval()`/`Function()` by bundling a Lua-compiled copy of itself plus Esprima and offers basic `--node` `require`), none handles Node.js APIs, `eval`, `Proxy` or dynamic `require`.
 
 The reasons are the same in every document: JavaScript's value model (doubles with `-0`/`NaN`, UTF-16 strings with lone surrogates, `BigInt`), prototype chains and property descriptors, closures over mutable bindings, exceptions that can be any value, the job queue and microtask ordering, garbage collection with cycles, and regular expressions that are not the target language's. A converter must either restrict the input to a typed subset or ship most of a JavaScript engine.
 
 ## How to read these documents
 
-- **Sources.** Every document lists the URLs it was built from. Dates, versions, licences and status were read from those pages on 20 December 2026.
+- **Sources.** Every primary research document (except `comparison.md`, which synthesises `javascript.md`, `cpp.md`, and `csharp.md`) lists the URLs or local repositories it was built from. Dates, versions, licences and status were read on 20 December 2026.
 - **Project claims.** Conformance figures (test262 percentages, benchmark tables) are the projects' own reports unless stated otherwise. No test suite or benchmark was run for this research.
 - **Unverified items.** Each document ends with an "Unverified / could not confirm" section listing what could not be checked and where sources disagree.
 - **Corrections applied during review.** Three points were corrected after the first draft: QuickJS is described as supporting ES2025 (per bellard.org/quickjs), not ES2020; C++26 is not published and its ballot history is recorded; and the ISO/IEC 14882-1/-2 library split is marked unverified.
 
-## Not done
+## Notes on scope when gathered
 
-- Nothing is committed to git; the files are untracked under `docs/`.
-- No implementation was built, run or benchmarked.
+- At the time these raw research documents were originally gathered, no implementation had yet been built; see the repository root (`sources/`, `docs/verification-plan/`) for the verified compiler implementation added afterward.
+- All 30 files under `docs/raw/` are tracked in git on `main`.
 - ISO catalogue pages (iso.org) refuse automated fetches; C++ edition facts come from isocpp.org, open-std.org, cppreference and the official ISO/IEC preview PDF.

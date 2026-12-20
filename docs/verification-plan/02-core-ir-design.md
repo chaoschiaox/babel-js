@@ -1,456 +1,138 @@
-# Core IR Design and Semantics
+# Structured `JS-MIR` Design, Operational Semantics, and Multi-Target Lowering
 
 **Date:** 2026-12-20  
-**Status:** Specification based on CompCert, CakeML, and CertiRocq precedents
+**Based on:** Anthropic Rattle MIR (`rattle/logic/semantics/language/src/Syntax.antt`), CakeML closure conversion, and `babel` canonical IR design
 
-## Purpose
+---
 
-The Core IR is a **small, formally defined intermediate language** that sits between the typed JavaScript subset and LLVM IR. It serves as the target for verified compiler passes.
+## 1. Architectural Role of `JS-MIR`
 
-**Research finding:** "CompCert's intermediate languages: 300-600 lines each, Clight 1,100 (2009 figures)."
+`JS-MIR` is the **single canonical, explicitly typed, structured intermediate representation** of `babel-js`. Taking direct inspiration from Rattle's MIR (`Syntax.antt`), `JS-MIR` deliberately **preserves structured control flow** (`If`, `While`, `Break`, `Continue`, `Seq`, `Return`) rather than shattering functions into unstructured `goto`/basic-block graphs:
 
-## Design Goals
+1. **Direct multi-target source emission:** Structured `If`/`While`/`Break`/`Continue` lowers 1-to-1 into clean, idiomatic **C++20** (`emit_cpp`) and **C# 13** (`emit_csharp`) without needing a decompiler/relooper pass (and without relying on the non-existent "LLVM C++/C# backend").
+2. **Inductive verification:** Both Lean 4 structural induction (`Complete.lean`, `DCE-Complete.lean`, `JsMirRefinement.lean`) and Z3 Floyd-Hoare verification conditions (`Z3_T01`–`Z3_T12`) operate directly over the structured syntax tree.
+3. **Explicit closures & monotonic heap:** Nested functions and mutable captured bindings are lowered via **closure conversion** into closed top-level `MirFunction`s plus explicit heap-allocated environment records stored in a Rattle-style **monotonic `BlockId` heap** (allocation IDs never reused).
 
-1. **Simple formal semantics** - Small-step operational semantics in ~400-600 lines
-2. **Explicit control flow** - No implicit conversions or coercions
-3. **Closure-converted** - All functions are closed (no free variables except globals)
-4. **A-normal form** - All subexpressions are atomic (variables or constants)
-5. **Explicitly typed** - Every expression has a type annotation
+---
 
-## Syntax (Lean 4 Style)
+## 2. `JS-MIR` Abstract Syntax (Matches `sources/src/ir/mod.rs`)
 
-```lean
--- Types
-inductive Ty where
-  | num    : Ty                      -- IEEE-754 double
-  | bool   : Ty                      -- Boolean
-  | str    : Ty                      -- String (heap pointer)
-  | unit   : Ty                      -- Unit (for statements)
-  | arr    : Ty → Ty                 -- Array<T>
-  | record : List (String × Ty) → Ty -- {f1: T1, f2: T2, ...}
-  | fn     : List Ty → Ty → Ty       -- (T1, T2, ...) → Tret
-  | ptr    : Ty → Ty                 -- Heap pointer to T
-
--- Atomic expressions (no computation)
-inductive Atom where
-  | var    : String → Atom            -- Variable reference
-  | numLit : Float → Atom             -- Number literal
-  | boolLit: Bool → Atom              -- true, false
-  | strLit : String → Atom            -- String literal
-  | unit   : Atom                     -- ()
-
--- Expressions (A-normal form)
-inductive Expr where
-  -- Primitives
-  | atom   : Atom → Expr
-  | binop  : BinOp → Atom → Atom → Expr
-  | unop   : UnOp → Atom → Expr
-  
-  -- Heap allocation
-  | alloc_arr : Atom → Atom → Expr    -- alloc_arr(length, init_value)
-  | alloc_rec : List (String × Atom) → Expr  -- {f1: v1, f2: v2}
-  | alloc_clo : Label → List Atom → Expr     -- Closure allocation
-  
-  -- Heap access
-  | arr_get   : Atom → Atom → Expr    -- arr[idx]
-  | arr_set   : Atom → Atom → Atom → Expr  -- arr[idx] := val
-  | arr_len   : Atom → Expr           -- arr.length
-  | rec_get   : Atom → String → Expr  -- record.field
-  | rec_set   : Atom → String → Atom → Expr
-  
-  -- Control
-  | call      : Atom → List Atom → Expr      -- Function call
-  | if_then_else : Atom → Block → Block → Expr
-
--- Binary operators
-inductive BinOp where
-  | add | sub | mul | div | mod         -- Arithmetic
-  | eq | ne | lt | le | gt | ge         -- Comparison
-  | and | or                            -- Logical
-  | bit_and | bit_or | bit_xor          -- Bitwise
-  | shl | shr | ushr                    -- Shifts
-
--- Unary operators  
-inductive UnOp where
-  | neg | not | bit_not
-
--- Statements
-inductive Stmt where
-  | let_bind : String → Ty → Expr → Stmt  -- let x: T = e
-  | seq      : List Stmt → Stmt            -- s1; s2; ...
-  | return   : Atom → Stmt                 -- return v
-  | while    : Atom → Block → Stmt         -- while (cond) { body }
-  | break    : Stmt
-  | continue : Stmt
-
--- Function definitions (closure-converted)
-structure FunDef where
-  name    : Label
-  params  : List (String × Ty)
-  ret_ty  : Ty
-  captures: List (String × Ty)  -- Captured environment
-  body    : Block
-
--- Program
-structure Program where
-  functions : List FunDef
-  entry     : Label  -- main function
-```
-
-## Example: JavaScript to Core IR
-
-### Input (Typed JavaScript)
-
-```typescript
-function makeCounter(init: number): () => number {
-  let count: number = init;
-  return (): number => {
-    count = count + 1;
-    return count;
-  };
+```rust
+pub enum MirType {
+    Num,                         // IEEE-754 binary64 (f64)
+    I32,                         // Signed 32-bit two's-complement integer
+    Bool,                        // Boolean
+    Str,                         // Immutable string
+    Unit,                        // Void / statement completion
+    Array(Box<MirType>),         // Heap BlockId -> homogeneous vector
+    Record(Vec<(String, MirType)>), // Heap BlockId -> typed field record
+    Closure { params: Vec<MirType>, ret: Box<MirType> },
 }
 
-let counter: () => number = makeCounter(0);
-let x: number = counter();
-```
-
-### Output (Core IR, pseudo-syntax)
-
-```
-// Closure-converted functions
-
-fun counter_inner [env: ptr record] (): num {
-  let count_ref: ptr record = rec_get(env, "count_cell");
-  let old: num = rec_get(count_ref, "value");
-  let new: num = add(old, 1.0);
-  rec_set(count_ref, "value", new);
-  return new;
+pub enum BinOp {
+    // IEEE-754 f64 arithmetic & comparison
+    Add, Sub, Mul, Div, Rem,
+    Eq, Ne, Lt, Le, Gt, Ge,
+    // Boolean short-circuit / logical
+    And, Or,
+    // ECMAScript ToInt32 / ToUint32 bitwise
+    BitAnd, BitOr, BitXor, Shl, ShrSigned, ShrUnsigned,
+    // String concatenation
+    StrConcat,
 }
 
-fun makeCounter [](init: num): ptr closure {
-  // Allocate mutable cell for count
-  let count_cell: ptr record = alloc_rec({value: init});
-  
-  // Build environment record
-  let env: ptr record = alloc_rec({count_cell: count_cell});
-  
-  // Allocate closure
-  let clo: ptr closure = alloc_clo(counter_inner, [env]);
-  return clo;
+pub enum MirExpr {
+    NumLit(f64),
+    I32Lit(i32),
+    BoolLit(bool),
+    StrLit(String),
+    UnitLit,
+    Var(String),
+    Unary { op: UnOp, expr: Box<MirExpr> },
+    Binary { op: BinOp, lhs: Box<MirExpr>, rhs: Box<MirExpr> },
+    Ternary { cond: Box<MirExpr>, then_e: Box<MirExpr>, else_e: Box<MirExpr> },
+    Call { callee: String, args: Vec<MirExpr> },
+    MakeClosure { func_name: String, env_fields: Vec<(String, MirExpr)> },
+    CallClosure { closure: Box<MirExpr>, args: Vec<MirExpr> },
+    AllocArray { elem_ty: MirType, elems: Vec<MirExpr> },
+    ArrayGet { array: Box<MirExpr>, index: Box<MirExpr> },
+    ArrayLen { array: Box<MirExpr> },
+    AllocRecord { record_name: String, fields: Vec<(String, MirExpr)> },
+    RecordGet { record: Box<MirExpr>, field: String },
 }
 
-fun main [](): num {
-  let counter: ptr closure = call(makeCounter, [0.0]);
-  let x: num = call(counter, []);
-  return x;
+pub enum MirStmt {
+    Skip,
+    Let { name: String, ty: MirType, init: MirExpr },
+    Assign { name: String, value: MirExpr },
+    ArraySet { array: MirExpr, index: MirExpr, value: MirExpr },
+    ArrayPush { array: MirExpr, value: MirExpr },
+    RecordSet { record: MirExpr, field: String, value: MirExpr },
+    Print { expr: MirExpr },     // Host observable trace (`console.log`)
+    Seq(Box<MirStmt>, Box<MirStmt>),
+    If { cond: MirExpr, then_s: Box<MirStmt>, else_s: Box<MirStmt> },
+    While { cond: MirExpr, step: Option<Box<MirStmt>>, body: Box<MirStmt> },
+    Break,
+    Continue,
+    Return(MirExpr),
 }
-
-entry: main
 ```
 
-**Key transformations:**
-1. **Closure conversion:** `counter_inner` receives environment as explicit parameter
-2. **Mutable variables → heap cells:** `count` becomes a heap-allocated record
-3. **ANF:** All function calls are `let`-bound before use
-4. **Explicit types:** Every variable and function has a type annotation
+*Note on `While { cond, step, body }`:* Carrying an optional `step` clause directly on `While` allows `for (init; cond; step) { body }` to desugar into `Seq(init, While { cond, step: Some(step), body })` so that `Continue` inside `body` **always** executes `step` before re-evaluating `cond` — preserving exact ECMA-262 `for`-loop `continue` semantics across the interpreter, C++20, and C# 13!
 
-## Formal Semantics (Sketch)
+---
 
-### Runtime State
+## 3. Operational Semantics & Rattle 6-State `ExecStatus`
 
-```lean
-structure State where
-  heap  : Heap            -- Object heap (managed by GC)
-  env   : Environment     -- Variable bindings
-  stack : List Frame      -- Call stack
-  stmt  : Stmt            -- Current statement
+Every `JS-MIR` execution (under seeded `SplitMix64` nondeterminism for allocation order and `maybe_nan` NaN bit canonicalization, plus deterministic step/call-depth fuel) terminates in an `ExecSnapshot`:
 
--- Heap: address → object
-def Heap := Nat → Option Object
-
--- Objects on heap
-inductive Object where
-  | array   : List Value → Object
-  | record  : List (String × Value) → Object
-  | closure : Label → List Value → Object  -- Code pointer + captured env
-
--- Runtime values
-inductive Value where
-  | num  : Float → Value
-  | bool : Bool → Value
-  | str  : String → Value
-  | ptr  : Nat → Value      -- Heap address
-  | unit : Value
+```rust
+pub enum ExecStatus {
+    Running,
+    Deadlocked,
+    Panicked(String),   // Deterministic runtime trap (e.g., array OOB, null/freed BlockId)
+    Overflowed(String), // Step or recursion-depth budget exhausted
+    Exited(i32),        // Clean completion (exit code 0)
+    Crashed(String),    // Specification fault / UB (unreachable for well-typed JS-MIR!)
+}
 ```
 
-### Small-Step Semantics (Selected Rules)
+### Heap & Garbage Collector Model
+- **Monotonic `BlockId` Arena (`Heap`):** Every `AllocArray`, `AllocRecord`, or `MakeClosure` increments `next_block_id : u64` monotonically (`Heap.alloc` never reuses an ID).
+- **Mark-Compact / Reachability GC (`collect_garbage`):** Traces reachable `BlockId`s from active stack frames and verifies **reachable-subgraph isomorphism** (`verify_gc_isomorphism`) before and after collection — guaranteeing live objects retain identical contents while unreachable blocks are reclaimed.
 
-```lean
--- Evaluation relation: State → State → Prop
--- Written: s ⟶ s'
+---
 
--- Arithmetic
-axiom step_binop_add : ∀ heap env stack x y n1 n2,
-  lookup env x = some (Value.num n1) →
-  lookup env y = some (Value.num n2) →
-  State heap env stack (let z: num = add(x, y); rest)
-  ⟶
-  State heap (extend env z (Value.num (n1 + n2))) stack rest
+## 4. Verified Optimization Passes on `JS-MIR`
 
--- Array allocation
-axiom step_alloc_arr : ∀ heap env stack len init_val addr,
-  lookup env len = some (Value.num n) →
-  lookup env init_val = some v →
-  addr = fresh_address(heap) →
-  State heap env stack (let a: arr T = alloc_arr(len, init_val); rest)
-  ⟶
-  State (extend heap addr (Object.array (replicate n v)))
-        (extend env a (Value.ptr addr))
-        stack
-        rest
+1. **Bottom-Up Constant Folding (`const_fold`):**
+   - Folds closed arithmetic, comparison, logical, string, and `ToInt32` bitwise expressions using exact ECMAScript IEEE-754 rules (`NaN === NaN` is `false`; `-0.0 === +0.0` is `true`; `-0.0` sign preserved).
+2. **Backward-Liveness Effect-Safe Dead Code Elimination (`dce`):**
+   - Computes exact backward live-variable sets `(stmt', live_before) = dce_stmt(stmt, live_after)` from right to left across `Seq(s1, s2)` (fixing the naive left-nested `Seq` bug) and across `While` fixpoints (`live_loop = lfp(...)`).
+   - Eliminates `Let`/`Assign` **only** when `!live_after.contains(name) && is_pure_and_trap_free(&rhs)` (never dropping `Call`, `CallClosure`, `ArrayGet` [which can trap on OOB!], or heap mutations).
+3. **IEEE-754-Safe Algebraic Simplification (`algebraic_simplify`):**
+   - Applies **only** identities proved `UNSAT` in Z3 `QF_FPBV`/`QF_BV`! For example, `b && true -> b`, `b || false -> b`, `(a | 0) | 0 -> a | 0`, and `x + (-0.0) -> x` are sound, whereas `x + 0.0 -> x` (fails at `x = -0.0`!) and `x * 0.0 -> 0.0` (fails at `x = NaN` and `x = -1.0`!) are **forbidden** and tested in our adversarial mutant suite (`M02`, `M03`)!
+4. **Fuel-Bounded Pure/Non-Recursive Function Inlining (`inline_small`):**
+   - Alpha-renames callee locals uniquely and substitutes single-return non-recursive helper bodies at call sites.
 
--- Function call
-axiom step_call : ∀ heap env stack f args clo_addr label captures arg_vals,
-  lookup env f = some (Value.ptr clo_addr) →
-  lookup_heap heap clo_addr = some (Object.closure label captures) →
-  map (lookup env) args = some arg_vals →
-  lookup_function label = some fun_def →
-  State heap env stack (let x: T = call(f, args); rest)
-  ⟶
-  State heap
-        (bind_params fun_def.params arg_vals ++ bind_captures fun_def.captures captures)
-        ((Frame env x rest) :: stack)
-        fun_def.body
+---
 
--- Return
-axiom step_return : ∀ heap env stack v val caller_env ret_var cont,
-  lookup env v = some val →
-  stack = (Frame caller_env ret_var cont) :: rest_stack →
-  State heap env stack (return v)
-  ⟶
-  State heap (extend caller_env ret_var val) rest_stack cont
-```
+## 5. Multi-Target Lowering Mapping (`C++20` & `C# 13`)
 
-## Type System
+| `JS-MIR` Construct | Emitted C++20 (`emit_cpp`) | Emitted C# 13 / .NET 9 (`emit_csharp`) |
+|---|---|---|
+| `MirType::Num` | `double` (`<cmath>` `std::fmod`, `js_fmt_num`) | `double` (`%` matches IEEE-754 `fmod`, `JsRt.FmtNum`) |
+| `BinOp::BitAnd` / `BitOr` / `BitXor` | `js_bit_and(a, b)` via `js_to_int32(double)` (ECMA-262 §7.1.6 modulo $2^{32}$ conversion) | `JsRt.BitAnd(a, b)` via `JsRt.ToInt32(double)` |
+| `BinOp::Shl` / `ShrSigned` / `ShrUnsigned` | `(double)((int32_t)((uint32_t)js_to_int32(a) << (js_to_uint32(b) & 31u)))` / `(double)((uint32_t)js_to_uint32(a) >> (js_to_uint32(b) & 31u))` | `(double)(JsRt.ToInt32(a) << (int)(JsRt.ToUint32(b) & 31u))` / `(double)(JsRt.ToUint32(a) >> (int)(JsRt.ToUint32(b) & 31u))` |
+| `AllocArray` / `ArrayGet` / `ArraySet` | `std::shared_ptr<std::vector<T>>` + bounds-checked `js_arr_get` (`std::exit(101)` on OOB/neg/non-int index) | `List<T>` + bounds-checked `JsRt.ArrGet` (`Environment.Exit(101)` on OOB/neg/non-int index) |
+| `AllocRecord` | Generated `struct Rec_Name { ... };` wrapped in `std::shared_ptr<Rec_Name>` | Generated `sealed class Rec_Name { ... }` on CLR GC heap |
+| `MakeClosure` / `CallClosure` | `std::function<Ret(Args...)>` capturing `std::shared_ptr` mutable cells | `Func<Args..., Ret>` / `Action<...>` capturing mutable cell objects |
+| `While { cond, step, body }` | `for (; cond; step) { body }` (preserves `continue` -> `step`!) | `for (; cond; step) { body }` (preserves `continue` -> `step`!) |
 
-### Typing Rules
-
-```lean
--- Typing judgment: Γ ⊢ expr : T
--- Γ is the type environment (variable → type)
-
--- Atom
-axiom type_var : ∀ Γ x T,
-  Γ(x) = some T →
-  Γ ⊢ (atom (var x)) : T
-
--- Binary operation
-axiom type_binop_arith : ∀ Γ x y,
-  Γ ⊢ atom x : num →
-  Γ ⊢ atom y : num →
-  Γ ⊢ binop add x y : num
-
--- Array indexing
-axiom type_arr_get : ∀ Γ arr idx T,
-  Γ ⊢ atom arr : arr T →
-  Γ ⊢ atom idx : num →
-  Γ ⊢ arr_get arr idx : T
-
--- Function call
-axiom type_call : ∀ Γ f args T1 ... Tn Tret,
-  Γ ⊢ atom f : fn [T1, ..., Tn] Tret →
-  Γ ⊢ atom arg1 : T1 →
-  ...
-  Γ ⊢ atom argn : Tn →
-  Γ ⊢ call f [arg1, ..., argn] : Tret
-```
-
-### Type Safety Theorem
-
-```lean
--- Progress
-theorem progress : ∀ s : State,
-  well_typed s →
-  (is_final s ∨ ∃ s', s ⟶ s')
-
--- Preservation  
-theorem preservation : ∀ s s',
-  well_typed s →
-  s ⟶ s' →
-  well_typed s'
-
--- Corollary: type safety
-theorem type_safety :
-  well_typed s0 →
-  s0 ⟶* sf →
-  (is_value sf ∨ ∃ s', sf ⟶ s')
-```
-
-**Research basis:** CakeML type soundness, CompCert type preservation.
-
-## Verified Passes on Core IR
-
-### 1. Dead Code Elimination
-
-```lean
--- Remove unused let bindings
-def dead_code_elim (stmt: Stmt) : Stmt :=
-  match stmt with
-  | let x T e; rest =>
-    if x ∈ free_vars(rest)
-    then let x T e; dead_code_elim(rest)
-    else dead_code_elim(rest)
-  | _ => stmt
-
--- Correctness theorem
-theorem dead_code_correct : ∀ stmt stmt',
-  stmt' = dead_code_elim stmt →
-  ⟦stmt⟧ = ⟦stmt'⟧
-```
-
-### 2. Constant Folding
-
-```lean
--- Evaluate arithmetic on constants
-def const_fold (expr: Expr) : Expr :=
-  match expr with
-  | binop add (numLit n1) (numLit n2) => atom (numLit (n1 + n2))
-  | _ => expr
-
-theorem const_fold_correct : ∀ Γ e e' T,
-  Γ ⊢ e : T →
-  e' = const_fold e →
-  ⟦e⟧ = ⟦e'⟧
-```
-
-### 3. Inlining (Small Functions)
-
-```lean
--- Inline function body at call site
-def inline (f: FunDef) (call_site: Expr) : Expr :=
-  match call_site with
-  | call (var f.name) args =>
-    if should_inline f
-    then substitute f.params args f.body
-    else call_site
-  | _ => call_site
-
-theorem inline_correct : ∀ f call e',
-  e' = inline f call →
-  well_formed f →
-  ⟦call⟧ = ⟦e'⟧
-```
-
-**Research basis:** CakeML inlining (ESOP 2024), CompCert inlining.
-
-## Translation to LLVM IR
-
-### Strategy: Per-Function Translation with Validation
-
-```
-Core IR function → LLVM IR function
-                 → Validation check (Alive2-style)
-                 → If valid, accept; else reject compilation
-```
-
-### Mapping
-
-| Core IR | LLVM IR | Notes |
-|---------|---------|-------|
-| `num` | `double` | IEEE-754 binary64 |
-| `bool` | `i1` | LLVM boolean |
-| `ptr record` | `{...}*` | Struct pointer |
-| `ptr arr` | `{i32, T*}*` | Length + data pointer |
-| `ptr closure` | `{void*, void*}*` | Function pointer + environment |
-| `binop add` | `fadd` | Floating-point add |
-| `binop eq` | `fcmp oeq` | Ordered comparison |
-| `call` | `call` | Direct or indirect call |
-| `alloc_rec` | `malloc` + `store` | Heap allocation |
-
-### Translation Validation Check
-
-```lean
--- For each Core IR function f and its translation f_llvm:
--- Check refinement: f_llvm refines f
-
-theorem translation_correct : ∀ f_core f_llvm,
-  translates f_core f_llvm →
-  validates f_core f_llvm = true →
-  refines f_llvm f_core
-
--- Refinement means: for all inputs, 
--- if Core IR produces output v, LLVM IR produces related v'
-def refines (f_llvm: LLVM.Fun) (f_core: CoreIR.Fun) : Prop :=
-  ∀ inputs : List Value,
-    ∃ relate : Value → LLVM.Value → Prop,
-      (∀ v, eval_core f_core inputs = some v →
-       ∃ v', eval_llvm f_llvm (map lower inputs) = some v' ∧
-             relate v v')
-```
-
-**Research basis:** R2C2 refinement at LLVM IR level (486/519 proved), Alive2 equivalence checking.
-
-## Memory Management
-
-### Garbage Collector Interface
-
-```lean
--- GC allocates objects, returns heap address
-axiom gc_alloc : Heap → Object → Option (Heap × Nat)
-
--- GC preserves reachable objects (graph isomorphism)
-theorem gc_correctness : ∀ heap roots heap',
-  gc_collect heap roots = some heap' →
-  graph_isomorphism heap roots heap' roots
-
--- Graph isomorphism: reachable objects preserved
-def graph_isomorphism (h1: Heap) (r1: List Nat) 
-                      (h2: Heap) (r2: List Nat) : Prop :=
-  ∃ f : Nat → Nat,  -- Address mapping
-    bijective f ∧
-    (∀ addr ∈ reachable h1 r1,
-       lookup h2 (f addr) = rename_addrs f (lookup h1 addr))
-```
-
-**Research basis:** CertiGC garbage_collect_isomorphism (30,211 Rocq lines).
-
-## Proof Effort Estimate
-
-| Component | Lines of Spec | Lines of Proof | Precedent |
-|-----------|---------------|----------------|-----------|
-| Core IR syntax | 150 | 0 | CompCert (300-600) |
-| Operational semantics | 400 | 2,000 | CompCert Clight (1,100) |
-| Type system | 200 | 1,500 | CakeML type soundness |
-| Dead code elim | 50 | 500 | CompCert |
-| Constant folding | 100 | 1,000 | CompCert |
-| Inlining | 150 | 1,500 | CakeML PureCake |
-| LLVM translation | 500 | 3,000 | Vellvm precedent |
-| **Total** | **1,550** | **9,500** | **~6-12 person-months** |
-
-## Tools and Proof Assistant
-
-**Recommendation: Lean 4**
-
-Reasons:
-- Fast compilation (SafeJIT: 502k lines, ~4 weeks with AI agents)
-- Modern type theory with definitional equality
-- Metaprogramming for proof automation
-- Growing ecosystem
-
-**Alternative: Rocq/Coq**
-- Larger ecosystem (CompCert, CertiGC, Vellvm)
-- More mature tactics (VST for C verification)
-- Slower proof checking
+---
 
 ## Related Documents
 
-- `01-language-subset.md` — Source language (what maps to Core IR)
-- `03-verification-strategy.md` — How to prove the passes
-- `demo/core-ir.lean` — Executable Lean 4 prototype
-
-## Sources
-
-- `docs/wiki/concepts/mechanised-semantics.md` (CompCert IRs, CakeML)
-- `docs/wiki/sources/compcert-family-deep-dive.md` (CompCert passes)
-- `docs/wiki/sources/latest-verified-compilers-2026.md` (SafeJIT, CertiGC)
-- `docs/wiki/sources/verified-source-to-source-latest.md` (R2C2, Trivet)
+- [`01-language-subset.md`](01-language-subset.md) — Accepted Typed JavaScript surface syntax
+- [`03-verification-strategy.md`](03-verification-strategy.md) — Lean 4 + Z3 + 4-way refinement verification
+- [`phase0-implementation/DCE-Complete.lean`](phase0-implementation/DCE-Complete.lean) & [`phase5-verification/JsMirRefinement.lean`](phase5-verification/JsMirRefinement.lean) — Mechanized proofs

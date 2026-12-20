@@ -1,20 +1,49 @@
 [package]
 name = "verified_js_compiler"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-authors = ["Matthew <matthew@example.com>"]
-description = "Formally verified JavaScript-to-C++/C# compiler with Lean 4 proofs"
-repository = "https://github.com/matthew/babel-js"
+authors = ["Matthew"]
+description = "Formally verified Typed JavaScript-to-C++20/C#13 compiler with Lean 4 metatheory and live Z3 + 4-way refinement verification"
+repository = "https://github.com/chaoschiaox/babel-js"
 license = "MIT"
-keywords = ["compiler", "verification", "formal-methods", "javascript", "lean"]
+build = "build.rs"
+keywords = ["compiler", "verification", "formal-methods", "javascript", "z3"]
 categories = ["compilers", "development-tools"]
+
+[lib]
+name = "verified_js_compiler"
+path = "src/lib.rs"
+
+[[bin]]
+name = "babel-js"
+path = "src/main.rs"
 
 [[bin]]
 name = "phase0"
 path = "src/phase0/main.rs"
 
+[[bin]]
+name = "phase1"
+path = "src/bin/phase1.rs"
+
+[[bin]]
+name = "phase2"
+path = "src/bin/phase2.rs"
+
+[[bin]]
+name = "phase3"
+path = "src/bin/phase3.rs"
+
+[[bin]]
+name = "phase4"
+path = "src/bin/phase4.rs"
+
+[[bin]]
+name = "phase5"
+path = "src/bin/phase5.rs"
+
 [dependencies]
-# No runtime dependencies yet
+# Zero external runtime dependencies (minimal Trusted Computing Base)
 
 [dev-dependencies]
 criterion = "0.5"

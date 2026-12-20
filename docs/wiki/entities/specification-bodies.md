@@ -15,8 +15,8 @@ Who writes the three specifications, and who supplies the standards around them.
 
 | Body | Language | What it is | How it works |
 |---|---|---|---|
-| **Ecma International TC39** | ECMAScript | "a group of JavaScript developers, implementers, academics, and more" | Meets every two months. A staged proposal process (0 to 4) with a champion for each proposal; stage 4 requires two implementations passing [Test262](../concepts/test262-and-conformance-claims.md). Agendas and notes are public on GitHub. |
-| **ISO/IEC JTC 1/SC 22/WG 21 (WG21)** | C++ | The C++ committee: "accredited experts from member nations of ISO/IEC JTC1/SC22", formed 1990–91 | About three plenary meetings a year. Study groups, then EWG/LEWG for design and CWG/LWG for wording, then plenary adoption into the working draft. ISO national bodies vote on the CD and DIS ballots. |
+| **Ecma International TC39** | ECMAScript | "a group of JavaScript developers, implementers, academics, and more" | Meets every two months. A staged proposal process (0 to 4) with a champion for each proposal; stage 4 requires two compatible implementations passing [Test262](../concepts/test262-and-conformance-claims.md) acceptance tests, significant in-the-field experience, an integrated spec PR, and editor sign-off. Agendas and notes are public on GitHub. |
+| **ISO/IEC JTC 1/SC 22/WG 21 (WG21)** | C++ | The C++ committee: "accredited experts from member nations of ISO/IEC JTC1/SC22", formed 1990–91 | About three plenary meetings a year. Study groups, then EWG/LEWG for design and CWG/LWG for wording, then plenary adoption into the working draft. ISO national bodies vote on the CD, DIS and FDIS ballots. |
 | **Ecma TC49-TG2** | C# | The C# standard task group; began as TC39 TG2 in September 2000 | Works on the standard text in `dotnet/csharpstandard`. Microsoft's Language Design Team and Roslyn team drive the language itself through `dotnet/csharplang` and `dotnet/roslyn`. |
 
 ## Ecma International

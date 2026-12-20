@@ -28,10 +28,10 @@ Every route either re-implements these in the target language, ships a runtime t
 | Route | What comes out | Representative projects | State (2026-12-20) |
 |---|---|---|---|
 | 1. Source-to-source to C/C++ | C or C++ source | ts2c, jsxx, JS-CMP, jspp, NectarJS/Nerd; TypeScript2Cxx and geatsc (TypeScript input) | Subsets; one archived, one dormant |
-| 2. Source-to-source to C# | C# source | UnityScript2CSharp, ccxt/ast-transpiler, rollrat, vscode-ts-to-cs, sharpify, JScript .NET | No maintained tool for ECMAScript |
-| 3. Full-language AOT to native | A native binary plus a runtime | Static Hermes, Porffor, scriptc, Perry, oseo, tslang | Active; all experimental, alpha or early |
+| 2. Source-to-source to C# | C# source | UnityScript2CSharp, ccxt/ast-transpiler, rollrat, vscode-ts-to-cs, sharpify, JS-to-CSharp-Converter | No maintained tool for ECMAScript |
+| 3. AOT to native (typed subset or full language) | A native binary (with or without a JS runtime) | Static Hermes, Porffor, oseo (full-language + runtime); scriptc, Perry, tslang (typed subset) | Active; all experimental, alpha or early |
 | 4. Bytecode in C | A C file containing bytecode | QuickJS `qjsc` | Ships with QuickJS |
-| 5. AOT to .NET IL | A `.dll` plus a runtime assembly | JROC, YantraJS, Jurassic | JROC and YantraJS active |
+| 5. AOT to .NET IL | A `.dll` plus a runtime assembly | JROC, YantraJS, Jurassic, IronJS, JScript .NET | JROC and YantraJS active |
 | 6. Embed an engine | No target-language source | C++: V8, QuickJS, SpiderMonkey, JavaScriptCore, Hermes. .NET: Jint, ClearScript, NodeApi, ScriptBox | The production answer |
 
 ## The stages every route passes through

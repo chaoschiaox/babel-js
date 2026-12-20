@@ -62,7 +62,7 @@ Alive2 checks the same shape of refinement for one LLVM function, with `poison` 
 
 Alive2 is a bounded, fully automatic, SMT-based translation validator for LLVM IR. It checks each pair of functions before and after an intra-procedural optimisation, with no changes to LLVM. It is **not a verified tool**: about 23,000 lines of C++ that trust Z3 and LLVM's IR parser.
 
-- **Results (the paper's own figures).** On LLVM 11's test suite it found 121 refinement violations, reported as 47 new bugs (28 fixed at publication) and led to 8 patches to the LLVM Language Reference. Its `BugList.md`, read on 2026-12-20, lists 101 LLVM bugs and 12 Z3 bugs.
+- **Results (the paper's own figures).** On LLVM 11's test suite it found 121 refinement violations, reported as 47 new bugs (28 fixed at publication) and led to 8 patches to the LLVM Language Reference. Its `BugList.md`, verified on 2026-12-20, lists 101 LLVM bugs and 24 Z3 bugs.
 - **Its own soundness.** Fifteen of the 121 failures were traced to bugs in Alive2 itself. Issue #1093, "Unsoundness bug with while loops?", was closed on 2024-10-03; whether the maintainers confirmed a soundness bug was not determined.
 - **What it misses by construction.** Loops are unrolled to a bound; unsupported features are over-approximated or skipped (54 of 258 platform-independent intrinsics); `undef` is under-approximated; timeouts and out-of-memory count as "not validated". In the five-application experiment, SQLite3 had 12.2K differing function pairs, of which 2,314 were validated and 7,543 contained an unsupported feature.
 
@@ -72,7 +72,7 @@ Csmith found bugs in the unproved parts of CompCert. EMI, over eleven months, fo
 
 ## SMT solvers and trust
 
-Every SMT-based validator trusts its solver, and Alive2's own list of 12 Z3 bugs is evidence that this is a real assumption. Proof-producing alternatives exist (SMTCoq, cake_lpr, the Alethe format, Carcara), but none of the validators surveyed uses them. CompCert's validated components need no solver, because they compute boolean checks inside Coq.
+Every SMT-based validator trusts its solver, and Alive2's own list of 24 Z3 bugs is evidence that this is a real assumption. Proof-producing alternatives exist (SMTCoq, cake_lpr, the Alethe format, Carcara), but none of the validators surveyed uses them. CompCert's validated components need no solver, because they compute boolean checks inside Coq.
 
 ## Limits and cost
 
@@ -110,6 +110,6 @@ This is §4.3 of the raw document and is the researcher's own reasoning, marked 
 - Nothing was built or run. Every bug count, cost figure and evaluation result is a source's own report.
 - **The brief's premise about Agni was wrong.** The CAV 2023 paper checks the eBPF verifier's range analysis, not a JIT. BPF JIT verification is Jitterbug.
 - **Candidate names that could not be confirmed**: "Peggy" as a translation validator, "Ducker" (certifying decompilation), "Feng et al." (decompiler validation), Garrido and Meseguer (proof-carrying refactoring), translation validation inside the K framework.
-- **Not confirmed**: validation in MLton; a validated ABI step in CompCert; production translation validation in GCC; validation of seL4's C-to-binary step; validated C-to-Rust translation; use of Alive2 outside LLVM; whether the maintainers confirmed an Alive2 soundness bug in issue #1093; whether CompCert's validated parser is in current releases (the 2012 paper said "not yet part of the CompCert release").
+- **Not confirmed in round 1**: validation in MLton; a validated ABI step in CompCert; production translation validation in GCC; validation of seL4's C-to-binary step; use of Alive2 outside LLVM (see [Translation validation, 2024–2026: a deep dive](translation-validation-deep.md) for arm-tv, R2C2, and CompCert's integrated Menhir `--coq` parser validator); whether the maintainers confirmed an Alive2 soundness bug in issue #1093.
 - **Metadata only**: the equality-based LLVM validator (CAV 2011), the Zuck et al. papers, "Validated Binary Decompilation Without Tears" (2026), binary-lifter validation papers, "SMT-Based Translation Validation for Machine Learning Compiler" (CAV 2022), product-program papers, Gourdin (2023), and the LLVM back-end validation talks.
 - **Alive (the predecessor tool) was not examined.** Only Alive2 is covered.

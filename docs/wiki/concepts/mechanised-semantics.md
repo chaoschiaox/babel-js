@@ -3,7 +3,7 @@ title: Mechanised semantics
 type: concept
 summary: A formal definition of a language in a proof assistant is the prerequisite for every verified translator — it exists for CompCert C, an SML subset, LLVM IR, Wasm 2.0 and several instruction sets, for JavaScript only at ES5/ES5.1 and at clause level, for C++ only at fragment level (object model, concurrency) and for C# not at all.
 tags: [javascript, cpp, csharp, wasm, conformance, transpiler]
-sources: [raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/compcert.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/compcert-family-deep-dive.md]
+sources: [raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/compcert.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/rattle-technical-deep-dive.md]
 updated: 2026-12-20
 ---
 
@@ -27,7 +27,8 @@ Not every proof-assistant development is a semantics. Iris-Wasm is a verified pr
 | CompCert C | `Csem`, `Cstrategy`, the memory model, "going wrong" | Rocq | ISO C99/C11 subset: no variable-length arrays; `setjmp`/`longjmp` not guaranteed; `long double` is `double` | Verified |
 | CompCert's intermediate languages | Clight, Csharpminor, Cminor, CminorSel, RTL, LTL, Linear, Mach, with Asm as the target | Rocq | 300–600 lines each, Clight 1,100 (2009 figures) | Verified |
 | An SML subset | CakeML | HOL4 | The CakeML source language | Verified |
-| Gallina | Rocq's own language | Rocq | CertiRocq compiles it to C and to Wasm | Verified |
+| Gallina | Rocq's own language | Rocq | CertiRocq end-to-end proof covers Gallina → C (merged 2026-12-01); Wasm back end marked verified on project wiki (not covered in the 2026-12-04 blog) | Verified (C route; see Unverified for Wasm) |
+| Rattle MIR & x86-64 / Linux 6.18 | `rattle/logic/semantics` (`19,889` LOC AnTT Choice Trees) + `x86-model` (`90,194` LOC Lean 4 + `137,272` LOC AnTT) | AnTT; Lean 4 | Structured MIR with weak memory; multiprocessor x86-64-v3 + Linux 6.18 process model | Verified (internal theorems; ISA tested against silicon) |
 | LLVM IR | Vellvm | Rocq | Memory model, `undef`, underspecification; Vellvm 3.0 (2026-07-07) | Verified |
 | WebAssembly | WasmCert-Rocq | Rocq | Wasm 2.0 plus subtyping and tail calls; SIMD is opaque; no GC instructions, threads or relaxed memory model; the binary parser is unverified | Verified |
 | WebAssembly | WasmCert-Isabelle, WasmRef-Isabelle | Isabelle/HOL | Wasm 1.0; the verified interpreter is used as a fuzzing oracle for Wasmtime | Verified |
@@ -100,6 +101,7 @@ Not every proof-assistant development is a semantics. Iris-Wasm is a verified pr
 - [raw/formal-verification/verified-runtimes-and-gc.md §3.9–§3.11](../../raw/formal-verification/verified-runtimes-and-gc.md) — Wasm GC, Wasm threads, stack switching.
 - [raw/formal-verification/javascript-engines-and-jit-verification.md §3.13](../../raw/formal-verification/javascript-engines-and-jit-verification.md) — JavaScript engine formal semantics 2024–2026 (ESMeta, RegExp).
 - [raw/formal-verification/compcert-family-deep-dive.md §1, §3.1](../../raw/formal-verification/compcert-family-deep-dive.md) — CompCert 3.18.
+- [raw/formal-verification/rattle-technical-deep-dive.md §Part 2](../../raw/formal-verification/rattle-technical-deep-dive.md) and [Rattle compiler verification](../sources/rattle-compiler-verification.md) — Rattle MIR Choice-Tree semantics and dual Lean/AnTT `x86-model`.
 
 ## Unverified
 

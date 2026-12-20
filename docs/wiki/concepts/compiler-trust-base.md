@@ -3,7 +3,7 @@ title: The trusted computing base of a verified compiler
 type: concept
 summary: A verified compiler's guarantee stops at the edge of its proof — preprocessor, elaboration, assembler, linker, runtime, proof assistant and the statement of the theorem are all trusted, and the bugs that have actually been found live at those edges.
 tags: [cpp, aot, transpiler, converters]
-sources: [raw/formal-verification/compcert.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/verified-source-to-source-latest.md]
+sources: [raw/formal-verification/compcert.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/rattle-deep-investigation.md]
 updated: 2026-12-20
 ---
 
@@ -63,6 +63,7 @@ The record across the CompCert documents is consistent: the bugs are at the edge
 | Trivet (2026) | LLVM transformation proofs in Lean, scaffolds filled by an LLM | Lean's kernel; the LLM is untrusted |
 | CompCert4Lean (2026) | CompCert 3.17's core ported to Lean (4,908 obligations, no project-specific axioms) | Lean kernel and standard axioms in place of Rocq's; an unverified serialization bridge; a pre-proof audit caught 1,091 theorem statements reduced to `True` |
 | Zero-Trust Formal Methods (2026) | Verified Isabelle/HOL and Verus checkers for SAT/SMT/answer-set certificates | Isabelle/HOL and Verus; solvers' answers are accepted only with a verified certificate. Reports soundness defects in three proof checkers (including drat-trim) and five solvers (including clasp and Z3) |
+| Rattle & AnTT (2026) | Structured MIR → x86-64 Linux ELF bytes (`IsCompiledFrom`), `RattleChecker` ownership certificates, Rideau–Leroy `check_alloc` | Surface `.rt` → MIR lowering & contract reader; AnTT kernel/elaborator/caches (`soundness-ledger.md` logs 591 historical "wrong yeses", 31 false statements checked); `x86-model` AnTT twin (Lean twin silicon-tested); `.verdict.axioms` FFI axioms; `stack_overflow` vacuity unless paired with `NonVacuousProgress` |
 
 The recurring shape is a proof-assistant core surrounded by automated layers (SMT solvers, validators) and hand-written specification text. The 2026 deep dives give that sentence teeth: Zero-Trust Formal Methods (arXiv:2611.28704, November 2026) reports soundness defects in three proof checkers, including drat-trim, and in five solvers, including clasp and Z3; Alive2's bug list records 24 Z3 bugs; and the 2026 proof-assistant-backed validators (Trivet, R2C2, DeCompCert) exist precisely to take the solver out of the trusted base.
 
@@ -109,6 +110,7 @@ The raw documents draw the parallel themselves; the reasoning is theirs, marked 
 - [raw/formal-verification/translation-validation-deep.md §2.1, §3.10, §4.2](../../raw/formal-verification/translation-validation-deep.md) — Zero-Trust Formal Methods, solver trust, Trivet and R2C2.
 - [raw/formal-verification/verified-source-to-source-latest.md §2.1, §3.1](../../raw/formal-verification/verified-source-to-source-latest.md) — R2C2's trusted base; the Dafny subset to CakeML compiler.
 - [raw/formal-verification/latest-verified-compilers-2026.md §3.1, §3.3, §4](../../raw/formal-verification/latest-verified-compilers-2026.md) — the 2026 Lean ports and the closing-the-gap items.
+- [raw/formal-verification/rattle-deep-investigation.md §2, §5](../../raw/formal-verification/rattle-deep-investigation.md) and [Rattle compiler verification](../sources/rattle-compiler-verification.md) — Rattle's TCB, `soundness-ledger.md`, and `bootstrap/recheck`.
 
 ## Unverified
 

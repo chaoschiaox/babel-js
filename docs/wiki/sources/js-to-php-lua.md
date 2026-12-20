@@ -18,14 +18,14 @@ Covers implementations that take JavaScript into PHP or Lua, by translation or b
 | PHP, forward | 14 | 4 transpilers (endel/js2php, jakubkulhan/js2php, phact-org/js2php, Utsav-Ladani/js-to-php-transpiler); 8 embedded native engines (phpv8/v8js, PECL `v8`, PECL `spidermonkey`, four QuickJS-based projects, veewee/ext-wasm); 2 pure-PHP interpreters (inline0/phasis, hiltonjanfield/js4php5); plus the parser mck89/peast and the wrapper standa/php-v8js |
 | Lua, forward | 9 transpilers + 6 embeddings | castl, Roblox/js-to-lua (Luau), wizzard0/js2lua, the Colony line, Etiene/js2lua, babel-lua, jspicl (PICO-8), Grovvik/js2lua; Lua-QuickJS, polyplug-loader-js, lua-v7, luaduk, lv8, luv8 |
 | Lua, pure-Lua interpreters | 0 found | A negative search result, not proof none exists |
-| Reverse direction | 12 | Uniter, php-wasm, php.js, phptojs; fengari, wasmoon, lua.js, lua2js, lua-in-js, loulabelle |
+| Reverse direction | 12 | PHP (6): Uniter (`uniter/phptojs`), niklasvh/php.js, glayzzle/php-transpiler, locutusjs/locutus, WordPress Playground php-wasm, PeachPie; Lua (6): fengari, wasmoon, mherkender/lua.js, basicer/lua2js, teoxoy/lua-in-js, spaceflint7/loulabelle |
 
 ## The state of the art
 
 - **No production-grade, general-purpose JavaScript → PHP or JavaScript → Lua source-to-source converter exists.** Every transpiler found is ES5-era, a subset, abandoned, academic, or first published in the last twelve months.
 - **PHP**: the only long-lived, widely used option is `v8js` (V8 via a PECL extension). A cluster of 2025–2026 QuickJS bindings is emerging. The most complete transpiler, `endel/js2php`, says in its own README: "This is an experiment. Please do not use it." The only modern pure-PHP alternative, `phasis`, claims ES2024+ and 100% of a pinned test262 revision, has 2 GitHub stars, and states it is about 100× slower than V8 on dispatch-bound code.
 - **Lua**: the most complete transpiler is CASTL (ES5 directly, ES6 only via a Babel pre-pass, Lua 5.2 or LuaJIT 2, no release since 2017). The most modern pipeline, Roblox/js-to-lua, emits Luau rather than Lua and was archived in October 2026. Embedding QuickJS in a C module (`Skydimo-Team/Lua-QuickJS`, 7 commits) is the only current route to real JavaScript inside Lua.
-- **The reverse direction is healthier**: Fengari and wasmoon (Lua in JavaScript) have thousands of stars.
+- **The reverse direction is healthier**: Fengari (2.0k stars) and wasmoon (721 stars in the raw landscape table; the raw narrative loosely calls both "thousands of stars") provide mature Lua-in-JavaScript options.
 
 ## Where JavaScript semantics collide with PHP and Lua
 

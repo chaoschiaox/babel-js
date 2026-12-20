@@ -3,13 +3,13 @@ title: Overview
 type: meta
 summary: What the research covers, the six findings that hold across all of it, and where to start reading.
 tags: [spec, javascript, cpp, csharp, converters]
-sources: [raw/README.md, raw/comparison.md, raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/formal-verification/compcert.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/translation-validation-deep.md]
+sources: [raw/README.md, raw/comparison.md, raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/formal-verification/compcert.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/rattle-deep-investigation.md, raw/formal-verification/rattle-technical-deep-dive.md, raw/formal-verification/rattle-key-learnings.md, raw/formal-verification/rattle-babel-js-common-research.md]
 updated: 2026-12-20
 ---
 
 # Overview
 
-A research snapshot of **20 December 2026** in three parts: the structure of the JavaScript, C++ and C# language specifications, the state of JavaScript-to-other-language converters, and formal verification of compilers and transformations. Ten research agents wrote twelve documents on the first two parts, six more wrote six on formal verification, and eight more wrote eight 2026 deep dives on it; this wiki reorganises them into cross-linked pages without adding new facts.
+A research snapshot of **20 December 2026** in three parts: the structure of the JavaScript, C++ and C# language specifications, the state of JavaScript-to-other-language converters, and formal verification of compilers and transformations. Thirty files in `docs/raw/` (`raw/README.md` plus twenty-nine research documents: eleven on specifications and converters, six first-pass formal-verification surveys, eight 2026 deep dives, and four Rattle + `babel` investigations) form the evidence base; this wiki reorganises them into cross-linked pages, while [`docs/verification-plan/`](../verification-plan/README.md) documents `babel-js`'s own verified compiler architecture and proofs.
 
 ## The six findings that hold across everything
 
@@ -37,10 +37,11 @@ A research snapshot of **20 December 2026** in three parts: the structure of the
 | What verified, validated, certifying and tested mean | [Formal assurance levels](concepts/formal-assurance-levels.md) |
 | What the 2026 deep dives found on verified compilers, semantics and proofs | [Verified compilation and mechanised semantics, 2025–2026](sources/latest-verified-compilers-2026.md) |
 | JavaScript engines, JITs, runtimes and garbage collectors | [JavaScript engines and JIT compilers](sources/javascript-engines-and-jit-verification.md) · [Verified runtimes and garbage collection](sources/verified-runtimes-and-gc.md) |
-| The CompCert family in detail | [The CompCert family and derivatives](sources/compcert-family-deep-dive.md) |
-| One target language | The source page for that language under [Sources](index.md#sources) |
+| The CompCert family and Rattle in detail | [The CompCert family and derivatives](sources/compcert-family-deep-dive.md) · [Rattle compiler, AnTT, and x86-model](sources/rattle-compiler-verification.md) |
+| One target language | The source page for that language under [Source pages](index.md#source-pages) |
 | A specific project | The raw document's landscape table; [Converter landscape](analyses/converter-landscape.md) links to each |
-| The original flat index of the twelve documents | [Research index (original)](sources/research-index.md) |
+| This repository's verified compiler plan & proofs | [Verification Plan](../verification-plan/README.md) |
+| The original flat index of the specification & converter documents | [Research index (original)](sources/research-index.md) |
 | How this wiki is maintained | [SCHEMA.md](../SCHEMA.md), [Conventions](conventions.md) and the [Log](log.md) |
 
 ## What the research did not do
@@ -56,6 +57,7 @@ A research snapshot of **20 December 2026** in three parts: the structure of the
 - The seven converter documents under `raw/converters/`.
 - The six formal-verification documents under `raw/formal-verification/` — CompCert, verified compilers, source-to-source verification, translation validation, JavaScript formal semantics, and Wasm and machine code.
 - The eight 2026 formal-verification deep dives under `raw/formal-verification/` — verified compilers and semantics 2025–2026, LLM-assisted translation, C++/C#/Java semantics, JavaScript engines and JITs, runtimes and garbage collection, source-to-source translation, the CompCert family, and translation validation.
+- The four Rattle + `babel` investigations under `raw/formal-verification/` — [rattle-deep-investigation.md](../raw/formal-verification/rattle-deep-investigation.md), [rattle-technical-deep-dive.md](../raw/formal-verification/rattle-technical-deep-dive.md), [rattle-key-learnings.md](../raw/formal-verification/rattle-key-learnings.md), and [rattle-babel-js-common-research.md](../raw/formal-verification/rattle-babel-js-common-research.md).
 
 ## Unverified
 

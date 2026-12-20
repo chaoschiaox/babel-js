@@ -1,73 +1,12 @@
-# Sample Programs
+# Typed JavaScript Verification Corpus (`sources/samples/`)
 
-Example JavaScript programs for testing the verified compiler.
+Eight real Typed JavaScript programs compiled end-to-end by `babel-js` into Structured `JS-MIR`, freestanding **C++20** (`clang++` native binary), and **C# 13** (`.NET 9` binary), and differentially verified against **Node.js**:
 
-## Phase 0 Examples
-
-### example1.js - Constant Folding
-Demonstrates constant folding optimization that evaluates constant expressions at compile time.
-
-**Input:**
-```javascript
-let x = 2 + 3;
-let y = 4 + 5;
-let z = x + y;
-```
-
-**After Optimization:**
-```javascript
-let x = 5;
-let y = 9;
-let z = x + y;
-```
-
-### example2.js - Dead Code Elimination
-Shows removal of unused variable assignments while preserving program semantics.
-
-**Input:**
-```javascript
-let a = 10 + 20;
-let unused = 999;  // This line will be removed
-let b = 5;
-let result = a + b;
-```
-
-**After Optimization:**
-```javascript
-let a = 30;        // Also constant-folded
-let b = 5;
-let result = a + b;
-```
-
-## Running Examples
-
-```bash
-# From project root
-cargo run --bin phase0
-
-# Or using make
-make run-phase0
-```
-
-## Adding New Examples
-
-1. Create a `.js` file in this directory
-2. Follow Phase 0 language subset (see docs/verification-plan/01-language-subset.md)
-3. Add test case in `src/phase0/main.rs`
-4. Document expected behavior
-
-## Language Subset (Phase 0)
-
-Supported features:
-- Number literals: `42`, `3.14`
-- Boolean literals: `true`, `false`
-- Variables: `let x = ...`
-- Arithmetic: `+`, `-`, `*`, `/`
-- Conditionals: `if (cond) { ... } else { ... }`
-- Return statements
-
-Not yet supported (future phases):
-- Functions and closures (Phase 1)
-- Arrays and objects (Phase 2)
-- Loops (Phase 3)
-- Async/await (Phase 4+)
+1. [`01_arithmetic_fold.js`](01_arithmetic_fold.js) — Nested constant folding, ternary branching, and IEEE-754 `-0.0` sign preservation (`1 / (-0.0 + (-0.0)) === -Infinity` vs `1 / (-0.0 + 0.0) === Infinity`).
+2. [`02_pure_dce.js`](02_pure_dce.js) — Backward-liveness dead code elimination across sequential blocks and shadowed bindings.
+3. [`03_closures_counter.js`](03_closures_counter.js) — First-class lexical closures capturing both immutable values and mutable counter cells (`makeCounter`).
+4. [`04_recursion_fib_gcd.js`](04_recursion_fib_gcd.js) — Recursive `fib(10)`, recursive `gcd(1071, 462)`, and small-function inlining (`square`, `addScaled`).
+5. [`05_arrays_binary_search.js`](05_arrays_binary_search.js) — Heap `Array<number>`, `push`, in-place sorting, and bounds-checked binary search.
+6. [`06_records_geometry.js`](06_records_geometry.js) — Structural heap records (`Point`, `Rect`), field mutation, area and perimeter calculation.
+7. [`07_loops_collatz_sum.js`](07_loops_collatz_sum.js) — `while` Collatz stopping time and `for` loop with `continue` and `break` verifying ECMA-262 step-on-`continue` behavior.
+8. [`08_bitwise_murmur3.js`](08_bitwise_murmur3.js) — ECMAScript `ToInt32` / `ToUint32` bitwise operations (`|`, `&`, `^`, `~`, `<<`, `>>`, `-1 >>> 0`) and 32-bit Murmur3 avalanche mixing.

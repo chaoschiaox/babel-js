@@ -55,7 +55,7 @@ Labels as elsewhere: **verified** (machine-checked in a proof assistant, includi
 | CertiRocq C code generator | ~900 lines generator, ~8,700-line proof, no admitted lemmas | Rocq kernel |
 | CertiGC | Codex-assisted completion of Rocq/VST proof (arXiv:2606.21167) | Rocq kernel |
 | CertiGC collector paper | verified generational GC with mutable references (arXiv:2609.13186) | Rocq + VST |
-| CakeML commits | three 2026-12-17 commits with `Assisted-by: Claude Code (Opus 5.5)` trailers | HOL4 (build) |
+| CakeML commits | three 2026-12-17 commits with `Assisted-by:` trailers (two `claude-opus-5-5[1m]`, one `Claude Code (Opus 5.5)`) | HOL4 (build) |
 | Anthropic / Theorem | Rocq-checked RISC-V assembly safety proofs, 123 libraries (project claim) | Rocq kernel |
 | Anthropic agent-team C compiler | 100,000-line Rust C compiler, builds Linux 6.9 | no proof; tests + GCC oracle |
 

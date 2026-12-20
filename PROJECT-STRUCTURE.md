@@ -1,56 +1,88 @@
-# Project Structure
+# Project Structure (`babel-js`)
 
-Organized directory layout for the verified JavaScript compiler project.
+Complete directory layout separating source code (`sources/`), documentation & formal proofs (`docs/`), deployment recipes (`deploy/`), generated build artifacts (`build/`), and scratch space (`tmp/`).
 
-## Root Directory
+---
 
-```
+## 1. Root Directory
+
+```text
 babel-js/
-├── README.md              # Project overview and quick start
-├── CONTRIBUTING.md        # Contribution guidelines
-├── CLAUDE.md              # Development rules for Claude Code
-├── LICENSE                # MIT License
-├── Makefile              # Build automation
-├── build.rs              # Build script (future use)
-├── PROJECT-STRUCTURE.md  # This file
-├── .gitignore            # Git ignore patterns
-├── .github/              # GitHub Actions CI/CD
-│   └── workflows/
-│       ├── ci.yml               # Main CI pipeline
-│       └── markdown-link-check.json
+├── README.md                 # Architecture overview, quick start, and verification summary
+├── CLAUDE.md                 # Project engineering and verification rules
+├── CONTRIBUTING.md           # Setup, quality gates, and git workflow
+├── PROJECT-STRUCTURE.md      # This file
+├── LICENSE                   # MIT License
+├── Makefile                  # Build, test, verify, phase0..phase5, dist, and deploy automation
+├── .gitignore                # Ignores target/, build/, tmp/, .lake/, *.tar.gz
+└── .github/workflows/
+    ├── ci.yml                # Rust + Proptest + Z3 + Lean 4 (0 sorry) + Docs CI
+    └── markdown-link-check.json
 ```
 
-## Source Code (`sources/`)
+---
 
-Main implementation directory for Rust code.
+## 2. Compiler & Verification Source Code (`sources/`)
 
-```
+```text
 sources/
-├── Cargo.toml            # Rust project configuration
-├── Cargo.lock            # Dependency lock file
-├── src/
-│   ├── main.rs           # Library root (future)
-│   ├── phase0/           # Phase 0: Minimal verified compiler
-│   │   ├── core_ir.rs    # Core IR types and semantics
-│   │   └── main.rs       # Executable demonstration
-│   ├── phase1/           # Phase 1: Functions (planned)
-│   ├── phase2/           # Phase 2: Arrays and objects (planned)
-│   └── lib.rs            # Library exports (future)
-├── samples/              # Example JavaScript programs
+├── Cargo.toml                # Package configuration (`verified_js_compiler`)
+├── Cargo.lock                # Pinned dependency lockfile
+├── build.rs                  # Standard-library build script creating `../build/` layout
+├── samples/                  # Real Typed JavaScript sample programs compiled end-to-end
 │   ├── README.md
-│   ├── example1.js       # Constant folding demo
-│   └── example2.js       # DCE demo
-├── tests/                # Integration tests (future)
-└── benches/              # Benchmarks (future)
+│   ├── 01_arithmetic_fold.js
+│   ├── 02_pure_dce.js
+│   ├── 03_closures_counter.js
+│   ├── 04_recursion_fib_gcd.js
+│   ├── 05_arrays_binary_search.js
+│   ├── 06_records_geometry.js
+│   ├── 07_loops_collatz_sum.js
+│   └── 08_bitwise_murmur3.js
+└── src/
+    ├── lib.rs                # Library root exporting all compiler & verification modules
+    ├── main.rs               # Unified `babel-js` CLI (`compile`, `run`, `verify-all`)
+    ├── phase0/
+    │   ├── mod.rs
+    │   ├── core_ir.rs        # Phase 0 IR, bottom-up `const_fold`, backward-liveness pure `dce`, proptests
+    │   └── main.rs           # `phase0` binary entry point
+    ├── frontend/
+    │   ├── mod.rs
+    │   ├── ast.rs            # Typed JS surface AST & types
+    │   ├── lexer.rs          # Deterministic tokenizer
+    │   ├── parser.rs         # Recursive-descent parser with TypeScript type annotations
+    │   └── typecheck.rs      # Static type checker & subset gate (refuses `eval`/`Proxy`/`var`/`==`/`async`)
+    ├── ir/
+    │   ├── mod.rs            # Structured `JS-MIR` types, expressions, statements, programs
+    │   ├── lower.rs          # Surface AST -> Structured `JS-MIR` + closure conversion
+    │   ├── heap.rs           # Monotonic `BlockId` heap + mark-compact GC + graph-isomorphism verifier
+    │   └── interp.rs         # Seeded `SplitMix64` reference interpreter + 6-state Rattle `ExecStatus`
+    ├── opt/
+    │   └── mod.rs            # `const_fold`, backward-liveness `dce`, `algebraic_simplify`, `inline_small` + Z3 fallback gate
+    ├── backend/
+    │   ├── mod.rs
+    │   ├── cpp_emitter.rs    # Freestanding C++20 code generator + `clang++` native builder
+    │   └── csharp_emitter.rs # Self-contained C# 13 / .NET 9 code generator + `dotnet` builder
+    ├── verify/
+    │   ├── mod.rs            # Phase 5 4-way runner, `ids.rt` table, `.verdict.axioms`, `recheck`, fuzzer, mutants
+    │   └── z3_smt.rs         # Live Z3 5.5.0 `QF_FPBV`/`QF_BV`/Hoare theorem prover & per-function TV
+    └── bin/
+        ├── phase1.rs         # Phase 1 demo (Frontend + Functions + Closures + Inlining)
+        ├── phase2.rs         # Phase 2 demo (Monotonic Heap + Arrays + Records + GC Isomorphism)
+        ├── phase3.rs         # Phase 3 demo (Structured Loops + `ToInt32` Bitwise + Floyd-Hoare Z3)
+        ├── phase4.rs         # Phase 4 demo (C++20 Native & C# 13 Codegen + Z3 TV Fallback)
+        └── phase5.rs         # Phase 5 demo (Full End-to-End 4-Way + Rattle 7-Stage Verification)
 ```
 
-## Documentation (`docs/`)
+---
 
-All project documentation, research, and verification plans.
+## 3. Documentation & Formal Proofs (`docs/`)
 
-```
+```text
 docs/
-├── verification-plan/           # Formal verification strategy
+├── SCHEMA.md                 # LLM wiki schema & citation rules
+├── llms.txt                  # Complete index of wiki, verification plan, and 30 raw files
+├── verification-plan/        # Redesigned `babel-js` formal verification specifications & Lean 4 proofs
 │   ├── README.md
 │   ├── 00-executive-summary.md
 │   ├── 01-language-subset.md
@@ -58,135 +90,34 @@ docs/
 │   ├── 03-verification-strategy.md
 │   ├── 04-syntax-semantic-conversion.md
 │   ├── 05-execution-plan.md
-│   ├── demo/                    # Lean 4 proof demonstrations
-│   │   ├── ConstFold.lean      # 100% verified constant folding
-│   │   ├── BugDemo.lean        # Shows proofs catch bugs
-│   │   └── TestSuite.lean
-│   └── phase0-implementation/   # Phase 0 Lean proofs
-│       ├── Complete.lean
-│       ├── DCE-Complete.lean
-│       └── VERIFICATION-REPORT.md
-├── wiki/                        # Research notes
-│   ├── index.md
-│   ├── log.md
-│   ├── concepts/               # Key concepts
-│   ├── analyses/               # Technical analyses
-│   └── sources/                # Research sources
-└── raw/                        # Raw research data
-    └── formal-verification/
+│   ├── demo/
+│   │   ├── ConstFold.lean    # Parametric constant-folding proof (0 sorry)
+│   │   ├── BugDemo.lean      # Refutation proofs for 3 classic compiler bugs (0 sorry)
+│   │   └── TestSuite.lean    # Concrete reduction & op-count suite (0 sorry)
+│   ├── phase0-implementation/
+│   │   ├── Complete.lean     # Phase 0 Core IR & constant folding (0 sorry)
+│   │   ├── DCE-Complete.lean # Backward-liveness Dead Code Elimination proof (0 sorry)
+│   │   └── VERIFICATION-REPORT.md
+│   └── phase5-verification/
+│       └── JsMirRefinement.lean # Closures, heap, `ToInt32` `bv_decide`, Rattle `IsCompiledFrom` (0 sorry)
+├── wiki/                     # 50 cross-linked synthesis pages (`analyses/`, `concepts/`, `entities/`, `sources/`)
+└── raw/                      # 30 audited raw research documents (`converters/`, `formal-verification/`)
 ```
-
-## Build Outputs (`build/`)
-
-Generated during compilation. Not committed to git.
-
-```
-build/
-├── artifacts/            # Compiled binaries
-│   └── phase0           # Phase 0 executable
-├── reports/             # Test and analysis reports
-│   └── test-results.json
-└── dist/                # Distribution packages
-    └── verified-js-compiler-YYYYMMDD.tar.gz
-```
-
-## Temporary Files (`tmp/`)
-
-Scratch space for temporary files. Not committed to git.
-
-```
-tmp/
-└── (temporary build artifacts, test outputs, etc.)
-```
-
-## Directory Purposes
-
-### Source Organization
-
-- **`sources/src/phase{N}/`** - Each verification phase has its own module
-- **`sources/samples/`** - Example programs for testing and demonstration
-- **`sources/tests/`** - Integration tests (future)
-- **`sources/benches/`** - Performance benchmarks (future)
-
-### Documentation Organization
-
-- **`docs/verification-plan/`** - Formal verification documentation
-- **`docs/wiki/`** - Research notes and analysis
-- **`docs/raw/`** - Raw research data before processing
-
-### Build Organization
-
-- **`build/artifacts/`** - Compiled binaries ready to run
-- **`build/reports/`** - Test results, coverage reports
-- **`build/dist/`** - Packaged distributions for release
-
-## File Naming Conventions
-
-### Rust Files
-- `snake_case.rs` for module files
-- `main.rs` for binary entry points
-- `lib.rs` for library roots
-- `mod.rs` for module declarations
-
-### Documentation Files
-- `kebab-case.md` for documentation
-- `UPPERCASE.md` for top-level important files
-- `README.md` in each directory for navigation
-
-### Lean Files
-- `PascalCase.lean` for Lean 4 modules and theorems
-
-## Adding New Phases
-
-When implementing a new phase:
-
-1. Create `sources/src/phase{N}/` directory
-2. Add binary target in `sources/Cargo.toml`
-3. Create `docs/verification-plan/phase{N}-implementation/`
-4. Add Lean proofs in the phase implementation directory
-5. Update this structure document
-
-## Build Process Flow
-
-```
-make build
-  ↓
-  make setup (create directories)
-  ↓
-  cargo build --release
-  ↓
-  copy binaries to build/artifacts/
-  ↓
-  ready to run or package
-```
-
-## CI/CD Pipeline
-
-GitHub Actions workflow (`.github/workflows/ci.yml`):
-
-1. **Test Job**
-   - Format checking
-   - Clippy linting
-   - Unit tests
-   - Build release binaries
-   - Run Phase 0 demo
-
-2. **Lean Job**
-   - Install Lean 4
-   - Verify all proofs
-
-3. **Docs Job**
-   - Check markdown links
-   - Verify documentation completeness
-
-## Quick Navigation
-
-- Source code: `sources/src/`
-- Documentation: `docs/`
-- Build outputs: `build/artifacts/`
-- Examples: `sources/samples/`
-- Proofs: `docs/verification-plan/demo/`
 
 ---
 
-**Last Updated:** 2026-12-20
+## 4. Deployment (`deploy/`) & Untracked Outputs (`build/`, `tmp/`)
+
+```text
+deploy/
+├── README.md                 # Packaging & container deployment instructions
+├── package-release.sh        # Builds `build/dist/verified-js-compiler-release.tar.gz` + `SHA256SUMS`
+├── verify-release.sh         # Unpacks & smoke-verifies release tarball in `tmp/deploy-verify/`
+└── Dockerfile                # Self-contained Rust + Z3 + Clang++ + Node + Lean 4 verification image
+
+build/                        # Auto-generated, git-ignored
+├── artifacts/                # Release binaries (`babel-js`, `phase0`..`phase5`) and compiled C++ native binaries
+├── generated/                # Generated `.cpp` and `.cs` outputs (`cpp/`, `csharp/`)
+├── reports/                  # `phase5-verification-receipt.json`
+└── dist/                     # Staged release bundle & `.tar.gz` archive
+```

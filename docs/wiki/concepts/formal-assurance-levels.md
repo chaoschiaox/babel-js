@@ -1,9 +1,9 @@
 ---
 title: Formal assurance levels
 type: concept
-summary: Verified, validated, certifying and tested are four different claims about a translator — what is established, when, and what stays trusted; the fourteen formal-verification documents use the words consistently, and every JavaScript converter in the wiki reaches only tested.
+summary: Verified, validated, certifying and tested are four different claims about a translator — what is established, when, and what stays trusted; the eighteen formal-verification documents use the words consistently, and every third-party JavaScript converter in the wiki reaches only tested.
 tags: [converters, transpiler, aot, cpp, csharp, conformance]
-sources: [raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/compcert-family-deep-dive.md]
+sources: [raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/verified-compilers.md, raw/formal-verification/javascript-formal-semantics.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/llm-assisted-translation-and-verification.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/rattle-deep-investigation.md]
 updated: 2026-12-20
 ---
 
@@ -28,7 +28,7 @@ The formal-verification documents label every claim about a translator with one 
 - **"Verified" applied to a validator describes its purpose, not its implementation.** Alive2 verifies translations; Alive2 itself is about 23,000 lines of C++ that trust Z3 and LLVM's IR parser.
 - **An executable semantics is not a proof.** KJS, JSkel, ESMeta and KWasm are executable formal specifications. The JavaScript semantics document labels them "formal executable specification (not a proof assistant)".
 - **Certification is not equivalence.** The source-to-source document's conclusion is that the certifying line guarantees type safety and memory safety, not that the output computes the same function.
-- **"Validated" in the LLM-translation literature usually means tested.** The 2026 survey found almost every "validated" LLM code translator is tested-grade; an audit that re-tested 11 of 34 surveyed LLM translators found all 11 defective (160 defects, 86 of them accepted by the translators' own checks).
+- **"Validated" in the LLM-translation literature usually means tested.** The 2026 survey found almost every "validated" LLM code translator is tested-grade; an audit that re-tested 11 of 34 surveyed LLM translators found all 11 defective (160 defects; 86 defective translations were accepted by the translators' own checks).
 - **A verified proof can be a safety proof only.** SafeJIT is verified in Lean 4, yet its theorem is `NotStuck` — the binary never crashes — not that the engine implements ECMAScript.
 - **A port can weaken its own theorem.** The CompCert4Lean port's audit caught 1,091 statements that had been reduced to `True` before translation; the artefact is a Lean port of CompCert's proofs, not a change to CompCert.
 
@@ -37,7 +37,7 @@ The formal-verification documents label every claim about a translator with one 
 The eight deep-dive documents (ingested 2026-12-20 alongside the original six) keep the same four grades and add worked examples of each:
 
 - **Verified, and stronger than safety.** CertiRocq's end-to-end theorem `CertiRocq_C_correct` merged 2026-12-01; CertiGC's `garbage_collect_isomorphism` (Rocq/VST, 2026); CakeML's and OCaml's verified collectors; the verified Dafny-subset → CakeML compiler (CPP 2026); SafeJIT's `BinarySafe`/`NotStuck` for a JavaScript-subset engine with a speculating JIT (Lean 4, 2026).
-- **Validated, mostly by unverified SMT checkers.** Alive2, TurboTV (V8 TurboFan), Optimuzz, arm-tv, mlir-tv, VeriISLE and Faultless are SMT-based validators whose solvers and encodings are trusted. The exceptions that move the final check into a proof assistant are Trivet (Lean), R2C2 (Rocq), DeCompCert's validators (Rocq) and the Zero-Trust Formal Methods line (Isabelle/HOL).
+- **Validated, mostly by unverified SMT checkers.** Alive2, TurboTV (V8 TurboFan), Optimuzz, arm-tv, mlir-tv, VeriISLE and Faultless are SMT-based validators whose solvers and encodings are trusted. The exceptions that move the final check into a proof assistant or deductive verifier are Trivet (Lean), R2C2 (Rocq), DeCompCert's validators (Rocq), Rattle's `check_alloc`/`RattleChecker` (AnTT), and the Zero-Trust Formal Methods line (Isabelle/HOL and Verus).
 - **Certifying.** Proof-Carrying-BPF; Whisk; certificates checked by an unverified validator.
 - **Tested.** The production JavaScript engines' optimising tiers, the LLM code translators labelled "validated", and the C/C++-to-Rust tools (Scylla, Cpp2Rust) remain tested.
 
@@ -48,7 +48,7 @@ The eight deep-dive documents (ingested 2026-12-20 alongside the original six) k
 | Every JavaScript converter in the wiki's corpus | Tested | Test262 figures (project claims), own test suites, differential testing against Node, V8 or QuickJS, or fuzzing |
 | TurboTV (V8's TurboFan JIT) | Validated; checker not verified | SMT-based; checks loop-free, intra-procedural optimisations; found a miscompilation in LLVM's Wasm backend |
 | SafeJIT (2026) | Verified (Lean 4); safety only | `NotStuck` for RISC-V and x86-64 binaries of a JavaScript-subset engine with a speculating baseline JIT, on Sail models; not ECMAScript conformance; no closures, exceptions, `eval`, regexps, typed arrays or concurrency |
-| VeRA (Firefox range analysis), Icarus (SpiderMonkey CacheIR stubs) | Validated; checkers not verified | SMT-based per-component checks (Z3; Boogie); VeRA 137/159 conditions; both re-integrated into Firefox |
+| VeRA (Firefox range analysis), Icarus (SpiderMonkey CacheIR stubs) | Validated; checkers not verified | SMT-based per-component checks (Z3; Boogie); VeRA 137/159 conditions, integrated into Firefox 72.0a1; Icarus reports linking generated C++ into Firefox's JIT (upstream merge not confirmed) |
 | Other engine tiers and engines | No evidence found | No formal specification, mechanised IR semantics or validator was found for V8's Turboshaft, Maglev or Torque, SpiderMonkey's IonMonkey/Warp, JavaScriptCore's DFG/B3/FTL, Hermes / Static Hermes, QuickJS, Moddable XS, Porffor, Boa, Jint or GraalJS |
 | CertiGC, CakeML's GC, the OCaml GC | Verified | Rocq/VST over CompCert C; HOL4; F*/Low* → C |
 | R2C2 (C-to-Rust, 2026) | Validated — Rocq kernel | Per-translation refinement proof over a Vellvm variant; 486/519 proved, 3 incorrect found; AI-proposed proofs, untrusted |
@@ -69,7 +69,7 @@ The translation-validation document proposes four rungs, as its own reasoning:
 
 The JavaScript semantics document adds a realistic goal before any of them: a specification-derived executable model, as ESMeta is, to serve as the oracle for differential testing. That yields tested assurance, not a proof.
 
-The 2026 deep dives add evidence for the upper rungs: R2C2 (per-translation refinement proofs in Rocq over a shared IR, with AI-proposed proofs at 23.3 minutes and US$2.91 per translation) for rung 4, and the verified Dafny-subset → CakeML compiler (CPP 2026) as an existence proof of rung 5 for a small subset of a real language. Neither handles a full language at source level.
+The 2026 deep dives add evidence for the upper rungs of this four-rung ladder: R2C2 (per-translation refinement proofs in Rocq over a shared IR, with AI-proposed proofs at 23.3 minutes and US$2.91 per translation) for rung 3, and the verified Dafny-subset → CakeML compiler (CPP 2026) as an existence proof of rung 4 for a small subset of a real language (numbered steps 4 and 5 in [Formal verification for a JavaScript-to-C++/C# converter](../analyses/formal-verification-for-js-converters.md), which inserts the ESMeta executable-oracle step as step 2). Neither handles a full language at source level.
 
 Two cost anchors from the sources: Necula reports an unverified validator for GCC at "about the effort typically required to implement one compiler pass" and a fourfold compile-time slowdown; CompCert reports 42,000 lines of Coq and about three person-years in 2009 for a verified compiler. [Verified compilers beyond CompCert](../sources/verified-compilers.md) adds that end-to-end effort runs from years to a decade unless a verified back end is reused. The 2026 figures: SafeJIT is about 502,000 lines of Lean for 6,808 lines of C (about 74:1; 63:1 excluding generated code), built in about four weeks by AI agents guided by one researcher; CertiGC is 30,211 lines of Rocq for 272 lines of stripped C; CompCert4Lean discharged 4,908 obligations in six weeks; R2C2 runs at 23.3 minutes and US$2.91 per validation.
 
@@ -95,11 +95,12 @@ Two cost anchors from the sources: Necula reports an unverified validator for GC
 - [raw/formal-verification/verified-source-to-source-latest.md §1, §3.8, §4](../../raw/formal-verification/verified-source-to-source-latest.md) — R2C2, the verified Dafny subset, verified parsers and lexers.
 - [raw/formal-verification/cpp-csharp-java-formal-semantics.md §1, §4](../../raw/formal-verification/cpp-csharp-java-formal-semantics.md) — what is mechanised for C++, C#, Java and the JVM/CLR.
 - [raw/formal-verification/compcert-family-deep-dive.md §1–§4](../../raw/formal-verification/compcert-family-deep-dive.md) — mainline CompCert 3.18, its derivatives and the 2026 Lean ports.
+- [raw/formal-verification/rattle-deep-investigation.md §1, §5](../../raw/formal-verification/rattle-deep-investigation.md) — Rattle's verified MIR-to-x86 backend and `RattleChecker` / `check_alloc` validators.
 
 ## Unverified
 
 - Nothing was built or run. Every bug count and cost figure is a source's own report.
 - **"None found" is a search result, not a proof of absence.** The source-to-source and JavaScript-semantics documents ran against a rate-limited or degraded search backend, as did the 2026 deep dives.
 - **The paper that coined "translation validation" was found by one document and not the other.** The source-to-source document could not find Pnueli, Siegel and Singerman (1998) in any fetched result. The translation-validation document read its Springer abstract, which states the idea directly.
-- **Not confirmed**: TurboTV's authors and whether it is bounded; whether JaVerT's soundness proofs or the Refined TypeScript type-safety proof are machine-checked; "JCert" (certifying compilation for JavaScript).
+- **Not confirmed**: whether JaVerT's soundness proofs or the Refined TypeScript type-safety proof are machine-checked; "JCert" (certifying compilation for JavaScript); whether Icarus's reported Firefox JIT integration was merged upstream. (TurboTV's authors and boundedness are confirmed in `javascript-engines-and-jit-verification.md`: Kwon et al., ICSE 2024, bounded loop-free reductions.)
 - **Deep-dive labels are the raw documents' own**: SafeJIT's cost and agent-work figures and R2C2's cost figures are the authors' reports; several works (Icarus, Trivet's proof-time savings, the CAV 2024 eBPF proof) were read from abstracts only.

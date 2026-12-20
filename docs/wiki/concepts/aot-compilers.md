@@ -18,7 +18,7 @@ An ahead-of-time compiler takes JavaScript (or TypeScript) and produces somethin
 | Input | TypeScript or JavaScript whose types are statically known, or a documented feature list | Arbitrary JavaScript |
 | What it emits | Native code, LLVM IR, C++ or Wasm | Native code, C, IL, JVM bytecode or Wasm **plus a runtime library** |
 | Unsupported constructs | Rejected at build time, sometimes with a boxed "dynamic" fallback | Rare; `eval` is handled by an embedded interpreter or refused |
-| Examples | scriptc, Perry, tslang (TypeScriptCompiler), TypeScript2Cxx, geatsc, ts2c, NectarJS/Nerd | Static Hermes, Porffor, oseo, JROC, Rhino's `jsc`, Nashorn's bytecode compiler, GaltaJS, JS² |
+| Examples | scriptc, Perry, tslang (TypeScriptCompiler), TypeScript2Cxx, geatsc, ts2c, NectarJS/Nerd | Static Hermes, Porffor, oseo, JROC, Rhino's `jsc`, GaltaJS; Nashorn's bytecode compiler (runs on JVM + Nashorn runtime); JS² (standalone WasmGC, separate interpreter only for `eval`) |
 | Output a person would maintain? | Only for the small source-to-source tools (ts2c, jspp, JS-CMP) | No: JROC ships `JavaScriptRuntime.dll`; GaltaJS emits Java that calls its own runtime; Static Hermes's C is compiler IR |
 
 ## What the active projects claim (as of 2026-12-20)

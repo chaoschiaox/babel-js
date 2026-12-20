@@ -22,7 +22,7 @@ Covers implementations that take JavaScript (or TypeScript) to C, C++ or native 
 ## Which approaches dominate
 
 1. **Typed-subset AOT compilers** are the most active group in 2026: scriptc (Vercel Labs), Perry, tslang, TypeScript2Cxx, geatsc, and the older ts2c and NectarJS/Nerd. They compile a subset and reject unsupported constructs at build time.
-2. **Full-language AOT compilers that emit C (or LLVM IR) and link a runtime**: Static Hermes (`shermes`, via C and clang/LLVM; native compilation labelled experimental; keeps an interpreter for `eval`) and Porffor (JS → IR → C; alpha).
+2. **Full-language AOT compilers that emit C, LLVM IR or native code and link a runtime**: Static Hermes (`shermes`, via C and clang/LLVM; native compilation labelled experimental; keeps an interpreter for `eval`), Porffor (JS → IR → C; alpha) and oseo (ahead-of-time native compiler using type annotations as guarded hints).
 3. **Readable source-to-source transpilers** cover the smallest part of the language: ts2c (about 70% of ES3 → C89, 16-bit integer numbers), JS-CMP, jspp (C++23), jsxx (archived 2026-12-18), NectarJS/Nerd (dormant since 2022).
 4. **Embedding an engine** is the only production-grade way to run arbitrary JavaScript in a C/C++ host.
 5. **Bytecode serialised into C**: QuickJS's `qjsc` writes bytecode into a C file. It is the most widely deployed "JavaScript → C → native binary" pipeline, and it is not transpilation.

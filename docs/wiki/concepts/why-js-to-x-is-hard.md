@@ -36,7 +36,7 @@ This page collects the recurring items. It is the "why" behind the finding in [C
 Every converter document arrives at the same fork:
 
 1. **A typed subset.** Require types (TypeScript, Flow, JSDoc), reject or box the rest, and special-case hot code. This is what scriptc, Perry, tslang, TypeScript2Cxx and geatsc do. How much of a real program compiles is program-dependent — scriptc ships a `coverage` command for that reason.
-2. **A full-language AOT compiler against a bundled runtime.** Accept arbitrary JavaScript and ship the value model, prototype machinery, GC, exception handling, RegExp, event loop, module loader and `Intl`/`Temporal` data. That is most of an engine. Static Hermes, Porffor, JROC, Rhino's `jsc`, GaltaJS and JS² take this route.
+2. **A full-language AOT compiler relying on a runtime or managed GC target.** Accept arbitrary JavaScript and either bundle a C/native runtime (Static Hermes, Porffor, oseo), emit managed IL/bytecode/Java against a runtime library (JROC, Rhino's `jsc`, GaltaJS), or target WasmGC with an interpreter fallback only for dynamic `eval` (JS²). That is most of an engine.
 
 The raw C++ document puts the middle path plainly: mixing the two without a dynamic tier "either fails on real code or gives up performance". jsxx's author, who deferred typing to the C++ compiler and got a runtime where every operator is a chain of type checks, called the approach "a dead end".
 
@@ -59,5 +59,5 @@ The language specifications explain the difficulty from the other side. [ECMA-26
 
 ## Unverified
 
-- Specific figures quoted here are project claims (for example JROC's module percentages and Ekuma's BigInt cap).
+- Specific figures quoted here are project claims (for example JROC's 100% module and 99.89% dynamic-import pass rates).
 - Items marked "[analysis]" or "[inference]" in the raw PHP/Lua and Go/Rust documents are the researchers' reasoning, not project documentation.

@@ -3,7 +3,7 @@ title: Verified program transformations
 type: concept
 summary: The transformations with machine-checked correctness proofs are passes inside verified compilers on intermediate languages with formal semantics — register allocation, instruction selection, SSA construction, scheduling, garbage collection — plus verified collectors, allocators, parsers and lexers, a few refactorings on small models, one verified Dafny-subset compiler and one decompiler; none translates JavaScript to C++ or C#.
 tags: [transpiler, aot, cpp, converters, wasm]
-sources: [raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/compcert.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md]
+sources: [raw/formal-verification/source-to-source-verification.md, raw/formal-verification/translation-validation.md, raw/formal-verification/compcert.md, raw/formal-verification/wasm-and-machine-code.md, raw/formal-verification/latest-verified-compilers-2026.md, raw/formal-verification/translation-validation-deep.md, raw/formal-verification/verified-source-to-source-latest.md, raw/formal-verification/verified-runtimes-and-gc.md, raw/formal-verification/compcert-family-deep-dive.md, raw/formal-verification/javascript-engines-and-jit-verification.md, raw/formal-verification/cpp-csharp-java-formal-semantics.md, raw/formal-verification/rattle-technical-deep-dive.md]
 updated: 2026-12-20
 ---
 
@@ -19,7 +19,8 @@ A verified transformation is a program-to-program translation with a machine-che
 | Pattern-match compilation | CakeML back end | HOL4 | Verified |
 | Constant folding, dead-code elimination | CakeML back end; CompCert; Vellvm's SSA passes | HOL4; Rocq | Verified |
 | SSA construction | Ullrich and Lohner (AFP 2016; CC 2016) | Isabelle/HOL | Verified; the extracted OCaml replaced CompCertSSA's unverified construction |
-| SSA destruction with coalescing | CompCertSSA (CC 2016) | Rocq | Verified |
+| SSA middle-end & destruction with coalescing | CompCertSSA middle-end (TOPLAS 2014); "Mechanizing conventional SSA for a verified destruction with coalescing" (CC 2016) | Rocq | Verified |
+| O3 MIR & Mid/Low SSA optimisations + Rideau–Leroy regalloc validation | Rattle `backend/passes` & `codegen/optimizing` (inlining, SROA, GVN, LICM, loop vectorization, `check_alloc`) | AnTT | Verified / Validated by verified checker |
 | Register allocation | CompCert: untrusted graph colouring, checker proved in Coq | Rocq | Validated by a verified checker |
 | Register allocation | CakeML (iterated register coalescing); Blazy et al. (coalescing graph colouring) | HOL4; Rocq | Verified |
 | Instruction selection | CakeML | HOL4 | Verified |
@@ -95,12 +96,13 @@ No person-year figure was confirmed from a fetched source. The scale visible in 
 - [raw/formal-verification/compcert-family-deep-dive.md §1–§4](../../raw/formal-verification/compcert-family-deep-dive.md) — CompCert 3.18, the derivatives, CompCert4Lean and VessaCC.
 - [raw/formal-verification/javascript-engines-and-jit-verification.md §1, §3.1–3.6](../../raw/formal-verification/javascript-engines-and-jit-verification.md) — SafeJIT, CoreJIT, VeRA, Icarus, TurboTV, Optimuzz.
 - [raw/formal-verification/latest-verified-compilers-2026.md §1–§4](../../raw/formal-verification/latest-verified-compilers-2026.md) — the 2025–2026 verified-compilation landscape.
+- [raw/formal-verification/rattle-technical-deep-dive.md §Part 4](../../raw/formal-verification/rattle-technical-deep-dive.md) and [Rattle compiler verification](../sources/rattle-compiler-verification.md) — Rattle's 6 MIR-to-MIR pass suites and 3 x86-64 codegens.
 
 ## Unverified
 
 - Nothing was built or run. Every evaluation figure is a source's own report.
-- **CakeML's intermediate-language count differs between documents.** The verified-compilers document gives 8, from cakeml.org. The source-to-source document gives 12, from the ICFP 2016 paper, which also lists five target architectures where cakeml.org lists six.
-- **CompCert's parser status is recorded two ways.** The CompCert document lists the LR(1) parser as verified, citing Monniaux and Boulmé (2022). The source-to-source document lists it as validated and could not confirm that the validator is proved in Coq. The translation-validation document, from the ESOP 2012 abstract, says the validator is "formally verified in Coq" and that the 2012 paper said the code was "not yet part of the CompCert release".
+- **CakeML's intermediate-language count:** the ICFP 2016 CakeML backend paper states 12 intermediate languages (and 5 target architectures at that time), whereas cakeml.org currently says "several intermediate languages" and 6 target architectures.
+- **CompCert's parser status (resolved in 2026 deep dive):** CompCert's LR(1) parser is generated by `menhir --coq` from `cparser/Parser.vy` and validated by the Coq-proved vendored `MenhirLib` validator (shipped since CompCert 2.3 in 2014); only the lexical pre-parser and C elaboration remain unverified.
 - **Instruction scheduling in CompCert releases is unclear.** The 2009 CACM article describes list and trace scheduling as implemented by the verified-validator approach. Monniaux and Boulmé (2022), as quoted in the CompCert document, say the scheduling validators "were not integrated into CompCert releases". The 21 passes of the 3.18 driver include no scheduling pass.
 - **"Fully Verified Instruction Scheduling" (2024)** is recorded from the CompCert deep dive (Yang, Shirako, Sarkar, PACMPL 2024, DOI 10.1145/3689739); its abstract was not read in the round-1 pass.
 - **Not confirmed**: migration with assurance for C to Ada, Java to Kotlin, Python 2 to 3 or JavaScript to TypeScript; verified parser combinators (superseded: verified parsers and lexers are now listed in the 2026 section); Crown, CRUST, Ducker; "Translation validation of a pattern-matching compiler" (title only).

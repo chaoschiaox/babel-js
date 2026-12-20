@@ -1,16 +1,17 @@
-# JavaScript, C++ and C# specifications, and JavaScript converters — LLM wiki
+# JavaScript, C++ and C# specifications, JavaScript converters, and formal verification — LLM wiki
 
-> A snapshot of 20 December 2026 in three parts: the structure of the ECMA-262, ISO/IEC 14882 and ECMA-334 specifications, the state of JavaScript-to-other-language converters (C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua, WebAssembly), and formal verification of compilers and transformations. Twenty-six research documents in `raw/` are the read-only evidence (twelve on the specifications and converters, fourteen on formal verification: six from the first pass and eight 2026 deep dives); `wiki/` reorganises them into cross-linked pages without adding new facts. Nothing was built or benchmarked — every conformance figure is a project's own claim.
+> A snapshot of 20 December 2026 in three parts: the structure of the ECMA-262, ISO/IEC 14882 and ECMA-334 specifications, the state of JavaScript-to-other-language converters (C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua, WebAssembly), and formal verification of compilers, runtimes and transformations. Thirty files in `raw/` (`raw/README.md` plus twenty-nine research documents: eleven on specifications and converters, and eighteen on formal verification — six first-pass surveys, eight 2026 deep dives, and four Rattle + `babel` investigations) are the evidence base; `wiki/` reorganises them into cross-linked pages, and `verification-plan/` holds the redesigned `babel-js` verified compiler architecture, Lean 4 metatheory (`0 sorry`s), and live Z3 + 4-way verification reports. Third-party conformance figures in the wiki are each project's own claim.
 
 Paths are relative to this file.
 
 ## Start here
 
-- [SCHEMA.md](SCHEMA.md): the control document — layers, page format, citation rules, workflows (query, ingest, refresh, lint) and the rules for maintaining the wiki.
+- [SCHEMA.md](SCHEMA.md): the control document — layers, page format, citation rules, workflows (query, ingest, refresh, lint) and standing rules.
 - [wiki/index.md](wiki/index.md): one line per wiki page — read this first to find the page that answers a question.
 - [wiki/overview.md](wiki/overview.md): the six findings that hold across all of the research, and where to start reading.
 - [wiki/conventions.md](wiki/conventions.md): how pages cite raw documents and label project claims and unverified items.
 - [wiki/log.md](wiki/log.md): append-only journal of what changed, newest first.
+- [verification-plan/README.md](verification-plan/README.md): redesigned `babel-js` verified Typed JS → Structured `JS-MIR` → C++20 / C# 13 / Native Executable plan, Lean 4 metatheory, and live Z3 + 4-way verification results.
 
 ## Analyses
 
@@ -18,60 +19,66 @@ Paths are relative to this file.
 - [wiki/analyses/spec-currency.md](wiki/analyses/spec-currency.md): which edition is current for each language, what is pending (C++26 ballot, ECMA-334 8th edition, ECMAScript 2027), and what to re-check.
 - [wiki/analyses/converter-landscape.md](wiki/analyses/converter-landscape.md): all seven converter targets in one table — entries, best source-to-source option, what dominates in practice.
 - [wiki/analyses/choosing-a-js-converter.md](wiki/analyses/choosing-a-js-converter.md): decision guide for embedding, AOT compiling or translating JavaScript into another language.
-- [wiki/analyses/formal-verification-for-js-converters.md](wiki/analyses/formal-verification-for-js-converters.md): what formal verification would mean for a JavaScript-to-C++/C# converter — three missing prerequisites, the six routes, the nine hard items, and what could be reused.
+- [wiki/analyses/js-to-cpp-csharp-path.md](wiki/analyses/js-to-cpp-csharp-path.md): the four routes from JavaScript to C++ or C#, what exists on each, and the nine design choices a real converter cannot avoid.
+- [wiki/analyses/formal-verification-for-js-converters.md](wiki/analyses/formal-verification-for-js-converters.md): what formal verification means for a JavaScript-to-C++/C# converter across all eighteen formal-verification documents — missing prerequisites, six routes, nine hard items, and Rattle/`babel` methodology.
 
-## Formal verification (wiki pages)
+## Concepts
 
-- [wiki/concepts/formal-assurance-levels.md](wiki/concepts/formal-assurance-levels.md): verified, validated, certifying and tested — four different claims about a translator.
-- [wiki/concepts/mechanised-semantics.md](wiki/concepts/mechanised-semantics.md): where mechanised language semantics exist (CompCert C, an SML subset, LLVM IR, Wasm 2.0) and what is missing for JavaScript, C++ and C#.
-- [wiki/concepts/verified-transformations.md](wiki/concepts/verified-transformations.md): the transformations with machine-checked correctness proofs — compiler passes, verified collectors and parsers, a few refactorings, one decompiler.
-- [wiki/concepts/compiler-trust-base.md](wiki/concepts/compiler-trust-base.md): where a verified compiler's guarantee stops, and where the bugs have been found.
-- [wiki/sources/compcert.md](wiki/sources/compcert.md): the formally verified C compiler — 21 proved passes, the theorem, the trust base, what it would mean for a JavaScript converter.
-- [wiki/sources/verified-compilers.md](wiki/sources/verified-compilers.md): 26 table entries — verified compilers beyond CompCert; none takes JavaScript as source or C++/C# as target.
-- [wiki/sources/source-to-source-verification.md](wiki/sources/source-to-source-verification.md): 51 table entries — verified, validated, certifying and tested source-to-source translation; every JavaScript converter is tested only.
+- [wiki/concepts/spec-writing-styles.md](wiki/concepts/spec-writing-styles.md): algorithmic steps in ECMA-262, definitional "shall" prose in ISO C++, and rules with examples in ECMA-334.
+- [wiki/concepts/standardization-processes.md](wiki/concepts/standardization-processes.md): TC39's stages and yearly cut, WG21's three-year train and ISO ballots, and Microsoft's C#-first, Ecma-later pipeline.
+- [wiki/concepts/test262-and-conformance-claims.md](wiki/concepts/test262-and-conformance-claims.md): how Test262 works, why percentages are not directly comparable across projects, and why C++ and C# have no public equivalent.
+- [wiki/concepts/why-js-to-x-is-hard.md](wiki/concepts/why-js-to-x-is-hard.md): the eight ECMAScript properties that prevent maintained tools from translating general JavaScript into idiomatic source in another language.
+- [wiki/concepts/aot-compilers.md](wiki/concepts/aot-compilers.md): ahead-of-time JavaScript compilers — full-language compilers with a runtime versus typed-subset compilers.
+- [wiki/concepts/embedded-engines.md](wiki/concepts/embedded-engines.md): embedding a JavaScript engine in another host language — C/C++ engines, pure-host-language engines, bindings and Wasm sandboxes.
+- [wiki/concepts/formal-assurance-levels.md](wiki/concepts/formal-assurance-levels.md): verified, validated, certifying and tested — four distinct assurance claims about a translator.
+- [wiki/concepts/mechanised-semantics.md](wiki/concepts/mechanised-semantics.md): where mechanised language semantics exist (CompCert C, CakeML SML, Rattle MIR, LLVM IR, Wasm 2.0, x86-64) and what is missing for JavaScript, C++ and C#.
+- [wiki/concepts/verified-transformations.md](wiki/concepts/verified-transformations.md): transformations with machine-checked correctness proofs — compiler passes, verified collectors and parsers, refactorings, and one decompiler.
+- [wiki/concepts/compiler-trust-base.md](wiki/concepts/compiler-trust-base.md): where a verified compiler's guarantee stops, and where bugs have been found in CompCert, Alive2/Z3, and Rattle/AnTT.
+
+## Entities
+
+- [wiki/entities/specification-bodies.md](wiki/entities/specification-bodies.md): Ecma TC39, ISO/IEC JTC 1/SC 22/WG21, Ecma TC49-TG2, Microsoft's LDM, WHATWG and W3C.
+- [wiki/entities/standards-documents.md](wiki/entities/standards-documents.md): ECMA-262, ECMA-402, ECMA-404, ISO/IEC 14882, ECMA-334, ECMA-335, WebAssembly and IEEE 754.
+- [wiki/entities/javascript-engines.md](wiki/entities/javascript-engines.md): V8, SpiderMonkey, JavaScriptCore, QuickJS, Hermes/Static Hermes, Moddable XS, Duktape, GraalJS, Jint, Boa and goja.
+
+## Formal verification source pages (`wiki/sources/`)
+
+- [wiki/sources/compcert.md](wiki/sources/compcert.md): the formally verified C compiler — 21 proved passes, the theorem, the trust base, and what it means for a JavaScript converter.
+- [wiki/sources/verified-compilers.md](wiki/sources/verified-compilers.md): verified compilers beyond CompCert — CakeML, CertiRocq, seL4, Dafny subset, Bedrock2, HACL*/KaRaMeL, Lean4Lean, Vellvm.
+- [wiki/sources/source-to-source-verification.md](wiki/sources/source-to-source-verification.md): 51 table entries — verified, validated, certifying and tested source-to-source translation; every existing JavaScript converter is tested only.
 - [wiki/sources/translation-validation.md](wiki/sources/translation-validation.md): 26 table entries — checking each translation instead of proving the translator, from Necula to Alive2 and DeCompCert.
-- [wiki/sources/javascript-formal-semantics.md](wiki/sources/javascript-formal-semantics.md): 14 entries — mechanised JavaScript semantics, the gap to the current specification, and the answer for converters.
+- [wiki/sources/javascript-formal-semantics.md](wiki/sources/javascript-formal-semantics.md): 14 entries — mechanised JavaScript semantics, the gap to ES2026, and the implications for converters.
 - [wiki/sources/wasm-and-machine-code.md](wiki/sources/wasm-and-machine-code.md): 24 table entries — WasmCert-Rocq, WasmRef-Isabelle, VeriISLE, Sail, Islaris, seL4's binary step and others.
-- [wiki/sources/latest-verified-compilers-2026.md](wiki/sources/latest-verified-compilers-2026.md): 61 sources — the 2025–2026 state of verified compilation and mechanised semantics: CertiRocq, CakeML, the verified Dafny subset, SafeJIT, CertiGC, CompCert4Lean, Vellvm 3.0, Wasm 3.0.
-- [wiki/sources/llm-assisted-translation-and-verification.md](wiki/sources/llm-assisted-translation-and-verification.md): 29 table entries — LLM-assisted translation, validation and proof writing; Trivet and R2C2 are the two formally checked LLM-in-the-loop validators.
-- [wiki/sources/cpp-csharp-java-formal-semantics.md](wiki/sources/cpp-csharp-java-formal-semantics.md): 51 table entries — no mechanised C++ or C# semantics; C++ fragments, Java/JVM (Jinja, Bali, K-Java), and Crane (2026), an unverified Rocq-to-C++ extractor.
-- [wiki/sources/javascript-engines-and-jit-verification.md](wiki/sources/javascript-engines-and-jit-verification.md): 44 table entries — SafeJIT's Lean 4 safety proof for a JavaScript-subset engine and JIT is the 2026 headline; V8 Turboshaft/Maglev, SpiderMonkey Ion, JavaScriptCore and Hermes have no formal work found.
-- [wiki/sources/verified-runtimes-and-gc.md](wiki/sources/verified-runtimes-and-gc.md): 40 table entries — CertiGC, CakeML's and OCaml's verified collectors, StarMalloc; no mechanised ECMAScript promises, event loop, WeakRef or Wasm GC.
-- [wiki/sources/verified-source-to-source-latest.md](wiki/sources/verified-source-to-source-latest.md): 48 table entries — R2C2's Rocq validation of C-to-Rust translations, the verified Dafny-subset-to-CakeML compiler, verified lexers and parsers; no verified translator between full real languages.
-- [wiki/sources/compcert-family-deep-dive.md](wiki/sources/compcert-family-deep-dive.md): 40 table entries — CompCert 3.18, the forks (CompCertM, CompCertELF, CompCertS, CompCertTSO, CompCert-KVX/Chamois, CompCertSSA, CompCertOC), the 2026 Lean ports, and the missing ABI validation.
+- [wiki/sources/latest-verified-compilers-2026.md](wiki/sources/latest-verified-compilers-2026.md): 61 sources — 2025–2026 verified compilation and mechanised semantics: CertiRocq, CakeML, verified Dafny subset, SafeJIT, CertiGC, CompCert4Lean, Vellvm 3.0, Wasm 3.0.
+- [wiki/sources/llm-assisted-translation-and-verification.md](wiki/sources/llm-assisted-translation-and-verification.md): 29 table entries — LLM-assisted translation, validation and proof writing; Trivet and R2C2 are the two kernel-checked LLM-in-the-loop validators.
+- [wiki/sources/cpp-csharp-java-formal-semantics.md](wiki/sources/cpp-csharp-java-formal-semantics.md): 51 table entries — no mechanised full C++ or C# semantics; C++ fragments, Java/JVM (Jinja, Bali, K-Java), and Crane (2026).
+- [wiki/sources/javascript-engines-and-jit-verification.md](wiki/sources/javascript-engines-and-jit-verification.md): 44 table entries — SafeJIT's Lean 4 binary safety proof, VeRA/Icarus (SpiderMonkey), TurboTV/Optimuzz (V8 TurboFan), and engine-by-engine coverage.
+- [wiki/sources/verified-runtimes-and-gc.md](wiki/sources/verified-runtimes-and-gc.md): 40 table entries — CertiGC, CakeML and OCaml verified collectors, StarMalloc; no mechanised ECMAScript promises, event loop, WeakRef or Wasm GC.
+- [wiki/sources/verified-source-to-source-latest.md](wiki/sources/verified-source-to-source-latest.md): 48 table entries — R2C2's Rocq validation of C-to-Rust translations, verified Dafny-subset-to-CakeML, verified lexers and parsers.
+- [wiki/sources/compcert-family-deep-dive.md](wiki/sources/compcert-family-deep-dive.md): 40 table entries — CompCert 3.18, its forks (CompCertM, CompCertELF, CompCertS, CompCertTSO, CompCert-KVX/Chamois, CompCertSSA, CompCertOC), the Coq-proved LR(1) parser validator, and the 2026 Lean ports.
 - [wiki/sources/translation-validation-deep.md](wiki/sources/translation-validation-deep.md): 28 table entries — Alive2 (101 LLVM and 24 Z3 bugs), arm-tv, TurboTV, Optimuzz, mlir-tv, Faultless, DeCompCert, Trivet and Zero-Trust Formal Methods.
+- [wiki/sources/rattle-compiler-verification.md](wiki/sources/rattle-compiler-verification.md): Anthropic's Rattle compiler, AnTT cubical proof assistant, dual Lean/AnTT `x86-model`, 7-link MIR-to-x86 proof spine, and `babel` lane's 7-stage hybrid verification methodology.
 
-## Raw research documents
+## Specification & converter source pages (`wiki/sources/`)
 
-- [raw/README.md](raw/README.md): the original index of the twelve research documents.
-- [raw/javascript.md](raw/javascript.md): ECMA-262 — structure, notation, editions, boundaries.
-- [raw/cpp.md](raw/cpp.md): ISO/IEC 14882 — structure, notation, editions, the C++26 timeline.
-- [raw/csharp.md](raw/csharp.md): ECMA-334 — structure, notation, versions, the gap between standard and shipped language.
-- [raw/comparison.md](raw/comparison.md): the three specifications compared side by side.
-- [raw/converters/js-to-c-cpp.md](raw/converters/js-to-c-cpp.md): JavaScript to C, C++ and native code — 41 entries.
-- [raw/converters/js-to-csharp.md](raw/converters/js-to-csharp.md): JavaScript to C# and .NET — 26 entries plus 8 reverse.
-- [raw/converters/js-to-java.md](raw/converters/js-to-java.md): JavaScript to Java and the JVM — 19 entries plus 10 reverse.
-- [raw/converters/js-to-python-ruby.md](raw/converters/js-to-python-ruby.md): JavaScript to Python (18) and Ruby (9).
-- [raw/converters/js-to-go-rust.md](raw/converters/js-to-go-rust.md): JavaScript to Go (19) and Rust (14).
-- [raw/converters/js-to-php-lua.md](raw/converters/js-to-php-lua.md): JavaScript to PHP (14) and Lua (9 transpilers, 6 embeddings).
-- [raw/converters/js-to-wasm.md](raw/converters/js-to-wasm.md): JavaScript to WebAssembly — 17 implementations plus runtimes.
-- [raw/formal-verification/compcert.md](raw/formal-verification/compcert.md): CompCert — the verified C compiler, its theorem, its trust base and its family.
-- [raw/formal-verification/verified-compilers.md](raw/formal-verification/verified-compilers.md): verified compilers beyond CompCert — CakeML, CertiRocq, seL4, Dafny, F*, Lean 4 and others.
-- [raw/formal-verification/source-to-source-verification.md](raw/formal-verification/source-to-source-verification.md): verified, validated, certifying and tested source-to-source transformation; what verifying a JavaScript-to-C++/C# converter would take.
-- [raw/formal-verification/translation-validation.md](raw/formal-verification/translation-validation.md): translation validation, certifying compilation and equivalence checking — Alive2, DeCompCert, differential testing, SMT trust.
-- [raw/formal-verification/javascript-formal-semantics.md](raw/formal-verification/javascript-formal-semantics.md): JavaScript formal semantics — JSCert, KJS, ESMeta, the memory model, RegExp, and what converters claim.
-- [raw/formal-verification/wasm-and-machine-code.md](raw/formal-verification/wasm-and-machine-code.md): WebAssembly and machine code in formal verification — WasmCert-Rocq, WasmRef-Isabelle, Sail, Islaris, seL4.
-- [raw/formal-verification/latest-verified-compilers-2026.md](raw/formal-verification/latest-verified-compilers-2026.md): verified compilation and mechanised semantics, 2025–2026 — CertiRocq, CakeML, the verified Dafny subset, SafeJIT, CertiGC, CompCert4Lean, Vellvm 3.0, Wasm 3.0.
-- [raw/formal-verification/llm-assisted-translation-and-verification.md](raw/formal-verification/llm-assisted-translation-and-verification.md): LLM-assisted translation, validation and proof writing — what "validated" means, Trivet, R2C2, LLM-written proofs in verified systems.
-- [raw/formal-verification/cpp-csharp-java-formal-semantics.md](raw/formal-verification/cpp-csharp-java-formal-semantics.md): formal semantics for C++, C#, Java and the JVM/CLR — C++ fragments, paper-level C# formalisations, Jinja and K-Java, Crane.
-- [raw/formal-verification/javascript-engines-and-jit-verification.md](raw/formal-verification/javascript-engines-and-jit-verification.md): formal methods in JavaScript engines and JIT compilers, 2024–2026 — SafeJIT, VeRA, Icarus, TurboTV, Optimuzz, CoreJIT, and engine-by-engine coverage.
-- [raw/formal-verification/verified-runtimes-and-gc.md](raw/formal-verification/verified-runtimes-and-gc.md): verified runtimes, garbage collectors and allocators — CertiGC, CakeML and OCaml collectors, StarMalloc, async/promises, Wasm GC and threads.
-- [raw/formal-verification/verified-source-to-source-latest.md](raw/formal-verification/verified-source-to-source-latest.md): verified source-to-source translation, 2024–2026 — R2C2, the verified Dafny-subset-to-CakeML compiler, verified lexers and parsers, refactoring proofs.
-- [raw/formal-verification/compcert-family-deep-dive.md](raw/formal-verification/compcert-family-deep-dive.md): the CompCert family and derivatives — separate compilation, CompCertM/ELF/S/TSO/KVX/SSA/OC, the parser validator, the ABI, the Lean ports, licence and qualification.
-- [raw/formal-verification/translation-validation-deep.md](raw/formal-verification/translation-validation-deep.md): translation validation, 2024–2026 — Alive2, arm-tv, TurboTV, Optimuzz, mlir-tv, Faultless, DeCompCert, Trivet, Zero-Trust Formal Methods.
+- [wiki/sources/research-index.md](wiki/sources/research-index.md): summary of `raw/README.md` (the original specification & converter index).
+- [wiki/sources/ecmascript-spec.md](wiki/sources/ecmascript-spec.md): ECMA-262 17th edition (June 2026) and 2027 living draft.
+- [wiki/sources/cpp-standard.md](wiki/sources/cpp-standard.md): ISO/IEC 14882:2024 (C++23) and pending second C++26 DIS ballot.
+- [wiki/sources/csharp-spec.md](wiki/sources/csharp-spec.md): ECMA-334 7th edition (C# 7, Dec 2023), C# 14 draft, and shipped C# 15.
+- [wiki/sources/spec-comparison.md](wiki/sources/spec-comparison.md): side-by-side comparison of ECMA-262, ISO C++ and ECMA-334.
+- [wiki/sources/js-to-c-cpp.md](wiki/sources/js-to-c-cpp.md), [js-to-csharp.md](wiki/sources/js-to-csharp.md), [js-to-java.md](wiki/sources/js-to-java.md), [js-to-python-ruby.md](wiki/sources/js-to-python-ruby.md), [js-to-go-rust.md](wiki/sources/js-to-go-rust.md), [js-to-php-lua.md](wiki/sources/js-to-php-lua.md), [js-to-wasm.md](wiki/sources/js-to-wasm.md): the seven converter target surveys.
 
-## Optional
+## Raw research documents (`raw/`)
 
-- [wiki/index.md#sources](wiki/index.md#sources): one page per raw document, with headline findings and caveats.
-- [wiki/index.md#concepts](wiki/index.md#concepts): recurring ideas — how specifications are written, standardisation processes, Test262 and conformance claims, why JavaScript-to-X is hard, AOT compilers, embedded engines.
+- [raw/README.md](raw/README.md): index of the specification, converter, and formal-verification raw corpus.
+- [raw/javascript.md](raw/javascript.md), [raw/cpp.md](raw/cpp.md), [raw/csharp.md](raw/csharp.md), [raw/comparison.md](raw/comparison.md): language specifications.
+- [raw/converters/js-to-c-cpp.md](raw/converters/js-to-c-cpp.md), [js-to-csharp.md](raw/converters/js-to-csharp.md), [js-to-java.md](raw/converters/js-to-java.md), [js-to-python-ruby.md](raw/converters/js-to-python-ruby.md), [js-to-go-rust.md](raw/converters/js-to-go-rust.md), [js-to-php-lua.md](raw/converters/js-to-php-lua.md), [js-to-wasm.md](raw/converters/js-to-wasm.md): converter surveys.
+- [raw/formal-verification/compcert.md](raw/formal-verification/compcert.md), [verified-compilers.md](raw/formal-verification/verified-compilers.md), [source-to-source-verification.md](raw/formal-verification/source-to-source-verification.md), [translation-validation.md](raw/formal-verification/translation-validation.md), [javascript-formal-semantics.md](raw/formal-verification/javascript-formal-semantics.md), [wasm-and-machine-code.md](raw/formal-verification/wasm-and-machine-code.md): round-1 formal verification surveys.
+- [raw/formal-verification/latest-verified-compilers-2026.md](raw/formal-verification/latest-verified-compilers-2026.md), [llm-assisted-translation-and-verification.md](raw/formal-verification/llm-assisted-translation-and-verification.md), [cpp-csharp-java-formal-semantics.md](raw/formal-verification/cpp-csharp-java-formal-semantics.md), [javascript-engines-and-jit-verification.md](raw/formal-verification/javascript-engines-and-jit-verification.md), [verified-runtimes-and-gc.md](raw/formal-verification/verified-runtimes-and-gc.md), [verified-source-to-source-latest.md](raw/formal-verification/verified-source-to-source-latest.md), [compcert-family-deep-dive.md](raw/formal-verification/compcert-family-deep-dive.md), [translation-validation-deep.md](raw/formal-verification/translation-validation-deep.md): 2026 deep dives.
+- [raw/formal-verification/rattle-deep-investigation.md](raw/formal-verification/rattle-deep-investigation.md), [rattle-technical-deep-dive.md](raw/formal-verification/rattle-technical-deep-dive.md), [rattle-key-learnings.md](raw/formal-verification/rattle-key-learnings.md), [rattle-babel-js-common-research.md](raw/formal-verification/rattle-babel-js-common-research.md): audited Rattle + `babel` lane investigations.
+
+## Navigation anchors in `wiki/index.md`
+
+- [wiki/index.md#source-pages](wiki/index.md#source-pages): one line per wiki source page, with headline findings and caveats.
+- [wiki/index.md#concepts](wiki/index.md#concepts): recurring concepts across specifications, converters and formal verification.
 - [wiki/index.md#entities](wiki/index.md#entities): specification bodies, standards documents, JavaScript engines.

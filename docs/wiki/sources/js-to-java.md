@@ -18,9 +18,9 @@ Covers implementations that take JavaScript to Java source or JVM bytecode, and 
 | Category | Count | Projects |
 |---|---|---|
 | JavaScript → Java source transpiler | 1 | GaltaJS (Monflabs, 0.8.0, 2026-10-02) |
-| Compilers to JVM bytecode | 3 | Rhino's `jsc` (ahead-of-time `.class` files); OpenJDK Nashorn and Nashorn Monflabs (bytecode with `invokedynamic`, in memory) |
-| JavaScript engines written in Java | 7 | GraalJS, OpenJDK Nashorn, Nashorn Monflabs, Rhino, DynJS, RingoJS, Nodyn |
-| Bindings to native or browser engines | 7 | Javet and J2V8 (V8); quickjs-java, quickjs-wasm-java, quickjs4j, quickjs-kt (QuickJS); JavaScriptCore via Java-GI; JavaFX WebView, JCEF, JxBrowser, Android `JavaScriptEngine` |
+| JavaScript engines written in Java (3 also compile to JVM bytecode) | 7 | GraalJS, OpenJDK Nashorn (bytecode with `invokedynamic`), Nashorn Monflabs (bytecode with `invokedynamic`), Rhino (includes `jsc` AOT `.class` compiler), DynJS, RingoJS, Nodyn |
+| Native or Wasm engine bindings | 7 | Javet and J2V8 (V8); quickjs-java, quickjs-wasm-java, quickjs4j, quickjs-kt (QuickJS); JavaScriptCore via Java-GI |
+| Browser or OS WebView embeddings | 4 | JavaFX WebView, JCEF, JxBrowser, Android `JavaScriptEngine` |
 
 ## The state of the art
 

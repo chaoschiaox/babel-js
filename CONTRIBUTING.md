@@ -1,256 +1,51 @@
-# Contributing to Verified JavaScript Compiler
+# Contributing to `babel-js`
 
-Thank you for your interest in contributing to this formally verified JavaScript compiler project!
+Thank you for contributing to the formally verified JavaScript-to-C++/C# compiler!
 
 ## Development Setup
 
 ### Prerequisites
 
-1. **Rust** (1.70+)
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   ```
+1. **Rust** (1.75+ with `rustfmt` and `clippy`)
+2. **Z3** (`brew install z3` on macOS or `apt-get install z3` on Ubuntu)
+3. **C++20 Compiler** (`clang++` or `g++`)
+4. **.NET SDK 9.0+** (`dotnet` for C# 13 target verification)
+5. **Node.js 20+** (`node` for reference ECMAScript differential verification)
+6. **Lean 4** (optional locally via `elan`; verified on every push in `.github/workflows/ci.yml`)
 
-2. **Lean 4** (4.3+)
-   ```bash
-   curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh
-   ```
-
-3. **Git**
-   ```bash
-   git clone https://github.com/matthew/babel-js.git
-   cd babel-js
-   ```
-
-### Building
+### Clone & Build
 
 ```bash
-cd sources
-cargo build
-cargo test
+git clone https://github.com/chaoschiaox/babel-js.git
+cd babel-js
+make build
+make test
+make verify
 ```
-
-### Running the Demo
-
-```bash
-cargo run --bin phase0
-```
-
-## Project Structure
-
-- `sources/src/phase0/` - Phase 0 implementation (minimal compiler)
-- `sources/src/phase1/` - Phase 1 (functions, closures) - planned
-- `docs/verification-plan/` - Formal verification documentation
-- `docs/verification-plan/demo/` - Lean 4 proof demonstrations
-- `docs/wiki/` - Research notes and analysis
-
-## Contribution Guidelines
-
-### Code Style
-
-**Rust:**
-- Follow standard Rust formatting: `cargo fmt`
-- Run clippy: `cargo clippy`
-- Add documentation for public APIs
-- Write tests for new functionality
-
-**Lean 4:**
-- Use 2-space indentation
-- Document theorems with one-line comments
-- Prove helper lemmas before main theorems
-- Use `sorry` as placeholder, mark with `-- TODO`
-
-### Commit Messages
-
-Follow conventional commits format:
-
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-**Types:**
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation changes
-- `test`: Test additions/changes
-- `refactor`: Code refactoring
-- `perf`: Performance improvements
-- `verify`: Formal verification proofs
-
-**Examples:**
-```
-feat(phase0): Add constant folding optimization
-
-Implements constant folding pass that evaluates constant
-expressions at compile time. Includes formal proof of
-semantic preservation in Lean 4.
-
-Closes #42
-
-Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
-```
-
-```
-verify(dce): Complete dead code elimination proof
-
-Proves that DCE preserves program semantics using
-environment equivalence relation. Closes 2 sorry's
-from initial implementation.
-
-Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
-```
-
-### Testing Requirements
-
-All contributions must include:
-
-1. **Unit tests** - Test individual functions
-2. **Integration tests** - Test complete compilation pipeline
-3. **Property-based tests** - Use `proptest` for randomized testing
-4. **Semantic preservation tests** - Verify optimizations preserve meaning
-
-Example test structure:
-
-```rust
-#[test]
-fn test_optimization_preserves_semantics() {
-    let original = /* ... */;
-    let optimized = optimize(&original);
-    
-    let env = HashMap::new();
-    let original_result = eval(&env, &original);
-    let optimized_result = eval(&env, &optimized);
-    
-    assert_eq!(original_result, optimized_result);
-}
-```
-
-### Verification Requirements
-
-For verified components:
-
-1. **Specification** - Write clear specification of what the code should do
-2. **Implementation** - Implement in Rust
-3. **Formal model** - Model in Lean 4
-4. **Proof** - Prove correctness theorem
-5. **Testing** - Validate with comprehensive tests
-
-**Proof quality checklist:**
-- [ ] No `sorry` placeholders
-- [ ] All lemmas have docstrings
-- [ ] Proof compiles with `lean <file>.lean`
-- [ ] Proof-to-code ratio < 2:1
-- [ ] All cases covered (structural induction)
-
-### Pull Request Process
-
-1. **Create a branch**
-   ```bash
-   git checkout -b feature/my-feature
-   ```
-
-2. **Make changes**
-   - Write code
-   - Write tests
-   - Write proofs (if applicable)
-   - Update documentation
-
-3. **Test locally**
-   ```bash
-   cargo test
-   cargo clippy
-   cargo fmt --check
-   ```
-
-4. **Commit with attribution**
-   ```bash
-   git commit -m "feat: Add feature
-
-   Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
-   ```
-
-5. **Push and open PR**
-   ```bash
-   git push origin feature/my-feature
-   ```
-
-6. **PR template** - Include:
-   - Description of changes
-   - Motivation and context
-   - Testing performed
-   - Verification status (if applicable)
-   - Breaking changes (if any)
-
-### Code Review Standards
-
-Reviewers will check:
-
-1. **Correctness** - Does the code work as intended?
-2. **Tests** - Are there sufficient tests?
-3. **Documentation** - Is the code well-documented?
-4. **Style** - Does it follow project conventions?
-5. **Verification** - Are proofs complete and correct?
-6. **Performance** - Are there obvious performance issues?
-
-### Areas for Contribution
-
-#### High Priority
-
-- **Phase 1 implementation** - Functions and closures
-- **DCE proof completion** - Finish 2 remaining lemmas
-- **Type system** - Implement type checking for Core IR
-- **Parser** - Implement validated JavaScript parser
-
-#### Medium Priority
-
-- **Property-based testing** - Expand test coverage with proptest
-- **Benchmarking** - Add criterion benchmarks
-- **Documentation** - Improve API documentation
-- **Error messages** - Better error reporting
-
-#### Research
-
-- **Translation validation** - Integrate SMT solver
-- **LLVM IR backend** - Connect to LLVM via Vellvm
-- **GC verification** - Formal memory management proofs
-- **Parser verification** - Verified lexer/parser generation
-
-### Questions and Discussions
-
-- **GitHub Issues** - Bug reports and feature requests
-- **GitHub Discussions** - Design discussions and questions
-- **Pull Requests** - Code review and feedback
-
-### License
-
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
-## Learning Resources
-
-### Formal Verification
-
-- [Lean 4 Documentation](https://leanprover.github.io/lean4/doc/)
-- [Theorem Proving in Lean 4](https://leanprover.github.io/theorem_proving_in_lean4/)
-- [CompCert Papers](https://compcert.org/publications.html)
-- [CakeML Papers](https://cakeml.org/publications.html)
-
-### Compiler Design
-
-- *Engineering a Compiler* by Cooper & Torczon
-- *Modern Compiler Implementation in ML* by Appel
-- *Types and Programming Languages* by Pierce
-
-### Project Documentation
-
-- [Verification Plan](docs/verification-plan/README.md)
-- [Executive Summary](docs/verification-plan/00-executive-summary.md)
-- [Language Subset](docs/verification-plan/01-language-subset.md)
-- [Core IR Design](docs/verification-plan/02-core-ir-design.md)
 
 ---
 
-Thank you for contributing to formally verified software! 🚀
+## Engineering & Verification Rules
+
+1. **Ground Truth & Honesty:** Never claim a proof or test passed without running it. State clearly which checks ran locally (`cargo test`, `z3`, `clang++`, `dotnet`, `node`) vs. in CI (`lean`).
+2. **Zero `unsafe` & Zero Warnings:** All Rust code in `sources/` must compile under `#![forbid(unsafe_code)]` and `cargo clippy --all-targets -- -D warnings`.
+3. **Zero `sorry` & Zero `TODO`s:** Committed `.lean` files must never contain `sorry` (for negative bug demonstrations, prove the existential refutation `∃ e, ... ≠ ...` instead). Create GitHub issues rather than leaving `TODO` comments.
+4. **Non-Vacuity:** Any new Z3 SMT check should be accompanied by an adversarial mutant test confirming that breaking the transformation flips `UNSAT` to `SAT`.
+
+---
+
+## Git Workflow
+
+- Work directly on `main` (do not create feature branches unless maintaining an external fork).
+- Keep commits atomic and use Conventional Commits (`feat`, `fix`, `docs`, `test`, `verify`, `refactor`, `perf`).
+- Run `make ci && make deploy-check` before pushing.
+- Include the attribution trailer when co-authored with Claude Code:
+  ```text
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
+  ```
+
+---
+
+## License
+
+Contributions are licensed under the [MIT License](LICENSE).

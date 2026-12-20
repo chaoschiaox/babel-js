@@ -1,196 +1,80 @@
-# Claude Code Project Rules
+# Claude Code Project Rules (`babel-js`)
 
 ## Project Overview
 
-This is a formally verified JavaScript-to-C++/C# compiler with machine-checked correctness proofs in Lean 4. The project prioritizes correctness over all other concerns.
+`babel-js` is a formally verified compiler converting a statically typed JavaScript subset to **freestanding C++20**, **C# 13 (.NET 9)**, and **native executables** via a structured intermediate representation (**`JS-MIR`**). Every optimization pass and lowering rule is backed by Core Lean 4 metatheory (`0 sorry`s), live Z3 SMT translation validation, and 4-way differential execution (`Node.js` ↔ `JS-MIR` ↔ `Clang++` ↔ `.NET 9`).
 
 ## Core Principles
 
-1. **Verification First** - Every optimization must have a correctness proof
-2. **Semantic Preservation** - Transformations must preserve program meaning
-3. **Machine-Checked** - All proofs must be validated by Lean 4 kernel
-4. **Executable Demos** - Every verified component has a working Rust implementation
+1. **Ground Truth First** — Never claim a proof checker, compiler, or test ran unless it actually executed; document host vs. CI verification transparently.
+2. **Semantic Preservation** — Optimizations must preserve observable return values, stdout traces, and deterministic trap behavior (including IEEE-754 `-0.0` / `NaN` and `ToInt32` bitwise rules).
+3. **Zero `sorry` & Non-Vacuity** — Lean 4 files must contain zero `sorry` placeholders, and Z3 SMT checks must be paired with `NonVacuousProgress` and adversarial compiler mutants (`SAT` witnesses).
+4. **Dual-Agent A/B Verification** — Every formal verification phase (`Phase 0`–`Phase 5`) is verified by a two-team A/B protocol (`Team A`: True-Positive & Precondition-`SAT` Non-Vacuity Prover vs. `Team B`: False-Negative Red-Team Adversary; enforced in `sources/src/verify/ab_duel.rs` and via independent A/B verification agents).
+5. **`#![forbid(unsafe_code)]` Executable Rust** — Every compiler phase (`phase0`..`phase5` and `babel-js`) is implemented in safe Rust under `sources/`.
 
 ## Languages and Tools
 
-- **Rust** - Implementation language (use `cargo` for all builds)
-- **Lean 4** - Proof assistant (version 4.3+)
-- **English Only** - All documentation, comments, and commit messages in English
+- **Rust** — Compiler, `JS-MIR` interpreter, optimizer, C++20/C# 13 emitters, and Z3 verifier (`sources/`)
+- **Lean 4** — Universal inductive metatheory (`Init` + `Std.Tactic.BVDecide` in `docs/verification-plan/`)
+- **Z3** — Live bit-precise `QF_FPBV` / `QF_BV` / Floyd-Hoare translation validation
+- **Clang++ / .NET SDK / Node.js** — Live 4-way compilation and behavioral refinement oracles
+- **English Only** — All documentation, comments, diagnostics, and commit messages in English
 
 ## Code Standards
 
-### Rust Code
+### Rust Code (`sources/`)
+- Enforce `#![forbid(unsafe_code)]`
+- Run `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` with zero warnings
+- Document public modules and APIs with `///` / `//!`
+- Include unit tests, `proptest` property-based tests, Z3 SMT checks, and 4-way integration tests
+- No `TODO` placeholder comments in committed code
 
-- Use `cargo fmt` before committing
-- Run `cargo clippy` and fix all warnings
-- Write doc comments for public APIs
-- Include semantic preservation tests for all optimizations
-- Proof-to-code ratio target: < 2:1
-
-### Lean 4 Proofs
-
-- No `sorry` placeholders in committed code
-- Document theorems with one-line comments
-- Use structural induction for recursive types
-- Prove helper lemmas before main theorems
-- Keep proofs readable and maintainable
+### Lean 4 Proofs (`docs/verification-plan/`)
+- Zero `sorry` placeholders in committed `.lean` files (`make verify` enforces `! grep -w sorry`)
+- Self-contained Core Lean 4 (`Init` and `Std.Tactic.BVDecide` only — no unconfigured external imports; never derive `DecidableEq` on `Float` or use `rfl` on opaque `Float` FFI ops)
+- Prove counterexample refutation theorems (`∃ x, ... ≠ ...`) for intentionally buggy demos instead of leaving `sorry`
 
 ### File Organization
 
-```
-sources/
-├── src/
-│   ├── phase0/        # Minimal verified compiler
-│   │   ├── core_ir.rs # IR types and semantics
-│   │   └── main.rs    # Executable demo
-│   ├── phase1/        # Functions and closures (planned)
-│   └── lib.rs         # Library root (future)
-└── Cargo.toml
-```
-
-## Testing Requirements
-
-Every new feature must include:
-
-1. **Unit tests** - Test individual functions
-2. **Integration tests** - Test full compilation pipeline
-3. **Semantic preservation tests** - Prove optimizations preserve meaning
-4. **Property-based tests** - Use `proptest` for randomized testing
-
-Example semantic preservation test:
-
-```rust
-#[test]
-fn test_optimization_preserves_semantics() {
-    let program = /* original program */;
-    let optimized = optimize(&program);
-    
-    let env = HashMap::new();
-    assert_eq!(
-        exec(&env, &program),
-        exec(&env, &optimized)
-    );
-}
+```text
+babel-js/
+├── sources/                 # Cargo package (`verified_js_compiler`)
+│   ├── build.rs             # Build directory setup (std-only)
+│   ├── Cargo.toml
+│   ├── samples/             # Typed JavaScript `.js` corpus (`01_*.js`..`08_*.js`)
+│   └── src/
+│       ├── lib.rs           # Shared library root
+│       ├── main.rs          # Unified `babel-js` CLI
+│       ├── phase0/          # Phase 0 minimal verified IR (`core_ir.rs`, `main.rs`)
+│       ├── frontend/        # Lexer, recursive-descent parser, static type/subset checker
+│       ├── ir/              # Structured `JS-MIR`, closure conversion, monotonic heap & GC
+│       ├── opt/             # Verified passes + Z3 advice/fallback gate
+│       ├── backend/         # Freestanding C++20 & C# 13 emitters + host compiler drivers
+│       ├── verify/          # Z3 5.5.0 theorems, mutants, `ids.rt`, `.verdict.axioms`, `recheck`, 4-way runner
+│       └── bin/             # Phase 1–5 executable demos (`phase1.rs`..`phase5.rs`)
+├── docs/
+│   ├── SCHEMA.md            # Wiki control document
+│   ├── llms.txt             # Concise document index
+│   ├── raw/                 # 30 audited raw research documents
+│   ├── wiki/                # 50 cross-linked synthesis pages
+│   └── verification-plan/   # Redesigned specs, 18 Lean 4 files (`0 sorry`s), A/B duel proofs & report
+├── deploy/                  # Release packager, checksum/smoke verifier, Dockerfile
+└── build/                   # Untracked outputs (`artifacts/`, `generated/`, `reports/`, `dist/`)
 ```
 
-## Verification Workflow
+## Git & Commit Guidelines
 
-For every verified component:
-
-1. **Write specification** - What should the code do?
-2. **Implement in Rust** - Working code with tests
-3. **Model in Lean** - Formal semantics
-4. **Prove correctness** - Machine-checked proof
-5. **Validate** - Run tests to confirm
-
-## Commit Guidelines
-
-- Use conventional commits: `<type>(<scope>): <subject>`
-- Types: `feat`, `fix`, `docs`, `test`, `verify`, `refactor`, `perf`
-- Always include attribution line:
-  ```
-  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+- **Sole branch: `main`. NEVER create branches.** Commit and push directly on `main`.
+- Use conventional commits: `<type>(<scope>): <subject>` (`feat`, `fix`, `docs`, `test`, `verify`, `refactor`, `perf`)
+- End commit messages with:
+  ```text
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   ```
 
-Examples:
-```
-feat(phase0): Add constant folding with verified proof
+## Review Gate Before Commit / Push
 
-verify(dce): Complete dead code elimination proof
-
-test(core-ir): Add property-based tests for evaluation
-```
-
-## Git Workflow
-
-- Work on `main` branch only
-- Commit frequently with clear messages
-- Push after completing each phase
-- Keep commits atomic and focused
-
-## Documentation Standards
-
-### Code Comments
-
-- **Rust**: Document public APIs with `///`
-- **Lean**: One-line theorem descriptions
-- **Inline comments**: Only for non-obvious logic
-- **No TODO comments**: Create issues instead
-
-### Project Documentation
-
-- Keep README.md up-to-date with current status
-- Update verification plan as work progresses
-- Document all design decisions
-- Include examples for complex concepts
-
-## Performance Considerations
-
-- Profile before optimizing
-- Benchmark with `criterion`
-- Keep proof-to-code ratio low
-- Avoid premature abstraction
-
-## Security and Safety
-
-- No unsafe Rust without detailed justification
-- Validate all external inputs
-- Keep trusted computing base minimal
-- Document all assumptions
-
-## Review Standards
-
-Before requesting review:
-
-1. ✅ All tests pass: `cargo test`
-2. ✅ No clippy warnings: `cargo clippy`
-3. ✅ Formatted: `cargo fmt --check`
-4. ✅ Proofs compile: `lean <file>.lean`
-5. ✅ Documentation updated
-6. ✅ Semantic preservation validated
-
-## Common Patterns
-
-### Adding a New Optimization
-
-1. Write Rust implementation in `core_ir.rs`
-2. Add semantic preservation test
-3. Create Lean model in `docs/verification-plan/phase0-implementation/`
-4. Prove correctness theorem
-5. Document in verification report
-
-### Adding a Test
-
-```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_feature_name() {
-        // Arrange
-        let input = /* ... */;
-        
-        // Act
-        let result = function_under_test(&input);
-        
-        // Assert
-        assert_eq!(result, expected);
-    }
-}
-```
-
-## Resources
-
-- [Verification Plan](docs/verification-plan/README.md)
-- [Core IR Design](docs/verification-plan/02-core-ir-design.md)
-- [Execution Plan](docs/verification-plan/05-execution-plan.md)
-- [Lean 4 Documentation](https://leanprover.github.io/lean4/doc/)
-
-## Questions?
-
-Open an issue on GitHub or see CONTRIBUTING.md for more details.
-
----
-
-**Remember:** Correctness first, then performance. When in doubt, prove it.
+1. `make check-fmt` (`cargo fmt --check`) passes
+2. `make clippy` (`cargo clippy --all-targets -- -D warnings`) passes with 0 warnings
+3. `make test` (`cargo test` including `proptest`) passes
+4. `make verify` (zero `sorry` check + live Z3 `12/12 UNSAT` + `12/12` mutants + 4-way refinement) passes
+5. `make deploy-check` packages and verifies the release archive cleanly

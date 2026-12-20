@@ -15,13 +15,13 @@ The document uses three labels throughout: **verified** (machine-checked proof i
 
 ## What was found
 
-The main table has 15 entries, the system-level table has 6 chains, and a third table lists 5 names from the brief that no fetched source confirmed.
+The raw document's main table has 15 entries (condensed into 13 rows below), its system-level table has 6 chains, and a third table lists 5 names from the brief that no fetched source confirmed in round 1 (VeRA was later identified as PLDI 2020 SpiderMonkey range analysis in [JavaScript engines and JIT compilers](javascript-engines-and-jit-verification.md), and Anthropic's Rattle is covered in [Rattle compiler verification](rattle-compiler-verification.md)).
 
 | Project | Source → target | Proof assistant | What is proved | Status (2026-12-20) |
 |---|---|---|---|---|
-| CakeML | An SML subset → machine code for 6 architectures | HOL4 | Backend from untyped AST to machine code through 8 intermediate languages; parser and type inferencer; the compiler is bootstrapped | Active; release v3757 |
+| CakeML | An SML subset → machine code for 6 architectures | HOL4 | Backend from untyped AST to machine code through 12 intermediate languages (ICFP 2016); parser and type inferencer; the compiler is bootstrapped | Active; release v3757 |
 | Candle | HOL Light on CakeML | HOL4 | The project's end-to-end soundness theorem for the whole prover down to machine code | Active |
-| CertiRocq (formerly CertiCoq) | Gallina → Clight → assembly via CompCert | Rocq | Every pass from the Rocq program to C; a second theorem composes with CompCert to assembly | End-to-end theorem merged 2026-12-01 |
+| CertiRocq (formerly CertiCoq) | Gallina → Clight → assembly via CompCert | Rocq | Passes from Rocq program to C under the stated hypotheses (excluding CPS pass, assuming GC/pointer-test specs and unverified printing); composes with CompCert to assembly | End-to-end theorem merged 2026-12-01 |
 | Dafny (verified subset) | An imperative Dafny subset → CakeML → machine code | HOL4 | Verification-condition generator and compiler for the subset (CPP 2026) | Paper; mechanised in the CakeML repository |
 | Dafny (production toolchain) | Dafny → C#, Java, JavaScript, Go, Python | None | Nothing: "neither the compiler nor the verifier is proved correct" | Active |
 | Bedrock2 | A C-like language → RISC-V machine code | Coq | Compiler correctness; an end-to-end theorem with a verified pipelined processor | Work in progress; "not ready yet" |
@@ -31,7 +31,7 @@ The main table has 15 entries, the system-level table has 6 chains, and a third 
 | K framework / KWasm | WebAssembly semantics in K | K is not a proof assistant | Executable semantics only; no machine-checked proof of the tooling is claimed | Active |
 | Lean 4 | Lean 4 → targets not confirmed | None | The compiler is not verified; Lean4Lean verifies a kernel implementation, not the compiler | Active |
 | Cogent | Cogent → C | Isabelle/HOL | Refinement proofs for two file systems; the chain ends at C | Depends on Isabelle-2019 |
-| Rupicola, Fiat-Crypto, Jasmin, Vale | Gallina → Bedrock2; Coq specs → C; assembly-level cryptography | Coq, F* | Relational compilation; correct-by-construction synthesis; assembly proofs (Vale, via HACL* README) | Research tools |
+| Rupicola, Fiat-Crypto, Vale, Jasmin | Gallina → Bedrock2; Coq specs → C; assembly-level cryptography | Coq (Rupicola, Fiat-Crypto); F* (Vale); Jasmin prover not confirmed on fetched README | Relational compilation; correct-by-construction synthesis; assembly proofs (Vale, via HACL* README); Jasmin verification details not confirmed | Research tools |
 
 ## What the survey concludes
 
@@ -56,6 +56,6 @@ The main table has 15 entries, the system-level table has 6 chains, and a third 
 
 - Nothing was built or run; every statement comes from the 34 pages listed in §5 of the raw document.
 - **CertiRocq's C back end: two raw documents disagree.** The verified-compilers document reports, from the project blog of 2026-12-04, that the proof "covers every pass of the compiler, from the Rocq program to the C code" and that the end-to-end theorem was merged on 2026-12-01. The [WebAssembly and machine-code document](wasm-and-machine-code.md) reports, from the project's pipeline wiki, that C code generation is still marked "Proof underway". The wiki page's date was not captured. Both are recorded; neither is preferred.
-- **Not confirmed by any fetched source**: Cobalt, VeRA, K-LLVM, K-C, KJS, KCC, Ironclad Apps, VAMOS, and the CompCert-based mCertiKOS chain. The raw document reports no facts about them.
+- **Not confirmed in round 1**: Cobalt, K-LLVM, K-C, KJS, KCC, Ironclad Apps, VAMOS, and the CompCert-based mCertiKOS chain (VeRA was subsequently confirmed as PLDI 2020 Firefox JIT range-analysis verification rather than register allocation).
 - **Project claims**: HACL*'s deployment list (Firefox NSS, Linux kernel, mbedTLS, Tezos, ElectionGuard, WireGuard); KWasm's "mature and production-ready"; seL4's "no functional correctness defects since 2009"; CertiRocq's performance table and its account of LLM-assisted proofs.
 - **Not established**: CakeML's performance against OCaml or GHC and its person-year cost; seL4's person-year cost and the mechanism behind its binary-correctness proof; which parts of Jasmin's compiler are verified; the verification status of CertiRocq's WebAssembly backend; whether CakeML's proof covers its garbage collector in detail.

@@ -1,520 +1,143 @@
 # Rattle Compiler: Deep Investigation of Formal Verification
 
-**Investigation Date:** 2026-12-20  
-**Source:** Anthropic Rattle Repository + Online Research  
-**Context:** Research for babel-js verified JavaScript compiler project
-
-## Executive Summary
-
-Rattle is Anthropic's formally verified, Rust-like systems programming language released in December 2026. It enables **end-to-end verification from source code down to x86 executable bytes**, with proofs checked by AnTT, a custom proof assistant implementing Cartesian cubical type theory.
-
-**Key Achievement:** Rattle achieves the most comprehensive verification of any production-ready systems language:
-- Verified compiler backend (preserves semantics from MIR → x86)
-- Contracts in dependent type theory (AnTT)
-- Formal x86 processor model (runs Linux, GCC, Doom)
-- Self-hosting (compiler written in Rattle, proven correct)
-- Competitive performance (matches LLVM O3)
-
-## 1. Architecture Overview
-
-### Three-Layer Stack
-
-```
-┌─────────────────────────────────────────────────┐
-│  Rattle Language (.rt files)                    │
-│  - Rust-like syntax with contracts              │
-│  - requires/ensures annotations                 │
-└─────────────────────────────────────────────────┘
-                    ↓ (frontend - trusted)
-┌─────────────────────────────────────────────────┐
-│  MIR (Mid-level Intermediate Representation)    │
-│  - Formal semantics defined                     │
-│  - Proof obligations generated here             │
-└─────────────────────────────────────────────────┘
-                    ↓ (verified backend)
-┌─────────────────────────────────────────────────┐
-│  x86 Linux Executable                           │
-│  - Every byte proven correct                    │
-│  - Runs on formal x86 model                     │
-└─────────────────────────────────────────────────┘
-```
-
-### Component Breakdown
-
-| Component | Location | Description | Verification Status |
-|-----------|----------|-------------|-------------------|
-| **Rattle Compiler** | `rattle/` | Rust-like language compiler | Backend verified, frontend trusted |
-| **AnTT** | `antt/` | Proof assistant (cubical type theory) | Kernel partially verified via Aeneas |
-| **x86 Model** | `x86-model/` | Formal processor + Linux model | Tested (not proven) against real hardware |
-| **Standard Library** | `rattle/library/` | core, alloc, std, etc. | Contracts written, proofs checked |
-| **Examples** | `rattle/examples/` | Verified programs (compiler, zlib, ray tracer) | 100% verified |
-
-## 2. AnTT: The Proof Assistant
-
-### What is AnTT?
-
-**AnTT** (pronounced "ant") is a proof assistant implementing **predicative Cartesian cubical type theory**.
-
-**Key Features:**
-- **Expressive types:** Indexed types, higher inductive types, univalence
-- **Small kernel:** Minimal trusted core that rechecks elaborator output
-- **Scale:** Checks 230,000+ Mathlib theorems in ~6 minutes (16 cores)
-- **Embedding:** Rust library that hosts can extend with plugins
-- **Cache:** Parallel type checking with declaration-level caching
-
-### Technical Details
-
-**Type System:**
-```antt
--- Higher inductive type example (unordered bags)
-data Bag : Type 0 where
-  [] : Bag
-  ◌∷◌ : ℕ → Bag → Bag
-  swap : (x y : ℕ) (xs : Bag) → x ∷ y ∷ xs ≡ y ∷ x ∷ xs
-
--- Function with proof
-sum : Bag → ℕ
-sum [] = zero
-sum (x ∷ xs) = x + sum xs
-sum (swap x y xs i) = add_left_comm x y (sum xs) i
-```
-
-**Trusted Base:**
-- Fast kernel (Rust implementation)
-- Slow kernel (verified via Aeneas → Lean)
-- Serializer and cache management
-- Third-party crates: `libc`, `num-bigint`, `mimalloc`
-- Rust toolchain
-
-**Verification of AnTT Itself:**
-> "For the slow kernel, we have proven that the axiom-free definitions that its rules accept, as translated to Lean, have a model, so that they include no proof of false."
-
-**Scale Achievement:**
-- 230,000 theorems from Lean's Mathlib translated and checked
-- 1.4 GB proof of Generalized Riemann Hypothesis checked (Levent Alpöge's proof)
-
-## 3. Formal Verification Approach
-
-### Contract-Based Verification
-
-Every Rattle function can have contracts:
-
-```rattle
-pub fn at(&self, index: usize) -> &T
-    requires { index < length self.now }
-    ensures { specs.IsAt self.now index result.now }
-{
-    unsafe { &*self.buffer.as_ptr().add(index) }
-}
-```
-
-**How It Works:**
-
-1. **Contracts written in AnTT** - Dependent types with full power of proof assistant
-2. **Compiler generates proof obligations** - Lifted from MIR semantics
-3. **Automatic discharge** - Borrow checker handles routine obligations
-4. **Manual proofs** - Complex properties proved by hand in `proofs/*.antt`
-5. **AnTT checks everything** - Kernel verifies all proof terms
-
-### Verification Guarantees
-
-**What a verified build guarantees:**
-
-✅ **No undefined behavior** - For any input, any thread schedule  
-✅ **Meets contracts** - `main`'s requires/ensures hold  
-✅ **Termination** - If marked `#[total]` and no starvation  
-✅ **Memory safety** - No use-after-free, double-free, buffer overflows  
-
-**What is NOT guaranteed:**
-
-❌ Time or memory usage  
-❌ Side channel resistance  
-❌ Protection against resource exhaustion (stack/heap overflow allowed)  
-
-### Backend Verification
-
-**The Core Theorem:**
-
-The backend proves a **simulation relation** between MIR and x86 execution:
-
-```
-∀ MIR program P with semantics ⟦P⟧_MIR,
-  compiled P = bytes B
-  → ∀ execution E of B on x86-TSO,
-      ∃ execution E' of P in MIR semantics
-        such that E ≈ E' (observable behaviors match)
-```
-
-**Verification Strategy:**
-- Follows **CompCert** (Leroy, CACM 2009) methodology
-- Extends to **Concurrent CompCert** (Cuellar et al., 2020)
-- Handles weak memory via **x86-TSO** model (Sewell et al., CACM 2010)
-- Optimizations proved via **sequential reasoning** (Cho et al., PLDI 2022)
-
-## 4. The x86 Formal Model
-
-### Model Coverage
-
-**Processor Model (`x86/`):**
-- Complete instruction decoder/encoder
-- x86-TSO memory model (store buffers per thread)
-- Paging, interrupts, virtual machines
-- Multiple chip family specializations
-- Covers x86-64-v3 instruction set
-
-**Linux User-Space Model (`x86-user/`):**
-- System call semantics
-- Process memory layout
-- File descriptors and I/O
-- Signals, threads, synchronization
-- ELF loading and dynamic linking
-
-### Validation (Not Verification)
-
-**Critical Point:** The x86 model is **tested**, not proven to match real hardware.
-
-**Testing Methodology:**
-- Heavy fuzzing on real hardware
-- Red-teaming by Claude AI
-- Runs real software (Linux kernel, GCC, Python, Java, Doom)
-- Differential testing against Intel/AMD processors
-
-**What runs on the model:**
-
-| Software | Runtime | Description |
-|----------|---------|-------------|
-| Linux kernel | 5 min | Boots to shell on 4 processors |
-| GCC | 14 min | Compiles and runs programs |
-| Python | 17 min | CPython + NumPy |
-| Java | 11 min | OpenJDK with JITs |
-| Doom | 15 min | 70 frames at 320x200 |
-| Lean | 50 min | Checks proof about x86-model itself |
-| Nested VM | 15 min | Linux in KVM inside Linux |
-
-**689 Lean files** in the x86-model implementation.
-
-## 5. Verified Example Programs
-
-### 5.1 Expression Compiler (exprc)
-
-**What it is:** Small expression language → x86 executable
-
-**Specification:** Just an interpreter (500 LOC)
-
-**Theorem (1 line):**
-```rattle
-pub fn compile(expr: Expr) -> Vec<u8>
-    ensures { Prints result (twin.interpret expr) }
-```
-
-**Meaning:** When Linux loads and runs the emitted bytes, they print exactly what the interpreter returns.
-
-**Proof Structure:**
-- `evaluate(expr)` → Proves code computes value in `rax`
-- `link(code)` → Proves executable prints `rax` value
-- Composition gives end-to-end theorem
-
-**Connects to x86 model:**
-```antt
-abbrev pub Prints : (executable text : List Nat) → Type 0
-Prints executable text =
-    (host : Host) (launch : Launch)
-    → Ready host launch
-    → Correct x86Isa host ... (file executable) launch
-        λ _ trace status. Wrote text trace × (status ≡ exited 0)
-```
-
-### 5.2 Verified zlib
-
-**Achievement:** Compression/decompression verified down to x86, competitive with unverified libraries.
-
-**Performance:** ~1.5x faster than libdeflate (fastest unverified library) in preliminary benchmarks.
-
-**Specification:** 500-line reference decoder following RFC 1950/1951.
-
-**Three implementations, same theorem:**
-1. Translation of lean-zip algorithm
-2. Faster algorithm
-3. Faster algorithm + inline AVX-512 assembly (also verified!)
-
-**Main Contracts:**
-
-```rattle
-pub fn compress(data: &[u8], level: u8, out: &mut [u8]) -> usize
-    requires { twin.stored_size (length data.now) ≤ length out.old }
-    ensures decodes { twin.decode (take result out.new) ≡ Some data.now }
-
-pub fn decompress(stream: &[u8], out: &mut [u8]) -> Result<usize, Error>
-    ensures {
-        elim result [
-          | Ok n ↦ twin.decode stream.now ≡ Some (take n out.new)
-          | Err Error.Invalid ↦ twin.decode stream.now ≡ None
-          | Err Error.TooSmall ↦ ...
-        ]
-    }
-```
-
-**Round-trip theorem** (no manual proof needed):
-```rattle
-fn round_trip(data: &[u8], level: u8) -> Option<Vec<u8>>
-    ensures { result ≡ Some data.now }
-```
-
-### 5.3 Verified Ray Tracer
-
-**Achievement:** Proved from physics over real numbers → floating point → SIMD → threads → x86.
-
-**Key Proof:**
-- Specification proven to converge to rendering equation
-- Implementation competitive with industry ray tracers (millions of shapes)
-
-## 6. Comparison: CompCert vs Rattle
-
-| Aspect | CompCert | Rattle |
-|--------|----------|--------|
-| **Language** | C (subset) | Rust-like (memory safe) |
-| **Proof System** | Coq | AnTT (cubical type theory) |
-| **Proof-to-code ratio** | 2:1 | Variable (backend ~1:1) |
-| **Target** | PowerPC, ARM, x86 | x86-64 Linux only |
-| **Memory model** | Sequential consistency | x86-TSO (weak memory) |
-| **Concurrency** | Concurrent CompCert extension | Built-in (threads, atomics) |
-| **Performance** | Competitive with gcc -O1 | Competitive with LLVM -O3 |
-| **Unsafe code** | Not applicable | Verified (proves no UB) |
-| **Self-hosting** | No | Yes (bootstraps from AnTT) |
-| **Contract language** | Specifications in Coq | AnTT with dependent types |
-| **Optimization level** | Conservative | Aggressive (O3 equivalent) |
-
-## 7. Trust Base and Threat Model
-
-### What Must Be Trusted
-
-1. **AnTT kernel and elaborator** - New code, not fully reviewed
-2. **Frontend (source → MIR)** - Correctness is best-effort, known bugs exist
-3. **MIR semantics and logic definitions** - The formal model itself
-4. **x86 + Linux model** - Tested, not proven to match real hardware
-5. **Backend theorem statement** - The spec we prove
-6. **Standard library contracts** - Define memory safety properties
-7. **Driver and build system** - Bazel, caching, linking
-8. **Bootstrap process** - AnTT → musl linkage
-9. **Hardware assumptions** - No debugger, no `/proc` writes, etc.
-
-### Known Holes
-
-**High Priority:**
-- **Stale AnTT caches** - Can accept false statements (delete caches after library changes)
-- **Custom axioms** - Inferred parts can depend on build order
-- **Misleading contracts** - Patterns can bind new variables silently
-- **Frontend bugs** - Dozens found, some still open
-
-**Security Assumptions:**
-- No debugger attached during execution
-- No other process modifies memory via `/proc`
-- File descriptors 0, 1, 2 open at startup
-- No hostile seccomp filters
-- Kernel behaves as Linux 6.18 intends
-
-### Foreign Code
-
-**Critical:** Each foreign function's contract becomes an axiom. One false axiom voids all guarantees.
-
-**Verification prints all axioms** → Review `NAME.verdict.axioms` carefully.
-
-## 8. Performance Characteristics
-
-### Compilation Speed
-
-**Goal:** 10x faster debug builds than Rust
-
-**Incremental:** < 100ms from edit to binary (claimed, not benchmarked publicly)
-
-**Full rebuild:**
-- Logic + stdlib: ~5 minutes (12 cores)
-- Bootstrap: 4-6 hours (includes verification)
-
-### Runtime Performance
-
-**Claim:** Competitive with LLVM O3
-
-**Backend:**
-- Fully verified O3 backend
-- Aggressive optimizations (all proved correct)
-- Self-hosting compiler
-
-**Benchmarks:**
-- zlib: 1.5x faster than libdeflate (preliminary)
-- Ray tracer: Competitive with industry tracers (preliminary)
-
-## 9. Technical Innovation
-
-### Novel Contributions
-
-1. **End-to-end verification to x86 bytes** - Most comprehensive of any systems language
-2. **Verified aggressive optimizations** - O3-level, all proved (not just conservative opts)
-3. **Unsafe code verification** - `unsafe` blocks get same verification as safe code
-4. **Self-hosting verified compiler** - Compiler written in Rattle, bootstrapped from AnTT
-5. **Weak memory model** - x86-TSO with verified concurrency
-6. **Inline assembly verification** - Even hand-written AVX-512 asm gets proved
-7. **Scale** - 230k theorems, 1.4 GB proofs checked routinely
-
-### Research Foundations
-
-Rattle builds on (from README):
-
-**Type Theory:**
-- Cartesian cubical type theory (Angiuli et al., MSCS 2021)
-- Higher inductive types (Cavallo et al., POPL 2019)
-
-**Verification:**
-- CompCert (Leroy, CACM 2009)
-- Concurrent CompCert (Cuellar et al., 2020)
-- RustBelt line (Jung et al., POPL 2018 → Gäher et al., OOPSLA 2026)
-
-**Semantics:**
-- MiniRust, Miri (Jung et al., POPL 2026)
-- Interaction Trees (Xia et al., POPL 2020)
-- Choice Trees (Chappe et al., POPL 2023)
-
-**Memory Models:**
-- x86-TSO (Sewell et al., CACM 2010)
-- Weak memory reasoning (Cho et al., PLDI 2022)
-
-## 10. Comparison with babel-js Project
-
-### Lessons for JavaScript Verification
-
-| Aspect | Rattle Approach | babel-js Application |
-|--------|----------------|---------------------|
-| **IR Design** | MIR with formal semantics | Core IR (already designed) |
-| **Proof Assistant** | Custom (AnTT) | Use Lean 4 (more mature) |
-| **Backend** | Verified x86 | Could target LLVM IR (Vellvm semantics) |
-| **Contracts** | Dependent types in AnTT | Lean 4 for contracts |
-| **Target** | x86 Linux | C++/C# via LLVM |
-| **Scale** | 230k theorems | Start with ~100 LOC proofs |
-| **Effort** | ~3+ years, Anthropic team | 36-month plan (2.5-3.5 FTE) |
-
-### Key Takeaways
-
-**What Works:**
-1. ✅ **Small Core IR with formal semantics** - Rattle's MIR strategy proven effective
-2. ✅ **Separation of trusted frontend** - Can verify backend while trusting parser
-3. ✅ **Contract-based verification** - requires/ensures scales to large programs
-4. ✅ **Aggressive optimization** - Verification doesn't preclude performance
-5. ✅ **Proof modularity** - Each function proved independently
-
-**What's Hard:**
-1. ⚠️ **Custom proof assistant** - AnTT took massive effort, use existing (Lean/Coq)
-2. ⚠️ **Parser verification** - Rattle frontend trusted, known bugs exist
-3. ⚠️ **Cache soundness** - Stale caches caused false proofs
-4. ⚠️ **Contract legibility** - AnTT syntax not friendly to non-experts
-5. ⚠️ **Bootstrap complexity** - 4-6 hour rebuilds, complex toolchain
-
-**Recommendations for babel-js:**
-
-1. **Use Lean 4, not custom proof assistant** - Mature, documented, large library
-2. **Focus backend verification first** - Like Rattle, trust frontend initially
-3. **Target LLVM IR** - Use Vellvm semantics, easier than x86 direct
-4. **Start with CompCert-style proofs** - Well-understood methodology
-5. **Build incrementally** - Phase 0 → Phase 1 → ... (already planned)
-6. **Avoid deep type theory** - Rattle's cubical types are overkill for JS semantics
-7. **Invest in tooling** - Rattle's caching and incremental builds are critical
-
-## 11. Research Questions Raised
-
-From Rattle's "Open questions":
-
-1. **Effects** - Unify panics, termination, syscalls with effect system?
-2. **FFI composition** - How to compose verified Rattle + unverified C?
-3. **Distributed systems** - Rattle verifies single process, what about networks?
-4. **Incremental adoption** - How to integrate with existing Rust/JS/JVM ecosystems?
-5. **Multiple targets** - How to prove once for x86 + ARM + RISC-V?
-
-**Relevant to babel-js:**
-- FFI to unverified C++ runtime (V8, SpiderMonkey)
-- JavaScript semantics are much more complex than Rattle's
-- Need translation validation for C++/C# backends (not full verification)
-
-## 12. Files of Interest
-
-### Key Documentation
-
-```
-rattle/
-├── README.md                           # Main overview
-├── RELATED_WORK.md                     # 150 LOC of citations
-├── docs/
-│   ├── GUIDE.md                        # Language tutorial
-│   ├── THREAT_MODEL.md                 # Trust base, known holes
-│   └── BY_HAND.md                      # Manual proof techniques
-├── examples/
-│   ├── exprc/README.md                 # Verified compiler
-│   ├── zlib/README.md                  # Verified compression
-│   └── ray_tracer/README.md            # Verified ray tracer
-└── compiler/
-    ├── backend/refinement/README.md    # Backend theorem
-    └── proving/proof-terms/README.md   # Proof generation
-
-antt/
-├── README.md                           # Proof assistant overview
-├── docs/
-│   ├── primer.md                       # AnTT tutorial
-│   └── overview.md                     # Detailed design
-└── mathlib/README.md                   # 230k theorems
-
-x86-model/
-├── README.md                           # Processor model overview
-├── x86/docs/CLAIM.md                   # What processor model claims
-├── x86-user/docs/CLAIM.md              # What Linux model claims
-└── x86-examples/README.md              # Software that runs on model
-```
-
-### Proof Statistics
-
-- **689 Lean files** in x86-model
-- **230,000 theorems** from Mathlib checked in AnTT
-- **1.4 GB** proof of Generalized Riemann Hypothesis checked
-- **~400 LOC** MIR semantics (similar to our Phase 0)
-- **~500 LOC** zlib specification
-- **Backend proofs** follow CompCert (thousands of LOC in Coq)
-
-## 13. Conclusion
-
-### Major Achievement
-
-Rattle represents the **most ambitious formally verified systems language to date**:
-
-- ✅ End-to-end verification (source → x86 bytes)
-- ✅ Aggressive optimizations (LLVM O3 level)
-- ✅ Self-hosting (compiler written in Rattle)
-- ✅ Real performance (competitive with industry)
-- ✅ Scales to large programs (Linux boots on model)
-
-### Limitations
-
-- ❌ x86-64 Linux only
-- ❌ Frontend trusted (known bugs)
-- ❌ 4-6 hour bootstrap
-- ❌ Custom tooling (Bazel, AnTT)
-- ❌ No stable release (research preview)
-
-### Relevance to babel-js
-
-**Direct Applications:**
-1. Core IR design validated (small, formal semantics)
-2. Backend verification is feasible (follow CompCert)
-3. Contract-based approach scales
-4. Can achieve performance without sacrificing verification
-
-**Key Differences:**
-1. JavaScript semantics >> Rust semantics in complexity
-2. babel-js targets C++/C# (via LLVM), not x86 directly
-3. Can use Lean 4 instead of building custom proof assistant
-4. Translation validation more practical than full verification
-
-**Recommendation:** Study Rattle's MIR design and backend verification strategy, but use established proof assistants (Lean 4) and target LLVM IR rather than attempting x86-level verification.
+*Research snapshot: 2026-12-20. Verified directly against `/Users/matthew/Documents/GitHub/rattle` (commit `3237c1496`) and cross-referenced with the sibling `/Users/matthew/Documents/GitHub/babel` verification study (`docs/research/concepts/rattle-verification-methodology-and-babel.md`). Statements proved by machine-checked theorems in AnTT or Lean 4 are labelled **verified**; statements validated by testing/fuzzing or per-run checkers are labelled **validated** or **tested**.*
 
 ---
 
-**References:**
-- Rattle repository: ~/Documents/GitHub/rattle
-- Anthropic announcement: December 2026
-- Related to Babel repository: ~/Documents/GitHub/babel (separate project)
+## Executive Summary
+
+**Rattle** is Anthropic PBC's research-preview, dependently typed, Rust-like systems programming language (Apache-2.0, Copyright 2026; explicitly marked not maintained, not accepting contributions, and not security-audited). Together with **AnTT** (a custom Cartesian cubical type theory proof assistant written in Rust) and **`x86-model`** (a dual Lean 4 `v4.33.1` and AnTT formal model of x86-64 hardware and Linux 6.18 user-space processes), Rattle achieves end-to-end machine-checked verification from its structured Mid-level Intermediate Representation (**MIR**) down to **x86-64 Linux ELF executable bytes**.
+
+### Ground-Truth Repository Scale (`~/Documents/GitHub/rattle`)
+
+| Top-Level Directory | Disk Usage (`du -sh`) | First-Party Source Files & LOC (Excl. `third_party/`) | `third_party/` Physical Files & LOC | Total Unique Physical Files & LOC |
+|---|---:|---|---:|---|
+| **`antt/`** | **500M** | `1,590` `.rs` (`1,219,587` raw LOC; `501,743` code lines per `counts.py`) + `7,641` `.antt` (`267,325` LOC) + `20` `.lean` (`5,168` LOC) | `11,747` `.antt` (`5,995,148` LOC, incl. `11,156` Mathlib files / `5,900,581` LOC) + `14` `.rs` (`10,831` LOC) + `27` `.lean` (`4,713` LOC) | `19,388` `.antt` (`6,262,473` LOC), `1,604` `.rs` (`1,230,418` LOC) |
+| **`rattle/`** | **282M** | `7,234` `.rt` (`1,213,100` LOC) + `20,365` `.antt` (`3,123,140` LOC) + `427` `.rs` (`34,191` LOC) | `409` `.rt` (`93,471` LOC) + `201` `.antt` (`39,897` LOC) + `6` `.rs` (`1,044` LOC) | `7,643` `.rt` (`1,306,571` LOC), `20,566` `.antt` (`3,163,037` LOC) |
+| **`x86-model/`** | **13M** | `551` `.lean` (`82,712` LOC) + `525` `.antt` (`127,511` LOC) + `6` `.c` (`1,980` LOC) + `3` `.h` (`87` LOC) | `44` `.lean` (`7,482` LOC) + `54` `.antt` (`9,761` LOC) | `595` `.lean` (`90,194` LOC), `579` `.antt` (`137,272` LOC), `6` `.c` (`1,980` LOC) |
+| **`skills/`** | **64K** | Agent skills for `rattle` and `antt` (`SKILL.md` + references) | — | — |
+| **Total (excl. `158M` `.git`)** | **795.71 MiB** | **`7,234` `.rt`, `28,531` `.antt`, `2,017` `.rs`, `572` `.lean`, `35` `.c`** | **`409` `.rt`, `12,002` `.antt`, `20` `.rs`, `71` `.lean`** | **`40,533` `.antt` (`9.56M` LOC), `7,643` `.rt` (`1.31M` LOC), `2,037` `.rs` (`1.27M` LOC), `643` `.lean` (`100.1K` LOC)** |
+
+---
+
+## 1. End-to-End Architecture & The 7-Link Proof Spine
+
+Every verified Rattle binary (`rattle_binary` without foreign FFI axioms, or rechecked via `bootstrap/recheck/recheck.sh`) is covered by seven compositional links connecting user contracts to x86-64 Linux 6.18 execution:
+
+```text
+[.rt Source + specs/*.antt + proofs/*.antt]
+    │  Frontend (syntax..lower): surface -> MIR (parser proved against Grammar.antt;
+    │  overall surface-to-MIR lowering & contract reader TRUSTED — surface Rattle has no formal semantics)
+    │  Borrowck (Polonius) + Proving (derivation, proof-terms): UNTRUSTED -> emits RattleChecker certificate
+    ▼
+Link 1: IsVerified / IsVerifiedWith               (rattle/logic/guarantees/src/Verified.antt)
+    │  ProgramIsTyped (by refl) ∧ checker_is_sound ∧ no faulted UB ∧ keeps main Claim
+    ▼
+Link 2: MIR-to-MIR Pass Backward Transport        (rattle/compiler/backend/passes/**)
+    │  prune/hollow/vacate -> atomics -> statics -> optimize (9 sub-passes) / quick-specialize -> recursion
+    ▼
+Link 3: 3-Tier Per-Function Codegen (IsCompiled)  (rattle/compiler/backend/codegen/{baseline,quick,optimizing})
+    │  Shared ABI across Baseline, Quick (7 stages), and Optimizing O3 (Mid/Low SSA + Rideau-Leroy check_alloc)
+    │  with deterministic per-function fallback (backend/fallback/)
+    ▼
+Link 4: Single-Thread Sequential Simulation       (rattle/compiler/backend/refinement/function/)
+    │  Implements: reorders non-atomic local memory freely between sync points; BothMoved strict progress
+    ▼
+Link 5: Multi-Thread x86-TSO Store-Buffer Lifting (rattle/compiler/backend/refinement/threads/)
+    │  ThreadsAreCorrect: Foresight flush-order tags reconcile MIR release writes with FIFO store buffers
+    ▼
+Link 6: X86 Decoder, Witness Runtime & ELF Linker (rattle/compiler/backend/{x86,abi/tables,runtime,link}/)
+    │  Spells -> Decodes (against X86.Decode.Decoder) + Performs + IsRuntime + CanLink -> compiled_is_executable
+    ▼
+Link 7: IsBuiltFrom -> IsCompiledFrom & MeetsClaim (codegen/specs/Program.antt, linux/specs/{Executable,Claim}.antt)
+       For every valid IsHost (x86-64-v3 / AVX-512) and Allocator, fair unkilled runs refine fair MIR runs
+```
+
+---
+
+## 2. AnTT Proof Assistant (`antt/`)
+
+**AnTT** (20 crates in `antt/crates/` plus `antt/kernels/{judge,proved}`) implements **predicative Cartesian cubical type theory** following Sterling (2021), Angiuli et al. (MSCS 2021), `cooltt`, and Cavallo & Harper (POPL 2019) indexed higher inductive types (HITs):
+
+- **Core features:** Interval `𝕀`, cofibration logic `𝔽` with proposition symbols `Υ_p`, extension types `Ext`, `coe`/`hcom` without tube-validity side conditions, `V` types + `fcom` giving computational univalence, n-ary records with $\eta$, $\eta$ at empty data types, prenex universe polymorphism (`Type ℓ`, no cumulativity, no impredicative `Prop` or UIP), and strictly positive `data` lowered to kernel eliminators.
+- **Controlled unfolding (`TT_P`, Gratzer et al.):** Definitions are **opaque ("shut") by default**, even inside their own file. Unfolding requires explicit `unfolding f` or `unfold f in e`. Because per-declaration read logs distinguish `interface(f)` from `body(f)`, changing a proof or implementation body invalidates **zero** downstream declarations that do not unfold `f`.
+- **Dual kernels behind a zero-metavariable binary wire (`Door::exchange`):**
+  1. **`antt-judge` (`antt/kernels/judge/`, `20,606` raw LOC / `17,238` code lines):** Fast production kernel with word-level hash-consed `mmap` arenas (`unsafe` isolated to 4 calls in `src/raw.rs`) and per-task register-window bytecode compilation (`code.rs`, `run.rs`).
+  2. **`antt-proved` (`antt/kernels/proved/`, `20,056` raw LOC / `16,574` code lines):** Restricted `while`-loop Rust kernel whose core judgment rules are translated via **Charon + Aeneas** into Lean 4, where an unpublished Lean theorem proves model existence (no proof of `⊥` for dependency-closed, trust-free, axiom-free sets). Untrusted `advice/` (`4,179` LOC safe Rust) supplies step/stack budgets and caches that cannot turn a refusal into acceptance; `admit::packs` verifies compressed proof-term round-tripping (`same(unpack(pack(t)), t)`) in-kernel.
+  3. **`antt-core` (`antt/crates/antt-core/`, `2,985` code lines + printing):** Standalone rechecker linking no elaborator or cache logic (`--kernel proved` or `--kernel both`).
+- **Term-level isolated tactics (`antt-tactics`):** AnTT has **no mutable tactic goal state** and its tactics perform **no induction**; `rw`, `simp`, `grw`, `cc`, `omega`, `grind`, `grind_qf`, `hlevel`, `search`, and `reify` run in isolated `Tc` machines and emit raw kernel terms.
+- **Scale demonstrations (`antt/mathlib/`):**
+  - **Mathlib port:** Translates **230,852 of Mathlib's 230,940 theorems (>99.96%, all but 88)** and **39,242 of 39,425 definitions/types** across `11,156` `.antt` files (`5,900,581` LOC in `antt/mathlib/third_party/mathlib/src`). Checks `401,565` declarations across `11,162` modules in **~6 minutes** cold on 16 cores / 32 threads (13 GiB RAM) under both kernels, using classical axioms `lem` and `eps`.
+  - **Generalized Riemann Hypothesis (`antt/mathlib/grh/`):** Translates Levent Alpöge's Lean proof for Dirichlet L-functions (`lsernau/grh-lean` commit `72fead10`; not peer-reviewed). The ~1.4 GB AnTT proof terms are generated locally (not checked into git) and check `194,674` declarations in **~10 minutes** on 16 cores under `antt-core --kernel both` against a 71-line human-audited `Statement.antt` written over AnTT's Dedekind reals (`antt/lib/reals`).
+- **Candid Soundness Ledger (`antt/docs/soundness-ledger.md`):** Documents invariants I1–I18 and records **591 "wrong yeses" on trunk since August 31, 2026**, including **31 false statements checked** (4 in `antt-judge`, 1 in old kernel, 5 in elaborator, 21 via stale caches/interfaces), with **8 issues still open** at snapshot time.
+
+---
+
+## 3. Formal x86-64 and Linux 6.18 Model (`x86-model/`)
+
+`x86-model/` (`595` `.lean` files / `90,194` LOC + `579` `.antt` files / `137,272` LOC + `6` `.c` files / `1,980` LOC, Lean toolchain `v4.33.1`) is developed in **both Lean 4 and axiom-free AnTT**:
+
+- **Dual Lean + AnTT design:** `x86` and `x86-user` are mirrored file-for-file in `lean/` and `antt/`. Lean is the executable source of truth tested against real Intel (Haswell+, Gracemont+) and AMD (Zen+) CPUs via `x86-run` (~250,000 instructions/sec on Sapphire Rapids) and silicon fuzzing (recording **42 empirical hardware departures** from textbook x86-TSO across 11 Xeon/EPYC families). AnTT is a constructive transcription checked with zero axioms; **no mechanized equivalence check** connects the Lean and AnTT twins (`x86/antt/README.md`, `THREAT_MODEL.md`).
+- **Proved model theorems:** `x86` proves 12 hardware theorems (`RunsAreEx86`, `Ex86IsTso`, `EncodePortablyDecodes`, `EncodePortablyComplete`, etc.); `x86-user` specifies Linux 6.18 user-space processes (`AddressSpace`, ELF `execve`, syscalls, futexes, signals, cBPF `seccomp`), without a refinement proof from ring-0 Linux booting on `x86`.
+- **Validated workloads (`x86-model/x86-examples/`, Ubuntu 26.04 userland + Linux 7.0 kernel):**
+
+| Example | Mode | Workload Verified on `x86-run` | Instruction Steps | Sapphire Rapids Time |
+|---|---|---|---:|---:|
+| `linux` | Full-system `x86 --boot` | Linux 7.0 boots from reset on 4 CPUs to shell (`run.sh shell` 5 min; full test 9 min) | 52M | 9 min (5 min shell) |
+| `kvm` | Full-system `x86 --boot` | Linux 7.0 boots a nested Linux guest inside KVM (`kvm/vmm.c`, 119 LOC) | 48M | 15 min |
+| `nginx` | User-process `x86-user` | nginx answers HTTPS requests over TLS 1.3 | 43M | 3 min |
+| `java` | User-process `x86-user` | OpenJDK runs with JIT compilers and GC | 150M | 11 min |
+| `gcc` | User-process `x86-user` | GCC compiles a 57-LOC C ray tracer (`gcc/rays.c`) and runs the output binary | 230M | 14 min |
+| `doom` | User-process `x86-user` | Renders 70 frames of Doom at 320×200 | 250M | 15 min |
+| `python` | User-process `x86-user` | CPython runs threads, SQLite, and NumPy | 340M | 17 min |
+| `lean` | User-process `x86-user` | Lean 4 runs inside `x86-model` to check a proof about `x86-model` itself | 720M | 50 min |
+
+- **`x86-demo/` (`30` `.lean` files, `4,425` LOC):** Lean-verified postfix 64-bit integer expression compiler proving `CompilerCorrect` against `x86-user`.
+
+---
+
+## 4. Verified Showcase Programs (`rattle/examples/`)
+
+ across `130` logical `.rt` files (`15,054` LOC) and `546` `.antt` spec/proof/lemma files (`60,899` LOC):
+
+1. **`exprc`:** Compiles an expression language directly to an x86-64 Linux ELF binary (`Vec<u8>`) with contract `ensures { Prints result (twin.interpret expr) }`, proving end-to-end against `X86User.Correct` that Linux loads the emitted bytes, writes `twin.interpret expr` to stdout, and exits with code `0`.
+2. **`zlib`:** RFC 1950/1951 DEFLATE/zlib compressor and decompressor verified against a ~500-line specification (`twin.decode`), including **three implementations** (a `lean-zip` port, a faster pure-Rattle implementation, and one with **six verified inline AVX-512 `asm fn` routines** proved via `RattleAssembly.Body.Implements`) achieving ~1.5× `libdeflate` whole-file decompression speed in preliminary benchmarks. Notably, complex LZ77 match-finding and backward-DP optimal parsing (`links.rt`, `prices.rt`, `planned.rt`) require **zero functional-correctness proofs** because token emission is gated by `Blocks::repeat`'s `requires { specs.IsMatch ... }`.
+3. **`ray_tracer`:** Multi-threaded SIMD BVH path tracer proved from real-number rendering physics (`antt/lib/reals`) down to IEEE-754 floats, SIMD lanes, threads, and x86-64, competitive with Intel Embree on multi-million-primitive scenes.
+4. **`rounding` & `chunks`:** Verified floating-point rounding and slice-chunking libraries.
+
+---
+
+## 5. Trust Base, Threat Model & Candid Limitations (`rattle/docs/THREAT_MODEL*.md`)
+
+### Trusted vs. Untrusted/Verified Boundaries
+
+- **Verified (outside the TCB):** `compiler/borrowck`, `compiler/proving` (`derivation`, `proof-terms`), all 6 MIR-to-MIR pass suites, all 3 x86-64 codegens (`baseline`, `quick`, `optimizing`) + Rideau–Leroy `check_alloc` register-allocation validator, `abi/tables`, `x86` encoder, `link`, `runtime`, `bootstrap/backend`, and standard library implementations (`core`, `os`, `access`, `heap`, `global`, `alloc`, `std`).
+- **Trusted (inside the TCB):**
+  1. Surface-to-MIR frontend (`resolve`, `types`, `traits`, `typeck`, `elaborate`, `lower`) and contract reader — surface Rattle has no mechanized semantics (`compiler/syntax` parser is proved against `specs/Grammar.antt`, while overall frontend lowering is trusted).
+  2. AnTT kernel/elaborator/cache/native extensions and `antt-facade`.
+  3. Formal specifications: `rattle/logic/semantics` (`5,778` LOC trusted `src/`), `IsVerified`, `IsCompiledFrom`, stdlib `specs/`, and `x86-model` AnTT files (assumed equivalent to the hardware-tested Lean files).
+  4. Foreign FFI axioms recorded in `NAME.verdict.axioms` (any false axiom voids guarantees).
+  5. **Self-hosted `build/rattle` binary nuance:** `bootstrap.sh` builds Stages 2–5 with `--unproved` and statically links Rust `antt` + `musl`, printing `"The compiler is build/rattle, and no theorem covers it."` Full machine-checked compiler assurance instead goes through `compiler/cli/verified` rechecked and assembled via `bootstrap/recheck/recheck.sh` (`cut.mir` + `antt-core --kernel both`).
+  6. **Resource-exhaustion vacuity caveat:** `IsCompiledFrom` permits `stack_overflow`, `table_overflow`, and `type_overflow` (`SIGTRAP`), so an executable that immediately traps on entry trivially satisfies `IsCompiledFrom` unless paired with an execution witness (`status != Overflowed`, formalized in the `babel` lane as `NonVacuousProgress`).
+
+---
+
+## 6. Cross-Pollination from the `babel` Lane (`~/Documents/GitHub/babel`) to `babel-js`
+
+In the sibling `/Users/matthew/Documents/GitHub/babel` repository (`docs/research/concepts/rattle-verification-methodology-and-babel.md`, `sources/babel-subset/src/formal_rattle.rs`, `harness/subset/formal/BabelRustSim.lean`), Rattle's architecture was distilled into a **live 7-stage formal verification engine (`babel rattle-formal-verify`)** directly transferable to `babel-js`:
+
+1. **Structured Typed IR (`JS-MIR`) Instead of Unstructured CFG or LLVM-to-C++/C# Myths:** Like Rattle's MIR (which uses structured `block`/`loop`/`exit`/`cond` statements rather than basic blocks) and `Babel`'s canonical structured AST, `babel-js` lowers Typed JavaScript to a structured **`JS-MIR`** that emits **both** clean C++20 (`clang++`) and C# 13 (`dotnet`) directly — avoiding the false assumption that LLVM possesses C++ or C# backends.
+2. **6-State `Status` Refinement + `NonVacuousProgress` Across Multiple Oracles:** Pair `JS-MIR`'s seeded reference interpreter (`SplitMix64`, `maybe_nan`, monotonic `BlockId`s) with live execution across **Node.js**, **Clang++ C++20**, and **.NET 9 C#**, requiring both behavioral refinement (`IsCompiledFrom`) and `status != Overflowed` (`NonVacuousProgress`).
+3. **Untrusted Optimizer "Advice" + Z3 Translation Validation + Baseline Fallback:** Gate every `JS-MIR` optimization (`const_fold`, backward-liveness `dce`, `algebraic_simplify`, `inline`) behind Z3 `QF_BV`/`QF_FPBV` equivalence checking, automatically falling back to unoptimized baseline `JS-MIR` if validation declines.
+4. **Threat-Model Infrastructure Guards:** Enforce `.verdict.axioms` FFI allowlists, `ids.rt`-style `PathIdOriginTable` symbol-hash collision detection, `bootstrap/recheck` independent dual-oracle verdict rechecking with sealed cache keys, and adversarial compiler mutants (`SAT` witnesses) to falsify vacuity.
+
+---
+
+## Sources
+
+- `/Users/matthew/Documents/GitHub/rattle/README.md`, `AGENTS.md`, `rattle/README.md`, `rattle/RELATED_WORK.md`
+- `/Users/matthew/Documents/GitHub/rattle/antt/README.md`, `antt/docs/overview.md`, `antt/docs/soundness-ledger.md`, `antt/mathlib/{README.md,DETAILS.md,grh/src/Statement.antt}`
+- `/Users/matthew/Documents/GitHub/rattle/rattle/docs/{THREAT_MODEL.md,THREAT_MODEL_DETAILS.md,BY_HAND.md}`
+- `/Users/matthew/Documents/GitHub/rattle/rattle/examples/{exprc,zlib,ray_tracer}/README.md`
+- `/Users/matthew/Documents/GitHub/rattle/x86-model/{README.md,lean-toolchain,x86/README.md,x86-user/README.md,x86-examples/README.md,x86-demo/README.md}`
+- `/Users/matthew/Documents/GitHub/babel/docs/research/concepts/{rattle-verification-methodology-and-babel.md,formal-verification-lean-and-models.md}`

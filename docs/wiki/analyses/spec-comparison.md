@@ -9,7 +9,7 @@ updated: 2026-12-20
 
 # Spec comparison
 
-The condensed comparison of ECMA-262, ISO/IEC 14882 and ECMA-334. The full tables are in [the raw comparison document](../sources/spec-comparison.md); [Spec currency](spec-currency.md) covers which edition is current.
+The condensed comparison of ECMA-262, ISO/IEC 14882 and ECMA-334. The full tables are in [the specification comparison source page](../sources/spec-comparison.md) (summarising [`raw/comparison.md`](../../raw/comparison.md)); [Spec currency](spec-currency.md) covers which edition is current.
 
 ## At a glance
 

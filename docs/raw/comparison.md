@@ -78,7 +78,7 @@ All three are single documents with a front matter section, numbered clauses, an
 
 | | JavaScript | C++ | C# |
 |---|---|---|---|
-| **Are clause numbers stable across editions?** | Yes — clauses 1–29 have kept their numbers from ES2015 to the 17th edition | Core clauses 1–15 are stable; **library clauses have been renumbered** in every recent edition (clause 22 was General utilities in C++20 and C++23, Containers in the current draft) | No — chapters have been inserted (Patterns in the 7th edition, Extended indexing and slicing in the draft), so "§15.7" means different things in different editions |
+| **Are clause numbers stable across editions?** | Yes — clauses 1–29 have kept their numbers from ES2015 to the 17th edition | Core clauses 1–15 are stable; **library clauses have been renumbered** in every recent edition (clause 22 was Containers in C++20 and General utilities in C++23 and the current draft; Containers moved 22 → 24 → 23) | No — chapters have been inserted (Patterns in the 7th edition, Extended indexing and slicing in the draft), so "§15.7" means different things in different editions |
 | **Stable cross-reference mechanism** | Clause numbers plus named abstract operations (`ToBoolean`, `OrdinaryGet`) | **Stable names** in brackets — `[basic.def.odr]`, `[optional.observe]` — designed to survive renumbering; the recommended citation form is `[stable.name]/paragraph` | None; cite the edition together with the section number |
 | **Reader's rule** | Cite clause and abstract operation | Cite the stable name, never the bare clause number | Cite the edition and the section |
 
@@ -133,7 +133,7 @@ This is the sharpest difference in how the three documents read.
 
 | | JavaScript | C++ | C# |
 |---|---|---|---|
-| **Typing** | Dynamic: seven language types — Undefined, Null, Boolean, String, Symbol, Number and BigInt, Object | Static, with templates and concepts; value categories (lvalue, xvalue, prvalue) and standard conversions | Static, nominal: reference types (class, interface, array, delegate, `dynamic`, constrained type parameters) and value types (struct, enum); nullable value types, boxing/unboxing |
+| **Typing** | Dynamic: seven language types — Undefined, Null, Boolean, String, Symbol, Numeric (Number and BigInt), Object | Static, with templates and concepts; value categories (lvalue, xvalue, prvalue) and standard conversions | Static, nominal: reference types (class, interface, array, delegate, `dynamic`, constrained type parameters) and value types (struct, enum); nullable value types, boxing/unboxing |
 | **Where types are defined** | Clause 6 (language types) and 6.2 (specification types) | 6.9 Types; 7.3 Standard conversions; 7.4 Usual arithmetic conversions | Chapter 8 Types; chapter 10 Conversions |
 | **Objects** | Prototype-based: ordinary and exotic objects, Proxy, property descriptors, well-known symbols | Classes (chapter 11), unions, inheritance, access control | Classes (chapter 15), structs (16), interfaces (19), records |
 | **Functions** | Function objects with `[[Call]]`/`[[Construct]]`; arrow functions, generators, async generators, async functions, classes (clause 15) | Functions, overload resolution, operator overloading (12), templates (13), lambdas, coroutines (17.13) | Methods, delegates (21), anonymous functions, expression trees, iterators, async functions (15) |
@@ -183,7 +183,7 @@ The availability of Test262 is the single biggest practical difference for anyon
 | Companion standards | ECMA-402 (Intl), ECMA-404 (JSON), ECMA-414 (suite) | Technical Specifications (e.g. Library Fundamentals) | ECMA-335 (CLI) |
 | ISO/IEC equivalents | ISO/IEC 16262 (1st–5.1 editions); later editions are Ecma-only | ISO/IEC 14882 itself | ISO/IEC 23270 (C# 1, 2, 5), ISO/IEC 20619:2023 (includes ECMA-334 7th edition by reference) |
 | Runtime / binary format | Not specified — host-defined | Not specified — ABI is outside the standard | ECMA-335 Partitions II (metadata), III (CIL), V (debug format) |
-| Normative references | IEEE 754-2019; The Unicode Standard; ISO/IEC 10646; ECMA-402; ECMA-404 | ISO/IEC 9899:2024 (C); POSIX; ISO/IEC 60559 (floating point); ISO 80000-2; ISO/IEC 2382; **ECMA-262 3rd edition (1999)**; Unicode 15.1 | ISO/IEC 23271:2012 (CLI, Partition IV); ISO/IEC 60559:2020; ISO 80000-2; ISO/IEC 2382; The Unicode Standard |
+| Normative references | IEEE 754-2019; The Unicode Standard; ISO/IEC 10646; ECMA-402; ECMA-404 | ISO/IEC 9899:2024 (C); POSIX; ISO/IEC 60559 (floating point); ISO 80000-2; ISO 8601-1:2019; ISO/IEC 2382; **ECMA-262 3rd edition (1999)**; Unicode 15.1 | ISO/IEC 23271:2012 (CLI, Partition IV); ISO/IEC 60559:2020; ISO 80000-2; ISO/IEC 2382; The Unicode Standard |
 | Host / platform | WHATWG HTML, DOM, Console, Fetch, Encoding, Web IDL; Node.js | Operating system APIs (POSIX), C library | .NET runtime and BCL |
 
 **A direct link between two of the three:** the C++ standard's normative references include *ECMA-262, 3rd edition, 1999* — the ECMAScript spec is a normative reference of the C++ standard (used for `std::regex`, whose grammar and semantics derive from JavaScript's regular expressions).

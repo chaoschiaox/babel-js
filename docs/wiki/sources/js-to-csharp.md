@@ -15,9 +15,9 @@ Covers implementations that take JavaScript to C# source or .NET assemblies, and
 
 | Category | Count | Projects |
 |---|---|---|
-| Source-to-source or JS-derived-to-C# emitters | 7 | UnityScript2CSharp, ccxt/ast-transpiler, rollrat/typescript-to-csharp-transpiler, vscode-ts-to-cs, sharpify, JS-to-CSharp-Converter, JScript .NET |
-| JavaScript-to-.NET-IL compilers | 4 | JROC (formerly js2il), YantraJS, Jurassic, IronJS |
-| Managed interpreters and bytecode VMs | 5 | Jint, NiL.JS, Okojo, EcmaScript.Net, RemObjects Script |
+| Source-to-source or JS-derived-to-C# emitters | 6 | UnityScript2CSharp, ccxt/ast-transpiler, rollrat/typescript-to-csharp-transpiler, vscode-ts-to-cs, sharpify, JS-to-CSharp-Converter |
+| JavaScript (or JS-dialect)-to-.NET-IL compilers | 5 | JROC (formerly js2il), YantraJS, Jurassic, IronJS, JScript .NET |
+| Managed interpreters, bytecode VMs and .NET/Mono engines | 5 | Jint, NiL.JS, Okojo, EcmaScript.Net, RemObjects Script |
 | Native engine bindings and Node.js bridges | 9 | ClearScript, Microsoft.JavaScript.NodeApi, Javascript.Net, V8.NET, QuickJS.NET, QuickJSharp, ScriptBox, Edge.js, Jering.Javascript.NodeJS |
 | Engine-switcher facade | 1 | JavaScriptEngineSwitcher |
 
@@ -26,7 +26,7 @@ Eight reverse-direction tools are listed separately.
 ## The state of the art
 
 - **No maintained, general-purpose ECMAScript-to-C# source transpiler exists.** The only production-grade tool in that family, UnityScript2CSharp, converted UnityScript (a statically typed dialect) and has had no commits since January 2022. Everything that "compiles JavaScript to .NET" emits IL assemblies and ships a JavaScript runtime library alongside.
-- **Most complete managed option: Jint.** A pure-.NET interpreter with no native dependencies. Its README reports 99.9% (102,585 / 102,692) on a pinned test262 + ECMA-402 corpus with 107 cases skipped, including `staging` and `annexB`. It implements `Intl` and `Temporal`. NuGet 4.18.2 was published 2026-11-30.
+- **Most complete managed option: Jint.** A pure-.NET interpreter with no native dependencies. Its README reports 99.9% (102,585 / 102,692) on a pinned test262 + ECMA-402 corpus generated from `annexB`, `built-ins`, `intl402`, `language` and `staging`, with 107 cases skipped. It implements `Intl` and `Temporal`. NuGet 4.18.2 was published 2026-11-30.
 - **V8 semantics with a native dependency: ClearScript** (NuGet 7.5.1.1, 2026-09-04) and **Microsoft.JavaScript.NodeApi** (Public Preview, 0.9.47, 2026-12-03).
 - **Managed compilers to IL**: JROC reports 96.82% (46,708 / 48,241) of its pinned test262 corpus, with `eval` deliberately unsupported (0/347 `eval-code` tests) and Annex B at 56.63%; YantraJS is active; Jurassic is complete for ES3/ES5 with partial ES6.
 - **Sandboxing**: no managed engine is an operating-system security boundary. ScriptBox is the most restrictive design (QuickJS-WASM, JSON-only boundary) but forbids functions, BigInt, symbols and class instances from crossing.

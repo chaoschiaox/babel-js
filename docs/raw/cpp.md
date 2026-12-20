@@ -244,7 +244,7 @@ The first sixteen clauses are stable, but library numbering has changed substant
 
 The C++23 column above matches the published standard: the Contents of the official ISO/IEC 14882:2024(en) preview PDF lists clauses 1–33 with the same titles (… 20 Memory management library … 22 General utilities library, 23 Strings library, 24 Containers library, 25 Iterators library, 26 Ranges library, 27 Algorithms library, 28 Numerics library, 29 Time library, 30 Localization library, 31 Input/output library, 32 Regular expressions library, 33 Concurrency support library), Annexes A–E, and the same back matter (Bibliography; Index; Index of grammar productions; Index of library headers; Index of library names; Index of library concepts; Index of implementation-defined behavior).
 
-Consequences for readers: a clause number alone is not a reliable citation across editions (e.g. "[basic]" and "[expr]" are stable, but "clause 22" meant General utilities in C++20, General utilities in C++23, and Containers in the current draft). Use the bracketed **stable names** (`[basic.def.odr]`, `[optional.observe]`, …) instead; they exist precisely to survive renumbering (§4.3).
+Consequences for readers: a clause number alone is not a reliable citation across editions (e.g. "[basic]" and "[expr]" are stable, but "clause 22" meant Containers in C++20 and General utilities in C++23 and the current draft, while Containers moved from 22 in C++20 to 24 in C++23 to 23 in the current draft). Use the bracketed **stable names** (`[basic.def.odr]`, `[optional.observe]`, …) instead; they exist precisely to survive renumbering (§4.3).
 
 ---
 

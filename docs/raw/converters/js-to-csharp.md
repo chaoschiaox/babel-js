@@ -12,13 +12,13 @@ Scope of this document: implementations that take JavaScript (or a JavaScript-de
 
 | Category | Count | Projects |
 |---|---:|---|
-| Source-to-source or JavaScript-derived-to-C# source emitters | 7 | UnityScript2CSharp, ccxt/ast-transpiler, rollrat/typescript-to-csharp-transpiler, vscode-ts-to-cs, sharpify, JS-to-CSharp-Converter, JScript .NET (historical Microsoft compiler) |
-| JavaScript-to-.NET-IL compilers (managed) | 4 | JROC (formerly js2il), YantraJS, Jurassic, IronJS |
-| Managed interpreters and bytecode VMs | 5 | Jint, NiL.JS, Okojo, EcmaScript.Net, RemObjects Script |
+| Source-to-source or JavaScript-derived-to-C# source emitters | 6 | UnityScript2CSharp, ccxt/ast-transpiler, rollrat/typescript-to-csharp-transpiler, vscode-ts-to-cs, sharpify, JS-to-CSharp-Converter |
+| JavaScript (or JS-dialect)-to-.NET-IL compilers | 5 | JROC (formerly js2il), YantraJS, Jurassic, IronJS, JScript .NET (historical Microsoft compiler) |
+| Managed interpreters, bytecode VMs and .NET/Mono engines | 5 | Jint, NiL.JS, Okojo, EcmaScript.Net, RemObjects Script |
 | Native engine bindings and Node.js bridges | 9 | ClearScript, Microsoft.JavaScript.NodeApi, Javascript.Net, V8.NET, QuickJS.NET, QuickJSharp, ScriptBox, Edge.js (edge-js), Jering.Javascript.NodeJS |
 | Engine-switcher facade | 1 | JavaScriptEngineSwitcher |
 
-**Which approach dominates.** Running JavaScript through an embedded engine, not translating it to C#. Nineteen of the 26 projects are engines, compilers-to-IL, bindings, bridges or a facade over engines. Of the 7 projects that emit C# source or are in that family, only one was ever production-grade - Unity's UnityScript2CSharp - and it converts UnityScript, a statically typed JavaScript *dialect*, not ECMAScript, and has had no commits since January 2022. The rest are two TypeScript-oriented experiments, a VS Code type-declaration converter, a six-commit 2015 repository, a browser demo, and a discontinued Microsoft compiler from the .NET Framework 2/4 era. There is **no maintained, general-purpose ECMAScript-to-C# source transpiler**.
+**Which approach dominates.** Running JavaScript through an embedded engine or IL compiler, not translating it to C# source. Twenty of the 26 projects are engines, compilers-to-IL, bindings, bridges or a facade over engines. Of the 6 projects that emit C# source, only one was ever production-grade - Unity's UnityScript2CSharp - and it converts UnityScript, a statically typed JavaScript *dialect*, not ECMAScript, and has had no commits since January 2022. The rest are two TypeScript-oriented experiments, a VS Code type-declaration converter, a six-commit 2015 repository, and a browser demo (while Microsoft's discontinued JScript .NET compiled its dialect to .NET Framework 2/4 assemblies rather than C# source). There is **no maintained, general-purpose ECMAScript-to-C# source transpiler**.
 
 **The honest state of the art.** Real-world JavaScript does run on .NET, but through engines:
 

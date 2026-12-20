@@ -67,7 +67,7 @@ Neither the C++ nor the C# raw document records an official conformance suite co
 - [raw/javascript.md §2, §5.2](../../raw/javascript.md) — what Test262 is and its role at stage 4.
 - [raw/converters/js-to-csharp.md §1, §4.1, §6](../../raw/converters/js-to-csharp.md) — Jint and JROC figures and scopes.
 - [raw/converters/js-to-go-rust.md §1, §6](../../raw/converters/js-to-go-rust.md) — the Go and Rust figures.
-- [raw/converters/js-to-wasm.md §1, §6](../../raw/converters/js-to-wasm.md) — JS², Moddable XS, and what Test262 does not cover.
+- [raw/converters/js-to-wasm.md §1, §6](../../raw/converters/js-to-wasm.md) — JS² and what Test262 does not cover.
 - [raw/converters/js-to-java.md §1, §6](../../raw/converters/js-to-java.md) — GraalJS, Nashorn Monflabs, GaltaJS, Rhino.
 - [raw/converters/js-to-php-lua.md §1, §6](../../raw/converters/js-to-php-lua.md) — phasis and wizzard0/js2lua.
 - [raw/converters/js-to-c-cpp.md §2, §6](../../raw/converters/js-to-c-cpp.md) — JerryScript and Moddable XS.

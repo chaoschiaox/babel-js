@@ -43,7 +43,7 @@ A structure overview of the C++ standard, written from the committee's working d
 | Annex B | Implementation quantities (informative in the current draft; normative before) |
 | Annex C | Compatibility with C and earlier C++ |
 | Annex D | Compatibility features (**normative**) |
-| Annex E–G | UAX #31 identifiers; core undefined behaviour; ill-formed, no diagnostic required (E–G new) |
+| Annex E–G | UAX #31 identifiers; core undefined behaviour; ill-formed, no diagnostic required (F and G new in the current draft; E added in C++23) |
 
 The library is part of the same document. Core clause numbers 1–15 are stable; library clause numbers have shifted in every recent edition. Cite the bracketed **stable names** (`[basic.def.odr]`, `[optional.observe]`), which exist to survive renumbering.
 

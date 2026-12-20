@@ -13,7 +13,7 @@
 **What was found.** I fetched 34 distinct pages (project sites, GitHub repositories and atom feeds, arXiv abstract/API pages, seL4 pages). The landscape divides into four tiers:
 
 1. **Verified end to end, down to machine code, from a mechanised source-language semantics.**
-   - **CakeML** (HOL4): a substantial subset of Standard ML compiled with a verified backend to machine code for 6 architectures (x64, arm8, mips, riscv, arm7, ag32 as of release v3757, 2026-12-10), through 8 intermediate languages; the compiler is bootstrapped inside HOL4; two verified frontends (a proof-producing translator from HOL functions, and a PEG parser plus type inferencer proved sound and complete). The **Candle** verified HOL Light clone runs on top of CakeML with an end-to-end theorem down to machine code.
+   - **CakeML** (HOL4): a substantial subset of Standard ML compiled with a verified backend to machine code for 6 architectures (x64, arm8, mips, riscv, arm7, ag32 as of release v3757, 2026-12-10), through 12 intermediate languages (per the ICFP 2016 CakeML backend paper; cakeml.org describes it as passing through "several intermediate languages"); the compiler is bootstrapped inside HOL4; two verified frontends (a proof-producing translator from HOL functions, and a PEG parser plus type inferencer proved sound and complete). The **Candle** verified HOL Light clone runs on top of CakeML with an end-to-end theorem down to machine code.
    - **CertiRocq** (formerly **CertiCoq**; Rocq/Coq): as of December 2026 the proof "covers every pass of the compiler, from the Rocq program to the C code" (project blog, 2026-12-04), with a second theorem composing it with CompCert's proof to reach assembly; the end-to-end theorem was merged 2026-12-01. Stated assumptions remain (garbage collector and pointer test, unverified quoting/printing, some excluded passes).
    - **Verified VCG and Verified Compiler for Dafny** (CPP 2026; Nezamabadi, Myreen, Tan; HOL4): a verified verification-condition generator and verified compiler for an imperative subset of Dafny, targeting CakeML programs, hence machine code via the verified CakeML compiler.
    - **Bedrock2** (Coq): a verified compiler from a C-like language to bare-metal RISC-V machine code, with an end-to-end theorem involving a verified pipelined RISC-V processor; the README describes the project as work-in-progress and "not ready yet, at least for most uses".
@@ -30,7 +30,7 @@
 
 3. **Dafny in production.** dafny.org and the GitHub README list compilation to C#, Java, JavaScript, Go and Python ("more to come"); the CPP 2026 paper states plainly that "neither the compiler nor the verifier is proved correct; in fact, soundness bugs have been found in both tools". The only *verified* Dafny path found is the CPP 2026 subset compiler to CakeML, not any of the production backends.
 
-4. **Named in the brief but not confirmed by any fetched source** (§6): **Cobalt** (Coq to LLVM IR), **VeRA** (verified register allocation), **K-LLVM / K-C / KJS / KCC**, **Ironclad App/VAMOS**, and the CompCert-based claim about **mCertiKOS**. I report no facts about them.
+4. **Named in the brief but not confirmed (or misattributed) in this pass** (§6): **Cobalt** (Coq to LLVM IR), **VeRA** (the brief described VeRA as verified register allocation, whereas Brown et al., PLDI 2020, "Towards a Verified Range Analysis for JavaScript JITs", verifies Firefox SpiderMonkey range-analysis flow functions in Z3; see `javascript-engines-and-jit-verification.md`), **K-LLVM / K-C / KJS / KCC**, **Ironclad App/VAMOS**, and the CompCert-based claim about **mCertiKOS**.
 
 **2026 developments worth noting.**
 - **LLM-assisted proof engineering** is visible in primary sources. The CertiRocq blog records that Claude Code (Opus 4.6) wrote a 6,000-line ANF-conversion proof in about four days (February 2026); Claude Code (Fable 5.2) wrote eight new λANF optimization passes in a day, and a proving agent (Opus 5.5) proved five of them correct in about four hours (7,700 lines) and found counterexamples showing the other three were wrong as written; the new C code generator (about 900 lines of Rocq) was written in under three hours and its proof (about 8,700 lines, no admitted lemmas) in less than three and a half hours. CakeML's commit feed for 2026-12-16 to 2026-12-18 contains commits marked "Assisted-by: Claude Code (Opus 5.5)" and "Assisted-by: claude-opus-5-5[1m]".
@@ -47,7 +47,7 @@
 
 | Project | Source → target | Proof assistant | What is proved (scope) | Bootstrapped | Status (2026-12-20) | Licence |
 |---|---|---|---|---|---|---|
-| **CakeML** | CakeML (substantial subset of SML) → machine code for 6 architectures (x64, arm8, mips, riscv, arm7, ag32) | HOL4 | Verified compiler backend from untyped AST to machine code through 8 intermediate languages; parser (PEG) and type inferencer sound and complete; bootstrapped compiler; FFI-call semantics in the HOL theories | Yes (compiler compiled by itself inside HOL4) | Active: release v3757 (feed dated 2026-12-10); latest commit 2026-12-18 | BSD 3-Clause |
+| **CakeML** | CakeML (substantial subset of SML) → machine code for 6 architectures (x64, arm8, mips, riscv, arm7, ag32) | HOL4 | Verified compiler backend from untyped AST to machine code through 12 intermediate languages (ICFP 2016); parser (PEG) and type inferencer sound and complete; bootstrapped compiler; FFI-call semantics in the HOL theories | Yes (compiler compiled by itself inside HOL4) | Active: release v3757 (feed dated 2026-12-10); latest commit 2026-12-18 | BSD 3-Clause |
 | **Candle** | HOL Light (OCaml-syntax proof script) on CakeML | HOL4 | End-to-end soundness of the whole prover down to machine code: every exported fact is valid in higher-order logic | n/a (runs a CakeML-compiled REPL) | Active; JAR 2025 papers; hosted at github.com/CakeML/candle | Not fetched |
 | **CertiRocq** (formerly CertiCoq) | Gallina (Rocq terms) → Clight (C) → (via CompCert) assembly; also a WebAssembly backend | Rocq (Coq) | End-to-end theorem `CertiRocq_C_correct`: well-typed program evaluating to v yields C code returning v's layout, unless GC aborts; second theorem composes with CompCert to assembly. Excludes CPS pass, typed erasure assumptions, inductive remapping; assumes GC and pointer-test specifications; quoting/printing unverified | Partly: bootstrapped plugin runs C code generated by CertiRocq; standard plugin runs extracted OCaml | Active: end-to-end theorem merged 2026-12-01; latest commit 2026-12-19 | MIT |
 | **Dafny (verified subset)** | Imperative subset of Dafny (mutually recursive method calls, while loops, arrays) → CakeML → machine code | HOL4 | Verified verification-condition generator and verified compiler for the subset; mechanised in HOL4; CPP 2026 | No (compiles to CakeML, which is bootstrapped) | Paper: arXiv 2025-12-04, to appear CPP 2026; mechanisation in CakeML repo `compiler/dafny` | Not fetched |
@@ -79,7 +79,7 @@
 | Name | Status |
 |---|---|
 | **Cobalt** (Coq to LLVM IR) | **[unverified]** No fetched source confirms it; see §6. |
-| **VeRA** (verified register allocation) | **[unverified]** Could not confirm; see §6. |
+| **VeRA** (brief said "verified register allocation") | Clarified in `javascript-engines-and-jit-verification.md`: VeRA (Brown et al., PLDI 2020) is SMT/Z3 verification of Firefox JIT range-analysis flow functions, not register allocation. |
 | **K-LLVM, K-C, KJS, KCC** | **[unverified]** Only KWasm was confirmed; `github.com/runtimeverification/kcc` returned 404; see §6. |
 | **Ironclad Apps, VAMOS** | **[unverified]** Not confirmed; see §6. |
 | **mCertiKOS (CompCert-based)** | **[unverified]** Yale site unreachable; only indirect arXiv mentions; see §6. |
@@ -93,7 +93,7 @@
 **What it is.** "CakeML is a functional programming language and an ecosystem of proofs and tools built around the language" (cakeml.org, fetched 2026-12-20). The language is "based on a substantial subset of Standard ML"; its formal semantics is specified in higher-order logic in HOL4 in a "functional big-step style" (cakeml.org, citing ESOP 2016).
 
 **Pipeline and targets.**
-- The site states: "The latest verified CakeML compiler passes through 8 intermediate languages and targets machine code for 6 architectures." The most significant part is "the verified compiler backend", which "transforms an untyped AST to concrete machine code for one of 6 target architectures" and is "proved to only produce machine code that is compatible with the behaviours of the source programs".
+- The site states that the verified CakeML compiler passes through "several intermediate languages" (12 intermediate languages in the ICFP 2016 CakeML backend paper) and targets machine code for 6 architectures. The most significant part is "the verified compiler backend", which "transforms an untyped AST to concrete machine code for one of 6 target architectures" and is "proved to only produce machine code that is compatible with the behaviours of the source programs".
 - The repository README lists the compiler as including "lexing and PEG parsing, type inference, compilation to ASM assembly language, and code generation to x86, ARM, and more".
 - Release notes for the latest release, **CakeML v3757** (feed entry dated 2026-12-10), state: "The 32-bit and 64-bit compilers have been fused into one (#1584). A single `cake` executable accepts `--target=` x64, arm8, mips, riscv, arm7 and ag32, defaulting to the arch it runs on." The release also records new source-language features (integer division/modulus with rounding modes, a defined NaN result, an `Assert` expression, a `PolyCompare` primitive, an `Eval` primitive with a new eval oracle).
 
@@ -321,7 +321,7 @@ What the fetched sources state (no effort figures were invented; missing ones ar
 | Project | Effort evidence from fetched sources |
 |---|---|
 | **CertiRocq** | Project started 2014; first end-to-end correctness proof completed early December 2026, merged 2026-12-01 (blog). Proof sizes reported: ANF conversion proof 6,000 lines; the eight new λANF passes' proofs about 16,700 lines; new C code generator about 900 lines of Rocq with about 8,700-line proof; the deleted old C code generator's proof was about 10,800 lines and was never completed (5 admitted lemmas, 20 unproved cases). |
-| **CakeML** | No person-year or line-count figure on the fetched pages. Facts: 8 intermediate languages, 6 architectures, bootstrapped compiler; POPL 2014 paper received the "Most Influential POPL Paper Award" at POPL 2024 (cakeml.org news). |
+| **CakeML** | No person-year or line-count figure on the fetched pages. Facts: 12 intermediate languages (ICFP 2016), 6 architectures, bootstrapped compiler; POPL 2014 paper received the "Most Influential POPL Paper Award" at POPL 2024 (cakeml.org news). |
 | **seL4** | No person-year figure on the fetched pages. Facts: "the entire 10,000 lines of verified code"; functional correctness proof completed 2009; more than 15 years without a functional correctness defect in verified code (project claim); proofs in Isabelle/HOL. |
 | **CompCert** | Out of scope here (sibling document). The seL4 proofs page quotes the PLDI 2011 Csmith study: "we have devoted about six CPU-years to the task" of trying to find wrong-code errors in compilers, and CompCert was the only one in which Csmith could not find them. |
 
@@ -359,7 +359,7 @@ What the fetched sources state (no effort figures were invented; missing ones ar
 
 All URLs below were fetched on 2026-12-20 (UTC) through the mx-agent-remote bridge.
 
-1. https://cakeml.org/ — CakeML overview: language (SML subset), HOL4 functional big-step semantics, verified backend to machine code for 6 architectures through 8 intermediate languages, two verified frontends, bootstrapping, Candle, verified applications, PureCake/Pancake/Kalas, POPL 2014 award.
+1. https://cakeml.org/ — CakeML overview: language (SML subset), HOL4 functional big-step semantics, verified backend to machine code for 6 architectures through several (12 per ICFP 2016) intermediate languages, two verified frontends, bootstrapping, Candle, verified applications, PureCake/Pancake/Kalas, POPL 2014 award.
 2. https://github.com/CakeML/cakeml — repository structure (compiler, semantics incl. FFI semantics, translator, candle, pancake, unverified tools), HOL4/PolyML 5.7.1, BSD 3-Clause licence.
 3. https://github.com/CakeML/cakeml/commits/master.atom — latest commit 2026-12-18; LLM-assisted commit messages ("Assisted-by: Claude Code (Opus 5.5)"); Candle and compiler activity.
 4. https://github.com/CakeML/cakeml/releases.atom — release v3757 (feed dated 2026-12-10); single `cake` executable with `--target=` x64, arm8, mips, riscv, arm7, ag32.
@@ -401,7 +401,7 @@ All URLs below were fetched on 2026-12-20 (UTC) through the mx-agent-remote brid
 **Projects named in the brief that no fetched source confirmed.**
 
 - **Cobalt** (Coq to LLVM IR): no fetched source mentions it; web search returned no relevant results (Google SERP was rate-limited or unavailable; the academic sweep returned YouTube results only). **[unverified]** — not reported.
-- **VeRA** (verified register allocation): arXiv search returned no hits rendered; no fetched source mentions it. **[unverified]**.
+- **VeRA** (brief misdescribed as verified register allocation): actually Brown et al., PLDI 2020, "Towards a Verified Range Analysis for JavaScript JITs" (SMT/Z3 verification of SpiderMonkey range-analysis flow functions; covered in `javascript-engines-and-jit-verification.md`). No verified register-allocation tool named VeRA exists.
 - **K-LLVM, K-C, KJS, KCC**: only KWasm was confirmed. `https://github.com/runtimeverification/kcc` returned HTTP 404. Whether any K-based compiler is machine-verified, and how KCC was validated, are **[unverified]**.
 - **Ironclad Apps, VAMOS**: arXiv query returned only unrelated papers; no fetched source. **[unverified]**.
 - **CertiKOS / mCertiKOS (CompCert-based)**: `https://flint.cs.yale.edu/certikos/` failed (unreachable host). Only indirect mentions in two arXiv papers were found (CPP 2019 paper on verifying a C server with CertiKOS as the axiomatised OS and CompCert semantics; a 2019 drone paper). The CompCert-based mCertiKOS chain is **[unverified]**.

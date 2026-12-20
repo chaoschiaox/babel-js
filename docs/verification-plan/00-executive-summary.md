@@ -1,145 +1,81 @@
-# Verified JavaScript-to-C++/C# Converter: Executive Summary
+# Verified JavaScript-to-C++/C# Compiler: Redesigned Executive Summary
 
 **Date:** 2026-12-20  
-**Status:** Research-based feasibility analysis and verification roadmap  
-**Based on:** 14 formal-verification research documents (2014–2026)
-
-## Mission
-
-Build a **verified** compiler from a **typed JavaScript subset** to **C++** or **C#** via an intermediate representation, where "verified" means machine-checked correctness proofs in a proof assistant (Lean 4, Rocq/Coq, or Isabelle/HOL).
-
-## Architecture
-
-```
-TypeScript/Typed JS → Core JS IR → LLVM IR → C++/C# back end
-     [Parser]           [Verified]    [Validated]   [Validated]
-                        [Passes]      
-```
-
-**Key insight from research:** No verified compiler exists from JavaScript to any target, and no mechanised semantics exists for C++ or C#. The credible path uses LLVM IR as the bridge because Vellvm 3.0 (2026-07-07) provides mechanised LLVM IR semantics.
-
-## Why This Architecture Works
-
-1. **LLVM IR is the only mechanised IR with both verification precedent and C++/C# code-generation precedent**
-   - Vellvm 3.0: mechanised LLVM IR semantics in Rocq
-   - R2C2 (2026): proves refinement at LLVM IR level (C→Rust, 486/519 translations)
-   - Alive2: validates LLVM transformations (101 LLVM bugs found)
-   - Clang/LLVM already generates C++ (and experimental C#)
-
-2. **Layered verification reduces the unverified gap**
-   - Front end: typed subset with explicit contracts (like TypeScript strict mode)
-   - Core IR: small, formally defined intermediate language
-   - Middle: verified passes over Core IR (closure conversion, ANF, CPS)
-   - LLVM emission: translation validation per output
-   - Back end: reuse LLVM's existing C++ code generator
-
-3. **Precedent exists for every component except the parser and C++/C# printer**
-   - Verified collectors: CertiGC (2026), CakeML GC, OCaml GC
-   - Verified parsers: Coqlex, ZipLex, Earley, VUPER (none for JavaScript yet)
-   - Per-translation validation: R2C2 (Rocq), Trivet (Lean)
-   - Verified compiler passes: CompCert, CakeML, Vellvm
-
-## Critical Path
-
-| Component | Status | Effort Estimate | Precedent |
-|-----------|--------|----------------|-----------|
-| 1. Define typed JS subset semantics | **Blocking** | 1–2 person-years | KJS (4 months), JSCert (8 people × 1 year) |
-| 2. Mechanise Core IR semantics | **Blocking** | 6–12 person-months | CompCert IRs (300–600 LOC each) |
-| 3. Verified Core IR passes | Feasible | 1–2 person-years | CakeML, CompCert |
-| 4. Translation validator (Core → LLVM) | Feasible | 6–12 person-months | Alive2, R2C2, Trivet patterns |
-| 5. Verified GC for C++ interop | Hard | 1–2 person-years | CertiGC (30,211 Rocq lines) |
-| 6. Verified parser | Hard | 1–2 person-years | None for JavaScript |
-| 7. LLVM → C++/C# validator | Hard | 1+ person-years | No C++/C# semantics exists |
-
-**Total program scale:** 3–7 person-years for core capability (typed subset, no async/eval/promises), assuming AI-assisted proof development.
-
-## What Gets Verified vs. Trusted
-
-### Verified (machine-checked proofs)
-- Core IR semantics and type system
-- Closure conversion, ANF transformation, optimization passes
-- Garbage collector correctness (graph isomorphism)
-- Core IR → LLVM IR translation (per-translation validation)
-
-### Trusted (outside the proof)
-- Parser (TypeScript → Core IR)
-- LLVM IR → C++/C# code generation
-- LLVM's optimizations (unless we validate each one)
-- C++ compiler (Clang), C# compiler (Roslyn)
-- Runtime: FFI boundary, exception interop, async machinery
-- Proof assistant kernel (Lean 4 or Rocq)
-- SMT solver (Z3) if used for validation
-
-## Nine Hard Items and Solutions
-
-| # | Problem | Solution Strategy | Precedent |
-|---|---------|-------------------|-----------|
-| 1 | Language contract | Typed subset: TypeScript strict mode + explicit restrictions (no eval, documented async semantics) | Static Hermes, scriptc |
-| 2 | Value model (doubles, BigInt, strings) | Mechanise core values, prove lowering lemmas to LLVM IR | CompCert IEEE-754, CakeML word64 |
-| 3 | Garbage collector | Adapt CertiGC or build new verified collector | CertiGC (2026), CakeML GC |
-| 4 | Exceptions | Lower to explicit error returns or model as completion records | CakeML ML exceptions |
-| 5 | Async/promises/event loop | **Refuse** in v1; document as future work | JROC excludes eval |
-| 6 | eval/dynamic code | **Refuse** with static error; embed interpreter in v2 | Static Hermes embeds interpreter |
-| 7 | Conformance evidence | test262 (tested) + per-output validation (validated) + verified passes | R2C2, Trivet |
-| 8 | C++/C# interop | Model FFI as oracle; prove properties of calling convention | CakeML FFI oracle, SafeJIT syscalls |
-| 9 | Debugging ergonomics | Unverified source maps; verified stack-trace property | Unaddressed by CompCert |
-
-## Risk Assessment
-
-### High Risk (Could Block Project)
-- **No JavaScript semantics for chosen subset**: Must mechanise from scratch (1–2 PY)
-- **No C++/C# semantics**: Cannot verify back end, must trust LLVM + host compiler
-- **GC/C++ ownership mismatch**: CertiGC uses C conventions; C++ RAII is different
-
-### Medium Risk (Workarounds Exist)
-- **Parser verification**: Can use validated parser (Menhir pattern) or defer to future work
-- **LLVM IR changes**: Vellvm 3.0 is current, but LLVM evolves; may need to freeze at one version
-- **Proof assistant tooling**: Lean 4 is fast but ecosystem is smaller than Rocq
-
-### Low Risk (Known Solutions)
-- **Core IR design**: Many precedents (CakeML, CompCert, CertiRocq ANF)
-- **Verified passes**: Well-understood patterns from CompCert/CakeML
-- **AI-assisted proofs**: SafeJIT (4 weeks), CompCert4Lean (6 weeks) show feasibility
-
-## Success Criteria
-
-### Minimum Viable Verified Compiler (Phase 1: 3–5 PY)
-- Typed JavaScript subset (numbers, strings, objects, arrays, functions; no classes/async/eval)
-- Mechanised semantics in Lean 4 or Rocq
-- Verified Core IR passes (closure conversion, ANF, dead-code elimination)
-- Translation validation for Core → LLVM IR
-- Verified GC or adaptation of CertiGC
-- C++ output via LLVM (back end trusted)
-- Passes test262 core tests for supported subset
-
-### Full Capability (Phase 2: +2–4 PY)
-- Classes, generators (async deferred)
-- Verified parser
-- Validated LLVM → C++ emission
-- C# output option
-- Exception interop
-- Competitive performance vs. Static Hermes/JROC
-
-## Why This Is Worth Doing
-
-1. **Performance optimization with guaranteed correctness**: Can apply aggressive optimizations knowing the proof ensures semantics are preserved
-2. **Safety-critical deployment**: Medical devices, automotive, avionics require formal verification
-3. **Research contribution**: First verified compiler from any JavaScript subset to any target
-4. **Reusable infrastructure**: Verified GC, Core IR, and validation patterns benefit the entire formal-methods community
-
-## Next Steps
-
-1. **Phase 0 (3 months)**: Detailed design of Core IR and typed subset contract
-2. **Proof of concept (6 months)**: Mechanise minimal Core IR (numbers, closures), one verified pass, one test program
-3. **Phase 1 (24–36 months)**: MVP per success criteria above
-4. **Continuous**: Test262 integration, performance benchmarking, case studies
+**Based on:** 18 formal-verification research documents (`docs/raw/formal-verification/`), Anthropic's Rattle/AnTT/`x86-model`, and the sibling `babel` hybrid verification engine
 
 ---
 
-**See detailed plans:**
-- `01-language-subset.md` — Typed JavaScript subset definition
-- `02-core-ir-design.md` — Core IR semantics and type system  
-- `03-verification-strategy.md` — Proof architecture and tactics
-- `04-implementation-phases.md` — Timeline and milestones
-- `05-cost-analysis.md` — Effort estimates and risk budget
-- `demo/` — Small verification pipeline demonstration
+## 1. Mission
+
+Build a **formally verified, multi-target compiler** (`babel-js`) from a **statically typed JavaScript subset** to **idiomatic C++20**, **C# 13 (.NET 9)**, and **native executables**, where every optimization pass and lowering invariant is backed by machine-checked proofs (**Core Lean 4** universal metatheory + **live Z3 `5.5.0` SMT translation validation**) and **4-way behavioral refinement** (`Node.js` ↔ `JS-MIR` ↔ `Clang++` ↔ `.NET 9`).
+
+---
+
+## 2. Redesigned Architecture (Grounded in Reality)
+
+```text
+Typed JS Subset (.js)
+     │  [Frontend — Trusted: Lexer + Recursive-Descent Parser + Strict Type/Subset Checker]
+     ▼
+Structured Core IR (`JS-MIR`)
+     │  • Explicit types (`f64`, `i32`, `bool`, `string`, `unit`, `Array<T>`, `Record`, `Closure`)
+     │  • Structured control flow (Rattle MIR style: `If`, `While`, `Break`, `Continue`, `Seq`, `Ret`)
+     │  • Closure-converted top-level functions + monotonic `BlockId` heap + mark-compact GC
+     │
+     ├──► [Untrusted Optimizer "Advice" + Z3 SMT Gate + Baseline Fallback]
+     │      • Constant folding (`const_fold`), backward-liveness pure DCE (`dce`),
+     │        algebraic simplification (`algebraic_simplify`), small-function inlining (`inline_small`)
+     │      • Validated per function in Z3 `QF_FPBV`/`QF_BV`; falls back to baseline on refusal
+     │
+     ├──► [Backend A: Freestanding C++20 Emitter (`emit_cpp`)]
+     │      └──► `clang++ -std=c++20 -O2` ──► Native ARM64 / x86-64 Executable
+     │
+     └──► [Backend B: Self-Contained C# 13 Emitter (`emit_csharp`)]
+            └──► `dotnet build -c Release` ──► `.NET 9` Managed Executable
+```
+
+### Why Structured `JS-MIR` Replaces the Earlier "LLVM IR → C++/C#" Proposal
+
+1. **LLVM has no C++ or C# code generator:** Clang lowers C++ *to* LLVM IR; LLVM removed its legacy `-march=cpp` C++ API emitter in LLVM 3.9 (2016) and never supported C#. Any compiler that must output both C++ and C# source (plus native/managed binaries) must emit them from a **structured intermediate representation** before CFG destruction.
+2. **Rattle MIR & `babel` precedent:** Anthropic's Rattle compiler (`rattle/logic/semantics/language/src/Syntax.antt`) proves that a structured MIR with **no basic blocks and no terminators** (`cond`, `loop`, `block`, `exit`, `return`) scales to full O3 verification while keeping control flow directly readable; similarly, the sibling `babel` project lowers a single canonical structured IR cleanly to multiple target languages.
+3. **Vellvm language boundary:** `Vellvm 3.0` (2026-07-07) is mechanized in **Rocq**, not Lean 4. Defining `JS-MIR` directly in Core Lean 4 (`Init` + `Std.Tactic.BVDecide`) and encoding per-function IEEE-754/`BitVec` lowering directly into **Z3 `5.5.0`** eliminates cross-prover serialization bridges.
+
+---
+
+## 3. What Is Verified, Validated, and Trusted (Explicit TCB Ledger)
+
+| Layer / Component | Assurance Grade | How It Is Checked |
+|---|---|---|
+| **`JS-MIR` metatheory (`const_fold`, backward-liveness `dce`, closure conversion, `ToInt32` masks, Rattle `IsCompiledFrom` + `NonVacuousProgress`)** | **Verified** (`0 sorry`s) | Core Lean 4 (`docs/verification-plan/**/*.lean`, checked in GitHub Actions CI) + live Z3 `5.5.0` (`Z3_T01`–`Z3_T12` `UNSAT`) |
+| **Per-compilation `JS-MIR` optimizations & C++20/C# 13 arithmetic lowering** | **Validated** (per function) | Live Z3 `5.5.0` `QF_FPBV` / `QF_BV` / Floyd-Hoare loop VCs + automatic Rattle-style baseline fallback |
+| **Vacuity & soundness-hole defense** | **Adversarially Red-Teamed** | `12 / 12` injected compiler/optimizer/FFI/cache mutants (`M01`–`M12`) caught with concrete `SAT` witnesses + `proptest` property suite |
+| **End-to-end multi-target behavioral parity** | **4-Way Differential Refinement** | Live execution across `Node.js v22.23.0`, `JS-MIR` (`SplitMix64` x4 seeds), `Clang++ 23.1.7`, and `.NET 9.0.300` with `NonVacuousProgress` (`status != Overflowed`) |
+| **Surface JS lexer, parser, and static type/subset checker** | **Trusted** (heavily tested + static rejection suite) | Refuses `eval`, `Function`, `Proxy`, `with`, `var`, loose `==`, `async`; validated by differential execution against Node.js |
+| **Host toolchains & solvers** | **Trusted** | Lean 4 kernel (in CI), Z3 `5.5.0` (mitigated by dual-oracle `recheck` + 4-way execution), `rustc 1.100.1`, `clang++`, Roslyn/`dotnet` |
+
+---
+
+## 4. Solutions to the Nine Hard JavaScript Conversion Problems
+
+| # | Challenge | Redesigned `babel-js` Solution | Verification Evidence |
+|---|---|---|---|
+| 1 | Language contract | Statically typed strict subset (`number`, `i32`, `boolean`, `string`, `void`, `Array<T>`, structural records, closures) | Static checker + refusal tests |
+| 2 | IEEE-754 `number` & `ToInt32` | Exact `f64` (`-0.0`, `NaN`, `std::fmod`) + explicit 32-bit `ToInt32` (`b & 31` shift mask, signed `>>` vs unsigned `>>>`) | Lean `bv_decide` (`JsMirRefinement.lean`) + Z3 `QF_FPBV`/`QF_BV` (`Z3_T01`–`Z3_T03`) |
+| 3 | Heap & garbage collection | Monotonic never-reused `BlockId` arena + mark-compact collector checked by runtime reachable-graph isomorphism | Lean `heap_alloc_preserves_existing` + runtime isomorphism check |
+| 4 | Traps & bounds safety | Total 6-state `ExecStatus`: OOB array access or `/ 0` i32 division deterministically panics (`Panicked`) in IR, C++20, and C# 13 (zero C++ UB!) | Lean `array_checked_index_safe` + Z3 `Z3_T06` + trap corpus |
+| 5 | Closures & mutable upvalues | Closure conversion to closed top-level functions + heap capture records / mutable cells (`makeCounter`) | Lean `closureConvert_body_sim` + Z3 `Z3_T05` + 4-way corpus |
+| 6 | Loops & termination | Structured `while`/`for` + `break`/`continue` + explicit step/recursion fuel (`Overflowed` vs `NonVacuousProgress`) | Floyd-Hoare Z3 loop VCs (`Z3_T07`) + Lean `rattleRefines_nonVacuous_exact` |
+| 7 | `eval` / `Proxy` / `async` | Refused at compile time with clear diagnostics | Negative conformance tests |
+| 8 | Host FFI & symbol mangling | `.verdict.axioms` allowlist (`NeedsNoMore`) + `PathIdOriginTable` FNV-1a/Murmur3 collision guard | `Z3_T10`, `Z3_T11`, `M10`, `M11` |
+| 9 | Reproducible verdicts | Sealed SHA-256 `VerdictCacheKey` + standalone `recheck` (`build/reports/phase5-verification-receipt.json`) | `Z3_T12`, `M12`, `deploy/verify-release.sh` |
+
+---
+
+## Detailed Plan Documents
+
+- [`01-language-subset.md`](01-language-subset.md) — Typed JavaScript subset contract
+- [`02-core-ir-design.md`](02-core-ir-design.md) — Structured `JS-MIR` syntax, semantics, and C++20/C# 13 lowering
+- [`03-verification-strategy.md`](03-verification-strategy.md) — Three-layer Lean 4 + Z3 + Rattle verification architecture
+- [`04-syntax-semantic-conversion.md`](04-syntax-semantic-conversion.md) — Lexing, parsing, structured pretty-printing, and validation
+- [`05-execution-plan.md`](05-execution-plan.md) — Phased implementation & verification gates (`Phase 0`–`Phase 5`)
+- [`phase0-implementation/VERIFICATION-REPORT.md`](phase0-implementation/VERIFICATION-REPORT.md) — Ground-truth verification report

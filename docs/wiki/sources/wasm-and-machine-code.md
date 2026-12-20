@@ -26,9 +26,9 @@ The WebAssembly table has 11 entries and the machine-code table has 13.
 | KWasm | Wasm semantics in the K framework | Executable semantics; no theorem stated | Project claims "production-ready" |
 | VeriISLE | SMT-based verifier for Cranelift's ISLE instruction-selection rules (cvc5, Z3) | Validated per rule chain; solver and hand-written specs trusted | "In-development"; runs in wasmtime CI |
 | Islaris | Verification of Armv8-A and RISC-V machine code against Sail ISA semantics (PLDI 2022) | Verified logic; ISA model and solver trusted | Paper |
-| CertiRocq | Verified compiler from Gallina to Wasm and to Clight | Wasm code generation marked verified; C code generation "proof underway" | Active |
+| CertiRocq | Verified compiler from Gallina to Wasm and to Clight | Pipeline wiki marks Wasm codegen verified and C codegen "proof underway", whereas the 2026-12-04 blog merges the end-to-end C theorem (`CertiRocq_C_correct`) | Active |
 | Whisk | Self-certifying Wasm-to-Wasm optimizing compiler; each pass emits a certificate checked by an independent validator | Validated; the validator is trusted, not verified | Repository exists |
-| w2c2, wasm2c | Wasm-to-C translators | Tested with the specification test suite | Repository current |
+| w2c2; wasm2c | Wasm-to-C translators | w2c2 README reports testing with the WebAssembly spec test suite; wasm2c README makes no verification or test-suite claim and relies on C-compiler flags | Repositories current |
 | Sail, Isla | ISA specification language and its symbolic execution engine | Authoritative models; validated tools | — |
 | riscv-coq, riscv-formal | Coq RISC-V specification; hardware model checking against the Spike simulator | Models and model checking | — |
 | seL4 binary verification | C-to-binary correctness for the seL4 kernel | Verified in supported configurations | Current |
@@ -63,9 +63,9 @@ The WebAssembly table has 11 entries and the machine-code table has 13.
 
 The recurring pattern is a proof-assistant core surrounded by SMT-based automated layers and hand-written specification text.
 
-## JavaScript engines: no evidence found
+## JavaScript engines: round-1 search versus 2026 deep dive
 
-No fetched source reports formal verification, verified IR semantics, validators or translation validation for V8's TurboFan, Turboshaft or Maglev, SpiderMonkey's Ion or Warp, JavaScriptCore's DFG, B3 or FTL, Hermes's bytecode or Static Hermes's native code. The search provider was rate-limited for these queries, so this is an absence of evidence, not evidence of absence.
+In this round-1 pass (where the search provider was rate-limited), no fetched source reported formal verification or validators for production JavaScript engines. The subsequent 2026 deep dive ([JavaScript engines and JIT compilers](javascript-engines-and-jit-verification.md)) identified component-level unverified validators — **TurboTV** (ICSE 2024) and **Optimuzz** (PLDI 2025) for V8's TurboFan, and **VeRA** (PLDI 2020) and **Icarus** (SOSP 2024) for SpiderMonkey — plus **SafeJIT** (2026, Lean 4 binary safety for a small research JS-subset engine). Still, no formal work was found for V8's Turboshaft or Maglev, SpiderMonkey's IonMonkey or Warp, JavaScriptCore's DFG/B3/FTL, or Hermes / Static Hermes, and no production engine has a whole-engine proof.
 
 ## What a JavaScript converter could reuse
 

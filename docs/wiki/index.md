@@ -3,13 +3,13 @@ title: Index
 type: meta
 summary: One line per page in the wiki — start here to find the page that answers a question.
 tags: [spec, javascript, cpp, csharp, converters]
-sources: [raw/README.md]
+sources: [raw/README.md, raw/formal-verification/rattle-deep-investigation.md]
 updated: 2026-12-20
 ---
 
 # Index
 
-This wiki reorganises twenty-six research documents in [`docs/raw`](../raw/README.md) into cross-linked pages — twelve on the specifications and converters, and fourteen on formal verification: six from the first pass and eight 2026 deep dives. It is a snapshot of **20 December 2026**; nothing was built or benchmarked, and every conformance figure is a project's own claim. Read [Overview](overview.md) first, then use the list below.
+This wiki reorganises thirty files in [`docs/raw`](../raw/README.md) (`raw/README.md` plus twenty-nine research documents — eleven on the specifications and converters, and eighteen on formal verification: six from the first pass, eight 2026 deep dives, and four Rattle + `babel` investigations) into cross-linked pages, alongside the project's redesigned compiler architecture and proofs in [`docs/verification-plan`](../verification-plan/README.md). It is a snapshot of **20 December 2026**; third-party conformance figures in the wiki are each project's own claim. Read [Overview](overview.md) first, then use the list below.
 
 ## Start here
 
@@ -35,7 +35,7 @@ This wiki reorganises twenty-six research documents in [`docs/raw`](../raw/READM
 - [Why JavaScript-to-X is hard](concepts/why-js-to-x-is-hard.md) — The same list of JavaScript semantics recurs as the reason in every converter document: values, strings, prototypes, closures, exceptions, the job queue, garbage collection, eval and regular expressions.
 - [AOT compilers](concepts/aot-compilers.md) — Ahead-of-time compilers turn JavaScript into native code, IL, bytecode or Wasm before it runs; they either accept a typed subset or ship a JavaScript runtime, and they give up eval and usually Proxy.
 - [Embedded engines](concepts/embedded-engines.md) — Embedding a JavaScript engine is the production answer in every surveyed target language; the choices differ in engine, binding style, binary size, threading and sandboxing.
-- [Formal assurance levels](concepts/formal-assurance-levels.md) — Verified, validated, certifying and tested are four different claims about a translator — what is established, when, and what stays trusted; the fourteen formal-verification documents use the words consistently, and every JavaScript converter in the wiki reaches only tested.
+- [Formal assurance levels](concepts/formal-assurance-levels.md) — Verified, validated, certifying and tested are four different claims about a translator — what is established, when, and what stays trusted; the eighteen formal-verification documents use the words consistently, and every third-party JavaScript converter in the wiki reaches only tested.
 - [Mechanised semantics](concepts/mechanised-semantics.md) — A formal definition of a language in a proof assistant is the prerequisite for every verified translator — it exists for CompCert C, an SML subset, LLVM IR, Wasm 2.0 and several instruction sets, for JavaScript only at ES5/ES5.1 and at clause level, for C++ only at fragment level (object model, concurrency) and for C# not at all.
 - [Verified program transformations](concepts/verified-transformations.md) — The transformations with machine-checked correctness proofs are passes inside verified compilers on intermediate languages with formal semantics — register allocation, instruction selection, SSA construction, scheduling, garbage collection — plus verified collectors, allocators, parsers and lexers, a few refactorings on small models, one verified Dafny-subset compiler and one decompiler; none translates JavaScript to C++ or C#.
 - [The trusted computing base of a verified compiler](concepts/compiler-trust-base.md) — A verified compiler's guarantee stops at the edge of its proof — preprocessor, elaboration, assembler, linker, runtime, proof assistant and the statement of the theorem are all trusted, and the bugs that have actually been found live at those edges.
@@ -46,9 +46,9 @@ This wiki reorganises twenty-six research documents in [`docs/raw`](../raw/READM
 - [Standards documents](entities/standards-documents.md) — The published standards, drafts and companion specifications for the three languages and for WebAssembly, with their status as of 20 December 2026.
 - [JavaScript engines](entities/javascript-engines.md) — The engines that the converter documents name — the C/C++ embeddable engines and the pure-language engines for .NET, the JVM, Go, Rust, Python, PHP and Ruby — with status as of 20 December 2026.
 
-## Sources
+## Source pages
 
-One page per raw document, with the raw document's headline findings and caveats.
+One page per raw document (or cohesive raw series), with headline findings and caveats.
 
 - [Research index (original)](sources/research-index.md) — The original one-page index of the twelve research documents, with the one-line finding for each and the corrections applied during review.
 - [ECMAScript specification (ECMA-262)](sources/ecmascript-spec.md) — Structure, notation, editions and boundaries of ECMA-262; the current edition is the 17th (June 2026) and the living draft is the 2027 edition.
@@ -76,19 +76,22 @@ One page per raw document, with the raw document's headline findings and caveats
 - [Verified source-to-source translation, 2024–2026](sources/verified-source-to-source-latest.md) — 48 table entries — R2C2 validates C-to-Rust translations in Rocq, a verified Dafny-subset-to-CakeML compiler exists (CPP 2026), verified lexers and parsers arrived (Earley, Coqlex, ZipLex, VUPER), and refactoring proofs remain small-scale; no verified translator between full real languages, no verified JS parser or C++/C# pretty-printer was found.
 - [The CompCert family and derivatives: a deep dive](sources/compcert-family-deep-dive.md) — 40 table entries — CompCert 3.18 is the latest release; verified separate compilation covers only CompCert-linked units; CompCertM, CompCertELF, CompCertS, CompCertTSO, CompCert-KVX/Chamois, CompCertSSA and CompCertOC live in forks; the 2026 Lean ports CompCert4Lean and VessaCC are agent-driven; no C++ front end and no CompCert ABI validation exists.
 - [Translation validation, 2024–2026: Alive2, back ends, fuzzing and verified decompilation](sources/translation-validation-deep.md) — 28 table entries — Alive2 is still the unverified workhorse (101 LLVM and 24 Z3 bugs listed); arm-tv, TurboTV, Optimuzz, mlir-tv and Faultless extend SMT validation to AArch64, V8's TurboFan and MLIR; Trivet, R2C2, DeCompCert and Zero-Trust Formal Methods move the final check into Lean, Rocq or Isabelle in 2026; no validator exists for a JavaScript→C++/C# converter.
+- [Rattle compiler, AnTT proof assistant, and x86-model verification](sources/rattle-compiler-verification.md) — Anthropic's research-preview Rattle compiler, 20-crate AnTT Cartesian cubical proof assistant, and dual Lean/AnTT x86-model prove structured MIR compilation down to x86-64 Linux 6.18 ELF bytes across a 7-link proof spine, informing babel-js's hybrid verification architecture.
 
 ## Raw documents
 
-Read-only evidence in [`docs/raw`](../raw/README.md). The wiki cites these; it never edits them.
+Evidence corpus in [`docs/raw`](../raw/README.md), plus the active `babel-js` verification plan in [`docs/verification-plan`](../verification-plan/README.md).
 
 - [javascript.md](../raw/javascript.md) · [cpp.md](../raw/cpp.md) · [csharp.md](../raw/csharp.md) · [comparison.md](../raw/comparison.md)
 - [js-to-c-cpp.md](../raw/converters/js-to-c-cpp.md) · [js-to-csharp.md](../raw/converters/js-to-csharp.md) · [js-to-java.md](../raw/converters/js-to-java.md) · [js-to-python-ruby.md](../raw/converters/js-to-python-ruby.md) · [js-to-go-rust.md](../raw/converters/js-to-go-rust.md) · [js-to-php-lua.md](../raw/converters/js-to-php-lua.md) · [js-to-wasm.md](../raw/converters/js-to-wasm.md)
 - Formal verification: [compcert.md](../raw/formal-verification/compcert.md) · [verified-compilers.md](../raw/formal-verification/verified-compilers.md) · [source-to-source-verification.md](../raw/formal-verification/source-to-source-verification.md) · [translation-validation.md](../raw/formal-verification/translation-validation.md) · [javascript-formal-semantics.md](../raw/formal-verification/javascript-formal-semantics.md) · [wasm-and-machine-code.md](../raw/formal-verification/wasm-and-machine-code.md)
 - Formal verification deep dives (2026): [latest-verified-compilers-2026.md](../raw/formal-verification/latest-verified-compilers-2026.md) · [llm-assisted-translation-and-verification.md](../raw/formal-verification/llm-assisted-translation-and-verification.md) · [cpp-csharp-java-formal-semantics.md](../raw/formal-verification/cpp-csharp-java-formal-semantics.md) · [javascript-engines-and-jit-verification.md](../raw/formal-verification/javascript-engines-and-jit-verification.md) · [verified-runtimes-and-gc.md](../raw/formal-verification/verified-runtimes-and-gc.md) · [verified-source-to-source-latest.md](../raw/formal-verification/verified-source-to-source-latest.md) · [compcert-family-deep-dive.md](../raw/formal-verification/compcert-family-deep-dive.md) · [translation-validation-deep.md](../raw/formal-verification/translation-validation-deep.md)
+- Rattle & `babel` investigations (2026): [rattle-deep-investigation.md](../raw/formal-verification/rattle-deep-investigation.md) · [rattle-technical-deep-dive.md](../raw/formal-verification/rattle-technical-deep-dive.md) · [rattle-key-learnings.md](../raw/formal-verification/rattle-key-learnings.md) · [rattle-babel-js-common-research.md](../raw/formal-verification/rattle-babel-js-common-research.md)
 
 ## Sources
 
-- [raw/README.md](../raw/README.md) — the original index of the twelve documents that this wiki reorganises.
+- [raw/README.md](../raw/README.md) — index of the specification, converter, and formal-verification raw documents.
+- [raw/formal-verification/rattle-deep-investigation.md](../raw/formal-verification/rattle-deep-investigation.md) — Rattle, AnTT, and `x86-model` overview.
 
 ## Unverified
 

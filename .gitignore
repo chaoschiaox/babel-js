@@ -1,24 +1,22 @@
-# Rust
+# Rust build directories
 target/
-Cargo.lock
+**/target/
 *.rs.bk
 *.pdb
 
-# IDE
+# IDE & Editor
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# OS
+# OS metadata
 .DS_Store
 Thumbs.db
 
-# Build artifacts
-build/artifacts/
-build/reports/
-build/dist/
+# Generated build, report, and release outputs
+build/
 dist/
 *.o
 *.so
@@ -26,14 +24,13 @@ dist/
 *.dll
 *.tar.gz
 
-# Temporary files
+# Temporary scratch space
 tmp/
 *.tmp
 
 # Lean build artifacts
 .lake/
-lakefile.olean
-lean-toolchain
+*.olean
 
 # Logs
 *.log

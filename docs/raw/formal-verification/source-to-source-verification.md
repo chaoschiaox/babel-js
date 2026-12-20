@@ -183,7 +183,7 @@ Not confirmed in this session (all in §6): Polakow and Yi's ML-to-Coq work; HOL
 
 ### 3.6 Verified parsers, pretty-printers and AST transformations
 
-- **Validated C parser.** Jourdan, Pottier and Leroy, "Validating LR(1) Parsers", ESOP 2012. The abstract says validation "provides the correctness guarantees required by verified compilers and other high-assurance software that involves parsing". The parser generator is Menhir; the validator checks each generated parser. Whether the validator itself is proved in Coq was not confirmed from the fetched snippet (§6). Related: Jourdan, "A Simple, Possibly Correct LR Parser for C11", combines an LALR(1) automaton with … (abstract snippet).
+- **Validated C parser.** Jourdan, Pottier and Leroy, "Validating LR(1) Parsers", ESOP 2012. The abstract states: "The validator is implemented and proved correct using the Coq proof assistant" and "provides the correctness guarantees required by verified compilers and other high-assurance software that involves parsing". The parser generator is Menhir (`menhir --coq`); the Coq-proved `MenhirLib` validator is integrated into CompCert since release 2.3 (2014) (`compcert-family-deep-dive.md`). Related: Jourdan, "A Simple, Possibly Correct LR Parser for C11", combines an LALR(1) automaton with a context-sensitive lexical feedback pass.
 - **Verified parser and type inferencer.** CakeML: the PEG parser (POPL 2014) is proved sound and complete — it "finds a correct parse tree if there exists one according to a traditional grammar for CakeML concrete syntax (SML)"; the type inferencer (IFL 2015) is proved sound and complete — "if the program can be typed, then the inferencer will find a type (which is the most general type)". The CakeML ICFP 2016 backend paper says the top-level compiler function takes a string and a configuration and returns bytes, and that parser and type-inferencer errors therefore indicate user faults.
 - **AST transformations.** Verified AST-level transformations are the CakeML backend passes in §3.2 (pattern-match compilation, closure conversion, constant folding, DCE, SSA-like renaming).
 - **Verified parser generators / combinators.** A PriSC'20 talk title, "EverParse: A Verifying Compiler from Data Format Specifications to Verified Efficient Parsers", is a lead found in search results only. No verified parser-combinator library was confirmed.
@@ -351,7 +351,7 @@ These were returned by the web-search tool (OpenAlex/Crossref records, Google SE
 **Named items from the task brief that could not be confirmed**
 
 - **Pnueli, Siegel and Singerman, "Translation Validation" (1998).** Did not appear in any fetched search result; the earliest primary record fetched is Necula 2000. `[unverified]`
-- **VeRA (register allocation).** Searches for "VeRA verified register allocation" returned unrelated results (including an unrelated 2026 arXiv item with the same acronym). No verification paper or tool of that name was confirmed. `[unverified]`
+- **VeRA (brief said register allocation).** Clarified in `javascript-engines-and-jit-verification.md`: VeRA (Brown et al., PLDI 2020) is SMT/Z3 verification of Firefox SpiderMonkey JIT range-analysis flow functions, not a register allocator.
 - **Polakow and Yi (ML to Coq).** Two searches ("Polakow Yi machine learning ML Coq translation correctness paper"; `"Polakow" "Yi" Coq ML compiler correctness`, the latter failed at the provider level) found nothing. Not confirmed. `[unverified]`
 - **HOL4 `ml_translator` by that name.** The fetched CakeML page describes the proof-producing HOL4 frontend ("the translator") but does not use the name; the name is not confirmed. `[unverified]`
 - **Lean 4 verified front end.** No primary source found; a search for "Lean 4 verified front end kernel elaboration parser formal verification" returned only talks and unrelated items. `[unverified]`
@@ -372,7 +372,7 @@ These were returned by the web-search tool (OpenAlex/Crossref records, Google SE
 - **"A Verified Generational Garbage Collector for CakeML"** (ITP 2017): author list truncated to "A. S. Ericsson" in the snippet.
 - **"Verified Construction of Static Single Assignment Form"** CC 2016 paper: venue inferred as CC 2016 from the shared proceedings DOI prefix (the AFP page cites "CC 2016").
 - **CertiGC arXiv 2026 paper ("AI-Assisted Completion of CertiGC Proofs")**: snippet says "the original CertiGC proof did not cover …"; the covered/uncovered scope was not fetched.
-- **Whether the LR(1) parser validator (Jourdan, Pottier, Leroy, ESOP 2012) is itself proved in Coq**: not confirmed from the fetched abstract snippet.
+- **Note on the LR(1) parser validator (Jourdan, Pottier, Leroy, ESOP 2012)**: confirmed in `compcert-family-deep-dive.md` — the validator is implemented and proved correct in Coq (`MenhirLib`) and integrated in CompCert (`cparser/Parser.vy`).
 - **Whether Sail's generator or generated definitions are verified**: not confirmed.
 - **HOL4/CakeML parser paper (POPL 2014) and type-inferencer paper (IFL 2015)**: only the descriptions on cakeml.org were fetched.
 - **CompCert's ANF conversion (Cminor → Csharpminor)** and other CompCert passes: not re-fetched here; left to the sibling CompCert topic.
