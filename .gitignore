@@ -16,12 +16,15 @@ Cargo.lock
 Thumbs.db
 
 # Build artifacts
-build/
+build/artifacts/
+build/reports/
+build/dist/
 dist/
 *.o
 *.so
 *.dylib
 *.dll
+*.tar.gz
 
 # Temporary files
 tmp/

@@ -14,11 +14,11 @@ name = "phase0"
 path = "src/phase0/main.rs"
 
 [dependencies]
-# For testing and benchmarking
-criterion = "0.5"
-proptest = "1.4"
+# No runtime dependencies yet
 
 [dev-dependencies]
+criterion = "0.5"
+proptest = "1.4"
 pretty_assertions = "1.4"
 
 [profile.release]
