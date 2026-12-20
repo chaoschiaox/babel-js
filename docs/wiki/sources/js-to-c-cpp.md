@@ -43,6 +43,7 @@ The raw document lists nine things a new JavaScript → C++ converter would have
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md)
 - [JavaScript engines](../entities/javascript-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript to WebAssembly](js-to-wasm.md) — Static Hermes and Porffor also appear there.
+- [Formal verification for a JavaScript-to-C++/C# converter](../analyses/formal-verification-for-js-converters.md) · [Verified source-to-source transformation](source-to-source-verification.md) · [JavaScript formal semantics](javascript-formal-semantics.md)
 
 ## Sources
 

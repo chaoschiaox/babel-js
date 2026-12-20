@@ -68,6 +68,7 @@ The engines are listed with status and licence in [JavaScript engines](../entiti
 - [Embedded engines](../concepts/embedded-engines.md) · [AOT compilers](../concepts/aot-compilers.md) · [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript engines](../entities/javascript-engines.md)
 - Source pages: [C/C++](../sources/js-to-c-cpp.md) · [C#](../sources/js-to-csharp.md) · [Java](../sources/js-to-java.md) · [Python/Ruby](../sources/js-to-python-ruby.md) · [Go/Rust](../sources/js-to-go-rust.md) · [PHP/Lua](../sources/js-to-php-lua.md) · [WebAssembly](../sources/js-to-wasm.md)
+- [Formal verification for a JavaScript-to-C++/C# converter](formal-verification-for-js-converters.md) · [Formal assurance levels](../concepts/formal-assurance-levels.md)
 
 ## Sources
 

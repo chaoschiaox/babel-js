@@ -50,6 +50,7 @@ The language specifications explain the difficulty from the other side. [ECMA-26
 - [AOT compilers](aot-compilers.md) · [Embedded engines](embedded-engines.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
 - [ECMAScript specification](../sources/ecmascript-spec.md) — where these semantics are defined.
 - [JavaScript to C++ and C#: the conversion path](../analyses/js-to-cpp-csharp-path.md) — how each route handles the items above.
+- [Mechanised semantics](mechanised-semantics.md) — which of these items has a mechanised treatment. · [Formal assurance levels](formal-assurance-levels.md)
 
 ## Sources
 

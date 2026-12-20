@@ -2,7 +2,7 @@
 title: AOT compilers
 type: concept
 summary: Ahead-of-time compilers turn JavaScript into native code, IL, bytecode or Wasm before it runs; they either accept a typed subset or ship a JavaScript runtime, and they give up eval and usually Proxy.
-tags: [converters, aot, transpiler, wasm, csharp, java, cpp]
+tags: [converters, aot, transpiler, wasm, csharp, cpp]
 sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-wasm.md, raw/converters/js-to-go-rust.md]
 updated: 2026-12-20
 ---
@@ -62,6 +62,7 @@ When the input is arbitrary real-world JavaScript, the converter documents point
 - [Embedded engines](embedded-engines.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - Source pages: [C/C++](../sources/js-to-c-cpp.md) · [C#](../sources/js-to-csharp.md) · [Java](../sources/js-to-java.md) · [WebAssembly](../sources/js-to-wasm.md)
+- [Formal assurance levels](formal-assurance-levels.md) · [Mechanised semantics](mechanised-semantics.md) · [Verified program transformations](verified-transformations.md) — what these compilers do not claim.
 
 ## Sources
 

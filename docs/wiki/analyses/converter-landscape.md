@@ -80,6 +80,7 @@ The Python/Ruby document's advice applies to all of them: "Any recommendation th
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript engines](../entities/javascript-engines.md)
 - [Overview](../overview.md)
+- [Formal verification for a JavaScript-to-C++/C# converter](formal-verification-for-js-converters.md) — the assurance question for every target. · [Formal assurance levels](../concepts/formal-assurance-levels.md)
 
 ## Sources
 

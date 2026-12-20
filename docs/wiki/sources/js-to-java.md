@@ -2,7 +2,7 @@
 title: JavaScript to Java
 type: source
 summary: 19 implementations on the JVM; JavaScript-to-Java is a runtime problem, not a transpilation one, and only GaltaJS emits Java source.
-tags: [converters, java, engine, transpiler]
+tags: [converters, engine, transpiler]
 sources: [raw/converters/js-to-java.md]
 updated: 2026-12-20
 ---

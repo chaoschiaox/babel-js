@@ -2,14 +2,16 @@
 name = "verified_js_compiler"
 version = "0.1.0"
 edition = "2021"
+authors = ["Matthew <matthew@example.com>"]
+description = "Formally verified JavaScript-to-C++/C# compiler with Lean 4 proofs"
+repository = "https://github.com/matthew/babel-js"
+license = "MIT"
+keywords = ["compiler", "verification", "formal-methods", "javascript", "lean"]
+categories = ["compilers", "development-tools"]
 
 [[bin]]
 name = "phase0"
 path = "src/phase0/main.rs"
-
-[[bin]]
-name = "phase1"
-path = "src/phase1/main.rs"
 
 [dependencies]
 # For testing and benchmarking

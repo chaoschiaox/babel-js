@@ -52,6 +52,7 @@ Supporting tools and runtimes: Wizer, jco, Emscripten; Wasmtime, Wasmer, WasmEdg
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md)
 - [JavaScript engines](../entities/javascript-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript to C and C++](js-to-c-cpp.md) — Static Hermes and Porffor also appear there.
+- [WebAssembly and machine code in formal verification](wasm-and-machine-code.md) · [Formal verification for a JavaScript-to-C++/C# converter](../analyses/formal-verification-for-js-converters.md)
 
 ## Sources
 

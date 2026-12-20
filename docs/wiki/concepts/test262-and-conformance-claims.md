@@ -60,6 +60,7 @@ Neither the C++ nor the C# raw document records an official conformance suite co
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - [Embedded engines](embedded-engines.md) · [AOT compilers](aot-compilers.md) · [JavaScript engines](../entities/javascript-engines.md)
 - [Standardisation processes](standardization-processes.md) — Test262 as the stage 4 gate.
+- [Formal assurance levels](formal-assurance-levels.md) — why a pass rate is testing, not a proof.
 
 ## Sources
 
