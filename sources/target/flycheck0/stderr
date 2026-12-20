@@ -1,5 +1,18 @@
-error: can't find bin `phase1` at path `/Users/matthew/Documents/GitHub/babel-js/sources/src/phase1/main.rs`
- --> /Users/matthew/Documents/GitHub/babel-js/sources/Cargo.toml
-error: can't find bin `phase1` at path `/Users/matthew/Documents/GitHub/babel-js/sources/src/phase1/main.rs`
- --> /Users/matthew/Documents/GitHub/babel-js/sources/Cargo.toml
-error: could not compile due to 2 previous target resolution errors
+    Checking verified_js_compiler v0.1.0 (/Users/matthew/Documents/GitHub/babel-js/sources)
+warning: unused dependency `criterion`
+  --> Cargo.toml:18:1
+   |
+18 | criterion = "0.5"
+   | ^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `criterion`
+warning: unused dependency `proptest`
+  --> Cargo.toml:19:1
+   |
+19 | proptest = "1.4"
+   | ^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `proptest`
+warning: `verified_js_compiler` (manifest) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s

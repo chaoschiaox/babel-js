@@ -12,6 +12,7 @@ pub enum Value {
 
 /// Expression types
 #[derive(Debug, Clone, PartialEq)]
+#[allow(dead_code)]
 pub enum Expr {
     NumLit(f64),
     BoolLit(bool),
@@ -23,6 +24,7 @@ pub enum Expr {
 
 /// Statement types
 #[derive(Debug, Clone, PartialEq)]
+#[allow(dead_code)]
 pub enum Stmt {
     Skip,
     Assign(String, Expr),
@@ -114,7 +116,7 @@ pub fn dce(stmt: &Stmt) -> Stmt {
         Stmt::Skip => Stmt::Skip,
         Stmt::Assign(x, e) => Stmt::Assign(x.clone(), e.clone()),
         Stmt::Seq(s1, s2) => {
-            if let Stmt::Assign(x, e) = &**s1 {
+            if let Stmt::Assign(x, _e) = &**s1 {
                 if !used_in_stmt(x, s2) {
                     // Variable unused, eliminate assignment
                     return dce(s2);
