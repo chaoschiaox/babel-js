@@ -1,0 +1,14 @@
+/Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/265b1957867dd665/out/serde-265b1957867dd665.d: /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/f03bf4bae71bf174/out/private.rs
+
+/Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/265b1957867dd665/out/libserde-265b1957867dd665.rlib: /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/f03bf4bae71bf174/out/private.rs
+
+/Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/265b1957867dd665/out/libserde-265b1957867dd665.rmeta: /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/f03bf4bae71bf174/out/private.rs
+
+/Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs:
+/Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs:
+/Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs:
+/Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs:
+/Users/matthew/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs:
+/Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/f03bf4bae71bf174/out/private.rs:
+
+# env-dep:OUT_DIR=/Users/matthew/Documents/GitHub/babel-js/sources/target/debug/build/serde/f03bf4bae71bf174/out

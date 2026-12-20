@@ -1,0 +1,5 @@
+error: can't find bin `phase1` at path `/Users/matthew/Documents/GitHub/babel-js/sources/src/phase1/main.rs`
+ --> /Users/matthew/Documents/GitHub/babel-js/sources/Cargo.toml
+error: can't find bin `phase1` at path `/Users/matthew/Documents/GitHub/babel-js/sources/src/phase1/main.rs`
+ --> /Users/matthew/Documents/GitHub/babel-js/sources/Cargo.toml
+error: could not compile due to 2 previous target resolution errors
