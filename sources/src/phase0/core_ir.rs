@@ -91,12 +91,8 @@ fn used_in_expr(x: &str, expr: &Expr) -> bool {
     match expr {
         Expr::NumLit(_) | Expr::BoolLit(_) => false,
         Expr::Var(y) => x == y,
-        Expr::Add(e1, e2) | Expr::Eq(e1, e2) => {
-            used_in_expr(x, e1) || used_in_expr(x, e2)
-        }
-        Expr::Ite(c, t, e) => {
-            used_in_expr(x, c) || used_in_expr(x, t) || used_in_expr(x, e)
-        }
+        Expr::Add(e1, e2) | Expr::Eq(e1, e2) => used_in_expr(x, e1) || used_in_expr(x, e2),
+        Expr::Ite(c, t, e) => used_in_expr(x, c) || used_in_expr(x, t) || used_in_expr(x, e),
     }
 }
 
@@ -268,7 +264,10 @@ mod tests {
             Box::new(Stmt::Seq(
                 Box::new(Stmt::Assign(
                     "y".to_string(),
-                    Expr::Add(Box::new(Expr::Var("x".to_string())), Box::new(Expr::NumLit(1.0))),
+                    Expr::Add(
+                        Box::new(Expr::Var("x".to_string())),
+                        Box::new(Expr::NumLit(1.0)),
+                    ),
                 )),
                 Box::new(Stmt::Ret(Expr::Var("y".to_string()))),
             )),

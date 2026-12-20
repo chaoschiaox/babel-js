@@ -89,8 +89,14 @@ fn test_constant_folding() {
 
     // Test 2: Nested expressions
     let expr = Expr::Add(
-        Box::new(Expr::Add(Box::new(Expr::NumLit(1.0)), Box::new(Expr::NumLit(2.0)))),
-        Box::new(Expr::Add(Box::new(Expr::NumLit(3.0)), Box::new(Expr::NumLit(4.0)))),
+        Box::new(Expr::Add(
+            Box::new(Expr::NumLit(1.0)),
+            Box::new(Expr::NumLit(2.0)),
+        )),
+        Box::new(Expr::Add(
+            Box::new(Expr::NumLit(3.0)),
+            Box::new(Expr::NumLit(4.0)),
+        )),
     );
     let folded = const_fold_expr(&expr);
     assert!(matches!(folded, Expr::NumLit(n) if n == 10.0));
@@ -136,18 +142,21 @@ fn test_dce() {
 fn test_semantic_preservation() {
     // Complex program with multiple optimizations
     let program = Stmt::Seq(
-        Box::new(Stmt::Assign("a".to_string(), Expr::Add(
-            Box::new(Expr::NumLit(10.0)),
-            Box::new(Expr::NumLit(20.0))
-        ))),
+        Box::new(Stmt::Assign(
+            "a".to_string(),
+            Expr::Add(Box::new(Expr::NumLit(10.0)), Box::new(Expr::NumLit(20.0))),
+        )),
         Box::new(Stmt::Seq(
             Box::new(Stmt::Assign("b".to_string(), Expr::NumLit(5.0))),
             Box::new(Stmt::Seq(
                 Box::new(Stmt::Assign("unused".to_string(), Expr::NumLit(999.0))),
-                Box::new(Stmt::Assign("result".to_string(), Expr::Add(
-                    Box::new(Expr::Var("a".to_string())),
-                    Box::new(Expr::Var("b".to_string()))
-                ))),
+                Box::new(Stmt::Assign(
+                    "result".to_string(),
+                    Expr::Add(
+                        Box::new(Expr::Var("a".to_string())),
+                        Box::new(Expr::Var("b".to_string())),
+                    ),
+                )),
             )),
         )),
     );
