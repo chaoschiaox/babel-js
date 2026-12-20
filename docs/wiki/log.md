@@ -2,6 +2,13 @@
 
 Append-only. New entries go at the top; existing entries are never edited or deleted. Format: `## [YYYY-MM-DD] <ingest | refresh | analysis | lint | restructure> | <short subject>`.
 
+## [2026-12-20] analysis | JavaScript to C++ and C# conversion path
+
+- **Added:** `analyses/js-to-cpp-csharp-path.md`, a stage-by-stage account of the six routes from JavaScript to C, C++ or .NET output: source-to-source to C/C++, source-to-source to C#, full-language AOT to native code, bytecode in C, AOT to .NET IL, and embedded engines. It records what each route does with values, objects, closures, memory, exceptions, async and `eval`, and where each one stops.
+- **Source:** the per-implementation sections of `raw/converters/js-to-c-cpp.md` (§3.1–3.13, §3.25–3.27) and `raw/converters/js-to-csharp.md` (§3.1–3.11), with `raw/javascript.md` §3.3–3.4 and §4.3–4.5 for the language semantics. No new research; no raw document was changed.
+- **Linked from:** `index.md`, `overview.md`, `sources/js-to-c-cpp.md`, `sources/js-to-csharp.md`, `analyses/converter-landscape.md`, `analyses/choosing-a-js-converter.md`, `concepts/why-js-to-x-is-hard.md`.
+- **Not done:** nothing was built or run. The page and these links are not committed.
+
 ## [2026-12-20] lint | Ordering note
 
 The "First health check" entry below sits under the restructure entry because it was inserted in the wrong place. It was written after the restructure entry, so the chronological order is: restructure, first health check, correction, this note.

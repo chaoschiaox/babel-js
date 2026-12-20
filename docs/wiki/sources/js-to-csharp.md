@@ -46,8 +46,11 @@ The raw document's §4.3 lists it in detail: IEEE-754 doubles with 32-bit bitwis
 | In-process sandbox for untrusted JS | ScriptBox, with its restrictions |
 | JavaScript translated to C# source | No maintained tool; manual porting or LLM-assisted translation with review |
 
+The pipelines of these tools, stage by stage, are in [JavaScript to C++ and C#: the conversion path](../analyses/js-to-cpp-csharp-path.md).
+
 ## Related pages
 
+- [JavaScript to C++ and C#: the conversion path](../analyses/js-to-cpp-csharp-path.md) — the six routes, stage by stage.
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md)
 - [JavaScript engines](../entities/javascript-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)

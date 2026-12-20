@@ -24,6 +24,7 @@ This wiki reorganises twelve research documents in [`docs/raw`](../raw/README.md
 - [Spec currency](analyses/spec-currency.md) — Which edition of each specification is current, what is pending, and how far each published document lags the language it describes.
 - [Converter landscape](analyses/converter-landscape.md) — All seven converter targets in one table — what exists, the best source-to-source option, what dominates in practice, and the one finding they share.
 - [Choosing a JavaScript converter](analyses/choosing-a-js-converter.md) — A decision guide for anyone who needs JavaScript in another language — what to ask first, which approach each answer leads to, and the options per target.
+- [JavaScript to C++ and C#: the conversion path](analyses/js-to-cpp-csharp-path.md) — Stage by stage from JavaScript source to C, C++ or .NET output — the six routes, what each does with values, objects, closures, memory and async, and where each one stops.
 
 ## Concepts
 

@@ -30,6 +30,7 @@ A research snapshot of **20 December 2026** in two parts: the structure of the J
 | How the three specs differ | [Spec comparison](analyses/spec-comparison.md) |
 | Which edition is current, and what is pending | [Spec currency](analyses/spec-currency.md) |
 | How a JavaScript converter should be chosen | [Choosing a JavaScript converter](analyses/choosing-a-js-converter.md) |
+| How JavaScript becomes C++, C# or .NET output, stage by stage | [JavaScript to C++ and C#: the conversion path](analyses/js-to-cpp-csharp-path.md) |
 | One target language | The source page for that language under [Sources](index.md#sources) |
 | A specific project | The raw document's landscape table; [Converter landscape](analyses/converter-landscape.md) links to each |
 | The original flat index of the twelve documents | [Research index (original)](sources/research-index.md) |

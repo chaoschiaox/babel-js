@@ -34,10 +34,11 @@ Covers implementations that take JavaScript (or TypeScript) to C, C++ or native 
 - **Numbers and strings.** ECMAScript doubles and UTF-16 strings are simplified by the C/C++ transpilers (ts2c uses `int16_t`; mJS and Elk use byte strings).
 - **Garbage collection and cycles**, **exceptions across the C boundary**, **the event loop and microtask ordering**, **`this` and Annex B behaviour**, and **debugging** (no source mapping from generated C/C++ to the original JavaScript).
 
-The raw document lists nine things a new JavaScript → C++ converter would have to solve, and names the projects that are actively developed as of December 2026.
+The raw document lists nine things a new JavaScript → C++ converter would have to solve, and names the projects that are actively developed as of December 2026. The pipelines of these tools, stage by stage, are in [JavaScript to C++ and C#: the conversion path](../analyses/js-to-cpp-csharp-path.md).
 
 ## Related pages
 
+- [JavaScript to C++ and C#: the conversion path](../analyses/js-to-cpp-csharp-path.md) — the six routes, stage by stage.
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md)
 - [JavaScript engines](../entities/javascript-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)

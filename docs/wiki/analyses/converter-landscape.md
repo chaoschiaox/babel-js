@@ -76,6 +76,7 @@ The Python/Ruby document's advice applies to all of them: "Any recommendation th
 ## Related pages
 
 - [Choosing a JavaScript converter](choosing-a-js-converter.md) — a decision guide.
+- [JavaScript to C++ and C#: the conversion path](js-to-cpp-csharp-path.md) — the two most detailed targets, stage by stage.
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript engines](../entities/javascript-engines.md)
 - [Overview](../overview.md)
