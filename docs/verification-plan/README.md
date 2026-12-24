@@ -1,7 +1,7 @@
 # Redesigned Verification Plan: `babel-js` (`Typed JS → Structured JS-MIR → C++20 / C# 13 / Native Executable`)
 
 **Date:** 2026-12-21  
-**Status:** Redesigned from ground truth; Phases 0–5 implemented in `sources/` and live-verified with **Lean `4.16.0`** (`18` proof modules, `0 sorry`s), **Z3 `5.5.0`**, **Dual-Agent `fable` A/B Verification (`Team A` vs. `Team B`)**, and **4-way differential execution** (`Node.js v22.23.0` ↔ `JS-MIR` ↔ `Clang++ 23.1.7` ↔ `.NET 9.0.300`)
+**Status:** Redesigned from ground truth; Phases 0–6 implemented in `sources/` and live-verified with **Lean `4.16.0`** (`21` proof modules = `7` core + `14` `fable` A/B duel suites, `0 sorry`s), **AnTT Cubical Kernel** (`RoundtripProof.antt`, `0` holes), **Z3 `5.5.0`** (`12/12` compiler theorems + `12/12` 4-gate round-trip meta-theorems), **Dual-Agent `fable` A/B Verification (`Team A` vs. `Team B`)**, **4-way differential execution** (`Node.js v22.23.0` ↔ `JS-MIR` ↔ `Clang++ 23.1.7` ↔ `.NET 9.0.300`), and **Byte-Identical `JS ↔ C++20 / C# 13` Round-Trip Conversion (`8/8` corpus + `12×12` `statement-faults` `GREEN`)**
 
 ---
 
@@ -55,16 +55,18 @@ Structured JS-MIR (Explicit Types, Closure-Converted, Monotonic BlockId Heap)
 - [`02-core-ir-design.md`](02-core-ir-design.md) — Structured `JS-MIR` syntax, operational semantics, closure conversion, monotonic `BlockId` heap, and C++20/C# 13 lowering rules
 - [`03-verification-strategy.md`](03-verification-strategy.md) — Three-layer hybrid verification stack (Lean 4 + Z3 `5.5.0` + Rattle 7-stage methodology & mutant gate)
 - [`04-syntax-semantic-conversion.md`](04-syntax-semantic-conversion.md) — Lexing, parsing, structured source emission, and bridging the C++/C# formal-semantics gap
-- [`05-execution-plan.md`](05-execution-plan.md) — Complete Phase 0 → Phase 5 engineering & verification roadmap (all phases implemented in `sources/`)
+- [`05-execution-plan.md`](05-execution-plan.md) — Complete Phase 0 → Phase 6 engineering & verification roadmap (all phases implemented in `sources/`)
+- [`06-roundtrip-bijective-design.md`](06-roundtrip-bijective-design.md) — Phase 6 coupled bidirectional lens, live C++20/C# 13 `JS-MIR` decompilers, `BJR1` `compact.rt` codec, and 8-stage `Door::exchange` Rattle/AnTT pipeline
 
-### Core Lean 4 Formal Proofs & Dual-Agent `fable` A/B Suites (`0 sorry`s Across All 18 Files)
+### Core Lean 4 Formal Proofs, AnTT Cubical Proof & Dual-Agent `fable` A/B Suites (`0 sorry`s Across All 21 Lean Files)
 - [`demo/ConstFold.lean`](demo/ConstFold.lean) — Parametric (`Int` & `Float`) bottom-up constant folding soundness proof
 - [`demo/BugDemo.lean`](demo/BugDemo.lean) — Machine-checkable refutation proofs (`∃ e, ... ≠ ...`) for reversed subtraction, trap-erasing `e * 0 -> 0`, and naive left-nested `Seq` DCE
 - [`demo/TestSuite.lean`](demo/TestSuite.lean) — Concrete reduction and operation-count suite
 - [`phase0-implementation/Complete.lean`](phase0-implementation/Complete.lean) — Phase 0 Core IR expressions, statements, return-value semantics, and verified constant folding
 - [`phase0-implementation/DCE-Complete.lean`](phase0-implementation/DCE-Complete.lean) — Complete backward-liveness Dead Code Elimination proof (`EnvAgree`, `dceStmt_sim`, `dceProg_correct`)
 - [`phase5-verification/JsMirRefinement.lean`](phase5-verification/JsMirRefinement.lean) — Phases 1–5 universal metatheory: closure conversion, monotonic `BlockId` heap, `ToInt32` `bv_decide` proofs, Choice-Tree laws, and Rattle `IsCompiledFrom` + `NonVacuousProgress` + validated fallback
-- `ab-duel/Phase{0..5}Team{A,B}.lean` ([`Phase0TeamA.lean`](ab-duel/Phase0TeamA.lean), [`Phase0TeamB.lean`](ab-duel/Phase0TeamB.lean), [`Phase1TeamA.lean`](ab-duel/Phase1TeamA.lean), [`Phase1TeamB.lean`](ab-duel/Phase1TeamB.lean), [`Phase2TeamA.lean`](ab-duel/Phase2TeamA.lean), [`Phase2TeamB.lean`](ab-duel/Phase2TeamB.lean), [`Phase3TeamA.lean`](ab-duel/Phase3TeamA.lean), [`Phase3TeamB.lean`](ab-duel/Phase3TeamB.lean), [`Phase4TeamA.lean`](ab-duel/Phase4TeamA.lean), [`Phase4TeamB.lean`](ab-duel/Phase4TeamB.lean), [`Phase5TeamA.lean`](ab-duel/Phase5TeamA.lean), [`Phase5TeamB.lean`](ab-duel/Phase5TeamB.lean)) — 12 independent `fable`-authored Lean `4.16.0` True-Positive/Non-Vacuity (`Team A`) and False-Negative/Refutation (`Team B`) proof suites across Phases 0–5
+- [`phase6-roundtrip/RoundtripBijection.lean`](phase6-roundtrip/RoundtripBijection.lean) & [`antt-roundtrip/RoundtripProof.antt`](antt-roundtrip/RoundtripProof.antt) — Phase 6 `compact.rt` prefix-noninterfering bijection, lossless CST byte conservation, pool-coupled `JS ↔ C++20/C# 13` round-trip, cross-target diamond, and live-body tamper refusal
+- `ab-duel/Phase{0..6}Team{A,B}.lean` ([`Phase0TeamA.lean`](ab-duel/Phase0TeamA.lean), [`Phase0TeamB.lean`](ab-duel/Phase0TeamB.lean), [`Phase1TeamA.lean`](ab-duel/Phase1TeamA.lean), [`Phase1TeamB.lean`](ab-duel/Phase1TeamB.lean), [`Phase2TeamA.lean`](ab-duel/Phase2TeamA.lean), [`Phase2TeamB.lean`](ab-duel/Phase2TeamB.lean), [`Phase3TeamA.lean`](ab-duel/Phase3TeamA.lean), [`Phase3TeamB.lean`](ab-duel/Phase3TeamB.lean), [`Phase4TeamA.lean`](ab-duel/Phase4TeamA.lean), [`Phase4TeamB.lean`](ab-duel/Phase4TeamB.lean), [`Phase5TeamA.lean`](ab-duel/Phase5TeamA.lean), [`Phase5TeamB.lean`](ab-duel/Phase5TeamB.lean), [`Phase6TeamA.lean`](ab-duel/Phase6TeamA.lean), [`Phase6TeamB.lean`](ab-duel/Phase6TeamB.lean)) — 14 independent `fable`-authored Lean `4.16.0` True-Positive/Non-Vacuity (`Team A`) and False-Negative/Refutation (`Team B`) proof suites across Phases 0–6
 
 ### Verification Reports
 - [`phase0-implementation/VERIFICATION-REPORT.md`](phase0-implementation/VERIFICATION-REPORT.md) — Ground-truth audit & verification report across Phases 0–5

@@ -29,14 +29,14 @@ Structured Core IR (`JS-MIR`)
 
 ## Three-Layer Verification Stack
 
-1. **Layer 1 — Universal Inductive Metatheory & Dual-Agent A/B Proofs in Core Lean 4 (`docs/verification-plan/**/*.lean`):**
-   Eighteen self-contained Core Lean 4 modules (`6` foundational modules + `12` independent `fable` Team A / Team B adversarial proof modules in `docs/verification-plan/ab-duel/`, `Init` + `Std.Tactic.BVDecide`, **`0 sorry`s**, kernel-checked live by Lean `4.16.0` and in GitHub Actions CI) proving `constFold_correct`, `assigned_after`-aware backward-liveness `dceProg_correct`, `closureConvert_body_sim` (including nested mutated closure parameters), monotonic `BlockId` freshness & cyclic mark-sweep GC completeness, `ToInt32` shift-mask bounds (`bv_decide`), bijective `'Z'`-escaped C++20/C# 13 identifier mangling, Rattle 6-state `IsCompiledFrom` + `NonVacuousProgress`, length-prefixed `VerdictCacheKey` injectivity, explicit `∃` non-vacuity witnesses, and existential refutation counterexamples (`∃ x, ... ≠ ...`).
-2. **Layer 2 — Live Z3 `5.5.0` SMT Proof & Translation Validation Engine (`sources/src/verify/`):**
-   Checks **`12 / 12` `UNSAT` theorems (`Z3_T01`–`Z3_T12`)** across `QF_FPBV` (IEEE-754 `-0.0` / `NaN`), `QF_BV` (`ToInt32` bitwise ops), `QF_AUFBV` (closures), and Floyd-Hoare loop VCs, plus per-function optimizer equivalence checking with automatic Rattle-style baseline fallback.
-3. **Layer 3 — Live 4-Way Multi-Target Refinement & `12 / 12` Adversarial Mutant Gate:**
-   Executes every sample program across **Node.js**, **`JS-MIR` (`SplitMix64` x4 seeds + GC graph-isomorphism verifier)**, **Clang++ C++20 native binaries**, and **.NET 9 C# binaries**, paired with `proptest` randomized property testing, `PathIdOriginTable` (`ids.rt`) symbol-collision checks, `.verdict.axioms` FFI allowlists, standalone `recheck`, and **`12 / 12` adversarial compiler mutants (`M01`–`M12`)**.
+1. **Layer 1 — Universal Inductive Metatheory & Dual-Agent A/B Proofs in Core Lean 4 (`docs/verification-plan/**/*.lean`) + AnTT Cubical Kernel:**
+   Twenty-one self-contained Core Lean 4 modules (`7` foundational modules + `14` independent `fable` Team A / Team B adversarial proof modules in `docs/verification-plan/ab-duel/`, `Init` + `Std.Tactic.BVDecide`, **`0 sorry`s**, kernel-checked live by Lean `4.16.0` and in GitHub Actions CI) plus [`RoundtripProof.antt`](docs/verification-plan/antt-roundtrip/RoundtripProof.antt), proving `constFold_correct`, `assigned_after`-aware backward-liveness `dceProg_correct`, `closureConvert_body_sim`, monotonic `BlockId` freshness & cyclic mark-sweep GC completeness, `ToInt32` shift-mask bounds (`bv_decide`), bijective `'Z'`-escaped C++20/C# 13 identifier mangling, Rattle 6-state `IsCompiledFrom` + `NonVacuousProgress`, byte-identical `compact.rt` `BJR1` `JS ↔ C++20 / C# 13` round-trip bijection, explicit `∃` non-vacuity witnesses, and existential refutation counterexamples (`∃ x, ... ≠ ...`).
+2. **Layer 2 — Live Z3 `5.5.0` SMT Proof & Translation Validation Engine (`sources/src/verify/` & `sources/roundtrip-verify/`):**
+   Checks **`12 / 12` `UNSAT` compiler theorems (`Z3_T01`–`Z3_T12`)** and **`12 / 12` 4-gate round-trip meta-theorems (`RT_Z01`–`RT_Z12`)** across `QF_FPBV` (IEEE-754 `-0.0` / `NaN`), `QF_BV` (`ToInt32` & `compact.rt` varints), `QF_AUFBV` (closures & LIFO Dyck stacks), and Floyd-Hoare loop VCs, plus per-function optimizer equivalence checking with automatic Rattle-style baseline fallback.
+3. **Layer 3 — Live 4-Way Multi-Target Refinement, Byte-Identical Round-Trip & Adversarial Red-Team Gates:**
+   Executes every sample program across **Node.js**, **`JS-MIR` (`SplitMix64` x4 seeds + GC graph-isomorphism verifier)**, **Clang++ C++20 native binaries**, and **.NET 9 C# binaries**, verifies lossless byte-for-byte `JS -> C++20 -> JS` & `JS -> C# 13 -> JS` round-trip via live target decompilation, and enforces **`12 / 12` compiler mutants (`M01`–`M12`)** plus a **`12 × 12` `statement-faults` (`VF_01..VF_12` × `HC_01..HC_12`)** firewall matrix.
 
-*Host transparency note:* When `lean` is installed (`Lean 4.16.0` on the reference macOS host and in `.github/workflows/ci.yml`), `make verify` kernel-checks all `18` `.lean` files with zero `sorry`s alongside the full live Z3 `5.5.0` + 4-way compilation/execution + `12/12` mutant + `6/6` A/B duel gate.
+*Host transparency note:* When `lean` is installed (`Lean 4.16.0` on the reference macOS host and in `.github/workflows/ci.yml`), `make verify` kernel-checks all `21` `.lean` files with zero `sorry`s alongside the full live Z3 `5.5.0` + 4-way compilation/execution + Phase 6 round-trip + `12/12` mutant + `7/7` A/B duel gate.
 
 ---
 
@@ -54,7 +54,7 @@ Structured Core IR (`JS-MIR`)
 ### Build, Test, and Execute All Phases
 
 ```bash
-# Build all binaries (`babel-js`, `phase0`..`phase5`) into `build/artifacts/`
+# Build all binaries (`babel-js`, `phase0`..`phase6`) into `build/artifacts/`
 make build
 
 # Run unit, integration, and `proptest` property-based tests
@@ -67,16 +67,31 @@ make run-phase2   # Phase 2: Monotonic Heap + Arrays + Records + Verified GC
 make run-phase3   # Phase 3: Loops + ToInt32 Bitwise + Floyd-Hoare Z3 VCs
 make run-phase4   # Phase 4: C++20 Native & C# 13 Codegen + Z3 Translation Validation
 make run-phase5   # Phase 5: End-to-End 4-Way Refinement + Rattle 7-Stage Suite
+make run-phase6   # Phase 6: Byte-Identical JS <-> C++20/C#13 Round-Trip + Rattle 8-Stage Gate
 
 # Run full CI & formal verification gate + package release
 make ci
 make deploy-check
 ```
 
-### Compile a Typed JavaScript File Directly
+### Compile & Byte-Identically Round-Trip Sources (`JS <=> C++20` & `JS <=> C# 13`)
 
 ```bash
-./build/artifacts/babel-js compile sources/samples/03_closures_counter.js --out-dir build/generated --build-native
+# JS -> C++20/C#13 -> JS (exact [u8] == [u8] source byte identity)
+./build/artifacts/babel-js compile sources/samples/03_closures_counter.js --out-dir build/generated --roundtrip --build-native
+./build/artifacts/babel-js reverse build/generated/03_closures_counter.cpp --out build/generated/from_cpp.js
+./build/artifacts/babel-js reverse build/generated/03_closures_counter.cs  --out build/generated/from_cs.js
+cmp -s sources/samples/03_closures_counter.js build/generated/from_cpp.js
+cmp -s sources/samples/03_closures_counter.js build/generated/from_cs.js
+
+# C++20 -> JS -> C++20 & C# 13 -> JS -> C# 13 (exact [u8] == [u8] source byte identity)
+./build/artifacts/babel-js compile sources/samples/03_closures_counter.js --out-dir build/generated/bare
+./build/artifacts/babel-js cpp-to-js build/generated/bare/03_closures_counter.cpp --out build/generated/bare/from_cpp_origin.js
+./build/artifacts/babel-js reverse   build/generated/bare/from_cpp_origin.js      --out build/generated/bare/recovered.cpp
+./build/artifacts/babel-js cs-to-js  build/generated/bare/03_closures_counter.cs  --out build/generated/bare/from_cs_origin.js
+./build/artifacts/babel-js reverse   build/generated/bare/from_cs_origin.js       --out build/generated/bare/recovered.cs
+cmp -s build/generated/bare/03_closures_counter.cpp build/generated/bare/recovered.cpp
+cmp -s build/generated/bare/03_closures_counter.cs  build/generated/bare/recovered.cs
 ```
 
 ---

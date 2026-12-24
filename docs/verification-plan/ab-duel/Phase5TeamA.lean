@@ -8,18 +8,22 @@
   Mechanically proves:
     1. Rattle 6-state `IsCompiledFrom` reflexivity, 2-step & arbitrary multi-pass pipeline
        transitivity, `NonVacuousProgress` exact-equality collapse over full `Snapshot`
-       (`status` + `return_val` + `trace`), and 4-way cross-target (`Node.js`, `JS-MIR`,
-       `Clang++`, `.NET 9`) exact behavioral equivalence.
+       (`status` + `return_val` + `trace`), 4-way cross-target (`Node.js`, `JS-MIR`,
+       `Clang++`, `.NET 9`) exact behavioral equivalence, and 4-seed `SplitMix64` determinism
+       + GC-isomorphism collapse across all 7 per-sample runs.
     2. Exact character-level length-prefixed `VerdictCacheKey` encoding injectivity
        (`encodeKey k1 = encodeKey k2 → k1 = k2`) matching `VerdictCacheKey::seal_digest`
        (`src:<len>:<s_sha>;ax_count:<n>;ax:<len>:<ax>;...tier:<len>:<tier>;depth:<d>;`),
-       sealed digest collision-free injectivity, and standalone dual-oracle `recheck` soundness.
+       sealed digest collision-free injectivity, and standalone dual-oracle `recheck` soundness
+       (including allowlist lock, `NeedsNoMore`, `"baseline"` tier lock, and baseline progress).
     3. Body-recomputed `.verdict.axioms` soundness (`effectiveAxioms = declared ∪ bodyUsed`:
        `SubsetList (effectiveAxioms declared body) allowlist → SubsetList (bodyUsed body) allowlist`),
        recursive `MirStmtModel` print-detection completeness, and `NeedsNoMore` transitivity.
-    4. Rattle `ids.rt` atomic dual-hash `PathIdOriginTable` collision refusal & `0..max_hops`
-       cycle-bounded ancestor walk termination/length guarantees.
-    5. Explicit `∃` Non-Vacuity witnesses for every theorem.
+    4. Rattle `ids.rt` atomic dual-hash `PathIdOriginTable` collision/cycle/parent refusal &
+       `0..max_hops` cycle-bounded ancestor walk hop-bound and duplicate-freeness (`NodupChain`).
+    5. Whole-suite Phase 5 gate soundness across all 7 A/B duels (`Phase 0`..`Phase 6`) and
+       character-exact `canonical_summary` / `receipt_sha256` sealing injectivity.
+    6. Explicit `∃` Non-Vacuity witnesses for every theorem.
 -/
 
 namespace FablePhase5TeamA
@@ -164,6 +168,59 @@ theorem fourWay_refinement_exact_collapse {mir node cpp cs : Snapshot}
   have hs := (isCompiledFrom_nonVacuous_collapse hMirDef hCs.2   hCs.1).1
   subst hn; subst hc; subst hs
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Live 4 `SplitMix64` interpreter seeds in `run_phase5_full_verification` (`mod.rs:765`). -/
+def phase5MirSeeds : List Nat := [0x12345678, 0x9ABCDEF0, 0xCAFEBABE, 0x0DDBA115]
+
+/-- Per-sample multi-seed `SplitMix64` + GC-isomorphism check (`mod.rs:766-796`). -/
+def mirMultiSeedGate (evalOpt : Nat → Snapshot) (gcIso : Nat → Bool) : Bool :=
+  let s0 := evalOpt 0x12345678
+  nonVacuousProgressBool s0 &&
+  gcIso 0x12345678 &&
+  phase5MirSeeds.all (fun sd =>
+    let s := evalOpt sd
+    (s.status == s0.status) &&
+    (s.return_val == s0.return_val) &&
+    (s.trace == s0.trace) &&
+    gcIso sd)
+
+/-- **Theorem 1F (Multi-Seed `SplitMix64` Determinism + 4-Way Collapse Across All 7 Runs):**
+    When `mirMultiSeedGate` and 4-way target refinement hold (`mod.rs:765-809`), all 4
+    `SplitMix64` MIR executions AND `Node.js`, `Clang++`, and `.NET 9` collapse to one identical
+    `Snapshot` with `NonVacuousProgress` and verified GC isomorphism on every seed! -/
+theorem multiSeed_fourWay_exact_collapse
+    {evalOpt : Nat → Snapshot} {gcIso : Nat → Bool}
+    {node cpp cs : Snapshot}
+    (hSeeds : mirMultiSeedGate evalOpt gcIso = true)
+    (hNode : IsCompiledFrom (evalOpt 0x12345678) node ∧ NonVacuousProgress node)
+    (hCpp  : IsCompiledFrom (evalOpt 0x12345678) cpp  ∧ NonVacuousProgress cpp)
+    (hCs   : IsCompiledFrom (evalOpt 0x12345678) cs   ∧ NonVacuousProgress cs) :
+    (∀ sd1 ∈ phase5MirSeeds, ∀ sd2 ∈ phase5MirSeeds, evalOpt sd1 = evalOpt sd2) ∧
+    (∀ sd ∈ phase5MirSeeds,
+      NonVacuousProgress (evalOpt sd) ∧
+      gcIso sd = true ∧
+      node = evalOpt sd ∧
+      cpp = evalOpt sd ∧
+      cs = evalOpt sd) := by
+  unfold mirMultiSeedGate at hSeeds
+  simp only [Bool.and_eq_true, beq_iff_eq] at hSeeds
+  rcases hSeeds with ⟨⟨hNvp0Bool, _hGc0⟩, hAll⟩
+  rw [List.all_eq_true] at hAll
+  have hNvp0 : NonVacuousProgress (evalOpt 0x12345678) := nonVacuousProgressBool_sound hNvp0Bool
+  have h4 := fourWay_refinement_exact_collapse hNvp0.2.1 hNode hCpp hCs
+  have hEq0 : ∀ sd ∈ phase5MirSeeds, evalOpt sd = evalOpt 0x12345678 ∧ gcIso sd = true := by
+    intro sd hMem
+    have hSd := hAll sd hMem
+    simp only [Bool.and_eq_true, beq_iff_eq] at hSd
+    rcases hSd with ⟨⟨⟨hSt, hRet⟩, hTr⟩, hGc⟩
+    exact ⟨snapshot_eq_of_fields hSt hRet hTr, hGc⟩
+  refine ⟨?_, ?_⟩
+  · intro sd1 h1 sd2 h2
+    rw [(hEq0 sd1 h1).1, (hEq0 sd2 h2).1]
+  · intro sd hMem
+    have ⟨hEqSd, hGcSd⟩ := hEq0 sd hMem
+    rw [hEqSd]
+    exact ⟨hNvp0, hGcSd, h4.1, h4.2.1, h4.2.2.1⟩
 
 /-! =========================================================================
     2. Length-Prefixed `VerdictCacheKey` Injectivity & Dual-Oracle `recheck`
@@ -683,6 +740,132 @@ theorem recheck_dual_oracle_sound
   have hCollapse := isCompiledFrom_nonVacuous_collapse (hFreshNoCrash sd hSdMem) hNvp hRef
   exact ⟨hCollapse.1, hNvp⟩
 
+/-- Full axiom, allowlist, `NeedsNoMore`, and `"baseline"` tier gate inside
+    `recheck_verdict_independent` (`sources/src/verify/mod.rs:418-438`). -/
+def recheckAxiomAndTierGate
+    (fresh claimedOpt : MirProgModel)
+    (activeKey : VerdictCacheKey)
+    (allowlist : List String) : Bool :=
+  let freshEff := effectiveAxioms fresh.declaredAxioms (progBodyAxioms fresh)
+  let claimedEff := effectiveAxioms claimedOpt.declaredAxioms (progBodyAxioms claimedOpt)
+  subsetListBool activeKey.allowed_axioms allowlist &&
+  subsetListBool allowlist activeKey.allowed_axioms &&
+  subsetListBool freshEff allowlist &&
+  subsetListBool claimedEff allowlist &&
+  subsetListBool claimedEff freshEff &&
+  (if activeKey.opt_tier == "baseline" then claimedOpt == fresh else true)
+
+/-- Complete 9-gate standalone `recheck_verdict_independent` (`sources/src/verify/mod.rs:396-488`),
+    additionally enforcing allowlist set-lock, `NeedsNoMore` (`claimed_axioms ⊆ fresh_axioms`),
+    `"baseline"` tier exact-MIR lock, baseline `NonVacuousProgress` (eliminating any external
+    no-crash assumption), and candidate GC isomorphism across all 4 `SplitMix64` seeds. -/
+def recheckVerdictFull
+    (z3Available : Bool)
+    (sha256 : String → String)
+    (lowerFresh : String → MirProgModel)
+    (z3ValFn : MirFnModel → MirFnModel → Bool)
+    (evalMir : MirProgModel → Nat → Nat → Snapshot)
+    (gcIsoCand : Nat → Bool)
+    (jsSource : String)
+    (claimedOpt : MirProgModel)
+    (expectedSeal : String)
+    (activeKey : VerdictCacheKey)
+    (allowlist : List String) : Bool :=
+  let fresh := lowerFresh jsSource
+  z3Available &&
+  (sealDigest sha256 activeKey == expectedSeal) &&
+  (activeKey.source_sha256 == sha256 jsSource) &&
+  recheckAxiomAndTierGate fresh claimedOpt activeKey allowlist &&
+  (fresh.records == claimedOpt.records) &&
+  (fresh.functions.length == claimedOpt.functions.length) &&
+  checkFnZip z3ValFn fresh.functions claimedOpt.functions &&
+  recheckSeeds.all (fun sd =>
+    let sBase := evalMir fresh sd activeKey.max_call_depth
+    let sCand := evalMir claimedOpt sd activeKey.max_call_depth
+    nonVacuousProgressBool sBase &&
+    rattleRefinesBool sBase sCand &&
+    nonVacuousProgressBool sCand &&
+    gcIsoCand sd)
+
+/-- **Theorem 3E (Complete 9-Gate Standalone `recheck_verdict_independent` Soundness):**
+    Proves all guarantees of `mod.rs:396-488` — including allowlist set-equality, `NeedsNoMore`,
+    `"baseline"` tier identity, and 4-seed exact snapshot collapse + GC isomorphism — with ZERO
+    external `hFreshNoCrash` hypothesis because `nonVacuousProgressBool sBase` discharges it! -/
+theorem recheck_full_gate_sound
+    {Sem : Type}
+    {fnSem : MirFnModel → Sem}
+    {z3Available : Bool}
+    {sha256 : String → String}
+    {lowerFresh : String → MirProgModel}
+    {z3ValFn : MirFnModel → MirFnModel → Bool}
+    {evalMir : MirProgModel → Nat → Nat → Snapshot}
+    {gcIsoCand : Nat → Bool}
+    {jsSource committedSrc : String}
+    {claimedOpt : MirProgModel}
+    {activeKey committedKey : VerdictCacheKey}
+    {allowlist : List String}
+    (hHashInj : ∀ a b, sha256 a = sha256 b → a = b)
+    (hZ3Sound : ∀ f g, z3ValFn f g = true → fnSem g = fnSem f)
+    (hCommittedSrc : committedKey.source_sha256 = sha256 committedSrc)
+    (hAccept : recheckVerdictFull z3Available sha256 lowerFresh z3ValFn evalMir gcIsoCand
+      jsSource claimedOpt (sealDigest sha256 committedKey) activeKey allowlist = true) :
+    let fresh := lowerFresh jsSource
+    z3Available = true ∧
+    activeKey = committedKey ∧
+    jsSource = committedSrc ∧
+    SubsetList activeKey.allowed_axioms allowlist ∧
+    SubsetList allowlist activeKey.allowed_axioms ∧
+    SubsetList (effectiveAxioms claimedOpt.declaredAxioms (progBodyAxioms claimedOpt))
+               (effectiveAxioms fresh.declaredAxioms (progBodyAxioms fresh)) ∧
+    SubsetList (progBodyAxioms claimedOpt) allowlist ∧
+    (activeKey.opt_tier = "baseline" → claimedOpt = fresh) ∧
+    claimedOpt.records = fresh.records ∧
+    claimedOpt.functions.map fnSem = fresh.functions.map fnSem ∧
+    (∀ sd ∈ recheckSeeds,
+      evalMir claimedOpt sd activeKey.max_call_depth =
+        evalMir fresh sd activeKey.max_call_depth ∧
+      NonVacuousProgress (evalMir fresh sd activeKey.max_call_depth) ∧
+      NonVacuousProgress (evalMir claimedOpt sd activeKey.max_call_depth) ∧
+      gcIsoCand sd = true) := by
+  unfold recheckVerdictFull at hAccept
+  simp only [Bool.and_eq_true, beq_iff_eq] at hAccept
+  rcases hAccept with ⟨⟨⟨⟨⟨⟨⟨hZ3, hSeal⟩, hSrcSha⟩, hAxTier⟩, hRec⟩, _hLen⟩, hZip⟩, hSeeds⟩
+  unfold recheckAxiomAndTierGate at hAxTier
+  simp only [Bool.and_eq_true] at hAxTier
+  rcases hAxTier with ⟨⟨⟨⟨⟨hKeySubAllow, hAllowSubKey⟩, _hFreshSubAllow⟩, hClaimSubAllow⟩, hNeedsNoMore⟩, hTierIf⟩
+  have hKeyEq : activeKey = committedKey := sealDigest_injective hHashInj hSeal
+  have hSrcEq : jsSource = committedSrc := by
+    apply hHashInj
+    rw [← hSrcSha, hKeyEq, hCommittedSrc]
+  have hFnSem : claimedOpt.functions.map fnSem = (lowerFresh jsSource).functions.map fnSem :=
+    checkFnZip_sound hZ3Sound (lowerFresh jsSource).functions claimedOpt.functions hZip
+  have hBodyAx : SubsetList (progBodyAxioms claimedOpt) allowlist :=
+    (verifyAxioms_bodyRecomputed_sound hClaimSubAllow).1
+  have hBaseLock : activeKey.opt_tier = "baseline" → claimedOpt = lowerFresh jsSource := by
+    intro hTierEq
+    simp [hTierEq] at hTierIf
+    exact hTierIf
+  refine ⟨hZ3, hKeyEq, hSrcEq,
+          subsetListBool_sound hKeySubAllow,
+          subsetListBool_sound hAllowSubKey,
+          subsetListBool_sound hNeedsNoMore,
+          hBodyAx, hBaseLock, hRec.symm, hFnSem, ?_⟩
+  intro sd hSdMem
+  rw [List.all_eq_true] at hSeeds
+  have hSd := hSeeds sd hSdMem
+  simp only [Bool.and_eq_true] at hSd
+  rcases hSd with ⟨⟨⟨hBaseNvpB, hRefB⟩, hCandNvpB⟩, hGc⟩
+  have hBaseNvp : NonVacuousProgress (evalMir (lowerFresh jsSource) sd activeKey.max_call_depth) :=
+    nonVacuousProgressBool_sound hBaseNvpB
+  have hCandNvp : NonVacuousProgress (evalMir claimedOpt sd activeKey.max_call_depth) :=
+    nonVacuousProgressBool_sound hCandNvpB
+  have hRef : IsCompiledFrom
+      (evalMir (lowerFresh jsSource) sd activeKey.max_call_depth)
+      (evalMir claimedOpt sd activeKey.max_call_depth) :=
+    rattleRefinesBool_sound hRefB
+  have hCollapse := isCompiledFrom_nonVacuous_collapse hBaseNvp.2.1 hCandNvp hRef
+  exact ⟨hCollapse.1, hBaseNvp, hCandNvp, hGc⟩
+
 /-! =========================================================================
     4. Rattle `ids.rt` Atomic Dual-Hash Registration & `0..max_hops` Walk
     ========================================================================= -/
@@ -749,6 +932,87 @@ theorem registerAtomic_collision_refused
             simp [hCan]
       · cases hReg1
 
+/-- Parent existence & self-cycle guard matching `PathIdOriginTable::register` (`mod.rs:218-229`). -/
+def parentValid (st : OriginState) (h64 : Nat) : Option Nat → Bool
+  | none => true
+  | some pid => (pid != h64) && ((pid == 0) || (lookupNatKey pid st.fnvMap).isSome)
+
+/-- Full `PathIdOriginTable::register` (`mod.rs:200-257`) with self-parent cycle & unknown-parent checks. -/
+def registerAtomicFull (st : OriginState) (path : String) (parent : Option Nat)
+    (h64 h32 : Nat) : Except String OriginState :=
+  if path == "" then .error "empty root"
+  else if h64 == 0 || h32 == 0 then .error "reserved root 0"
+  else if !parentValid st h64 parent then .error "invalid or self-cyclic parent"
+  else if canRegisterOrigin st path parent h64 h32 then
+    .ok { fnvMap := (h64, (parent, path)) :: st.fnvMap
+        , murmurMap := (h32, path) :: st.murmurMap }
+  else
+    .error "hash or parent collision"
+
+/-- **Theorem 4C (Full `PathIdOriginTable` Self-Parent, Unknown-Parent & FNV-1a/Parent Collision Refusal):** -/
+theorem registerAtomicFull_self_parent_refused
+    (st : OriginState) (path : String) (h64 h32 : Nat) :
+    ∃ err, registerAtomicFull st path (some h64) h64 h32 = .error err := by
+  unfold registerAtomicFull
+  split
+  · exact ⟨"empty root", rfl⟩
+  · split
+    · exact ⟨"reserved root 0", rfl⟩
+    · have hPar : parentValid st h64 (some h64) = false := by
+        simp [parentValid]
+      simp [hPar]
+
+theorem registerAtomicFull_unknown_parent_refused
+    (st : OriginState) (path : String) (pid h64 h32 : Nat)
+    (hNonZero : pid ≠ 0)
+    (hMissing : lookupNatKey pid st.fnvMap = none) :
+    ∃ err, registerAtomicFull st path (some pid) h64 h32 = .error err := by
+  unfold registerAtomicFull
+  split
+  · exact ⟨"empty root", rfl⟩
+  · split
+    · exact ⟨"reserved root 0", rfl⟩
+    · have hPar : parentValid st h64 (some pid) = false := by
+        have hPidNe : (pid == 0) = false := beq_false_of_ne hNonZero
+        simp [parentValid, hPidNe, hMissing]
+      simp [hPar]
+
+theorem registerAtomicFull_fnv_or_parent_refused
+    (st st1 : OriginState) (p1 p2 : String) (par1 par2 : Option Nat) (h64 h32_1 h32_2 : Nat)
+    (hConflict : p1 ≠ p2 ∨ par1 ≠ par2)
+    (hReg1 : registerAtomicFull st p1 par1 h64 h32_1 = .ok st1) :
+    ∃ err, registerAtomicFull st1 p2 par2 h64 h32_2 = .error err := by
+  unfold registerAtomicFull at hReg1
+  split at hReg1
+  · cases hReg1
+  · split at hReg1
+    · cases hReg1
+    · split at hReg1
+      · cases hReg1
+      · split at hReg1
+        · injection hReg1 with hSt1
+          subst hSt1
+          unfold registerAtomicFull
+          split
+          · exact ⟨"empty root", rfl⟩
+          · split
+            · exact ⟨"reserved root 0", rfl⟩
+            · split
+              · exact ⟨"invalid or self-cyclic parent", rfl⟩
+              · have hCan : canRegisterOrigin
+                    { fnvMap := (h64, (par1, p1)) :: st.fnvMap, murmurMap := (h32_1, p1) :: st.murmurMap }
+                    p2 par2 h64 h32_2 = false := by
+                  unfold canRegisterOrigin
+                  have hFnv : lookupNatKey h64 ((h64, (par1, p1)) :: st.fnvMap) = some (par1, p1) := by
+                    simp [lookupNatKey]
+                  rcases hConflict with hNeP | hNePar
+                  · have hNeBeq : (p1 == p2) = false := beq_false_of_ne hNeP
+                    simp [hFnv, hNeBeq]
+                  · have hNeBeq : (par1 == par2) = false := beq_false_of_ne hNePar
+                    simp [hFnv, hNeBeq]
+                simp [hCan]
+        · cases hReg1
+
 /-- Bounded ancestor walk (`0..max_hops`, `sources/src/verify/mod.rs:266-289`). -/
 def walkAncestorsAux (links : Nat → Option Nat) :
     Nat → Nat → List Nat → Except String (List Nat)
@@ -811,11 +1075,525 @@ theorem walkAncestorsBounded_hop_bound {links : Nat → Option Nat} {start maxHo
   simp only [List.length] at h
   omega
 
+/-- Constructive duplicate-free list predicate (`NodupChain`) for ancestor paths. -/
+inductive NodupChain {α : Type} : List α → Prop where
+  | nil : NodupChain []
+  | cons {x : α} {xs : List α} (hNotMem : x ∉ xs) (hTail : NodupChain xs) : NodupChain (x :: xs)
+
+theorem not_mem_of_contains_false {x : Nat} : ∀ {xs : List Nat}, xs.contains x = false → x ∉ xs
+  | [], _, hMem => nomatch hMem
+  | y :: ys, hFalse, hMem => by
+    have hElem : List.elem x (y :: ys) = false := hFalse
+    simp only [List.elem] at hElem
+    cases hEq : (x == y) with
+    | true =>
+      rw [hEq] at hElem
+      cases hElem
+    | false =>
+      rw [hEq] at hElem
+      cases hMem with
+      | head =>
+        have hSelf : (x == x) = true := beq_self_eq_true x
+        rw [hSelf] at hEq
+        cases hEq
+      | tail _ hTail =>
+        exact not_mem_of_contains_false hElem hTail
+
+theorem nodupChain_append_singleton {α : Type} {xs : List α} {a : α}
+    (hNodup : NodupChain xs) (hNotIn : ∀ y ∈ xs, y ≠ a) :
+    NodupChain (xs ++ [a]) := by
+  induction xs with
+  | nil =>
+    exact NodupChain.cons (fun h => by cases h) NodupChain.nil
+  | cons z tail ih =>
+    cases hNodup with
+    | cons hNotMem hTail =>
+      refine NodupChain.cons ?_ (ih hTail (fun y hy => hNotIn y (List.Mem.tail _ hy)))
+      intro hMemApp
+      rcases List.mem_append.mp hMemApp with hInTail | hInSingle
+      · exact hNotMem hInTail
+      · cases hInSingle with
+        | head => exact hNotIn a (List.Mem.head _) rfl
+        | tail _ hNil => cases hNil
+
+theorem nodupChain_reverse {α : Type} {xs : List α} (hNodup : NodupChain xs) :
+    NodupChain xs.reverse := by
+  induction xs with
+  | nil => exact NodupChain.nil
+  | cons z tail ih =>
+    cases hNodup with
+    | cons hNotMem hTail =>
+      rw [List.reverse_cons]
+      refine nodupChain_append_singleton (ih hTail) ?_
+      intro y hy hEq
+      subst hEq
+      exact hNotMem (List.mem_reverse.mp hy)
+
+theorem walkAncestorsAux_nodup {links : Nat → Option Nat} {budget cur : Nat}
+    {acc out : List Nat}
+    (hAcc : NodupChain acc)
+    (hOk : walkAncestorsAux links budget cur acc = .ok out) :
+    NodupChain out := by
+  induction budget generalizing cur acc with
+  | zero =>
+    unfold walkAncestorsAux at hOk
+    cases hL : links cur with
+    | none =>
+      rw [hL] at hOk
+      injection hOk with hEq
+      subst hEq
+      exact nodupChain_reverse hAcc
+    | some _ =>
+      rw [hL] at hOk
+      cases hOk
+  | succ b ih =>
+    unfold walkAncestorsAux at hOk
+    cases hL : links cur with
+    | none =>
+      rw [hL] at hOk
+      injection hOk with hEq
+      subst hEq
+      exact nodupChain_reverse hAcc
+    | some nxt =>
+      rw [hL] at hOk
+      simp only [] at hOk
+      cases hCont : acc.contains nxt with
+      | true =>
+        rw [hCont] at hOk
+        cases hOk
+      | false =>
+        rw [hCont] at hOk
+        have hNotMem : nxt ∉ acc := not_mem_of_contains_false hCont
+        exact ih (NodupChain.cons hNotMem hAcc) hOk
+
+/-- **Theorem 4D (`walk_ancestors_bounded` Cycle-Free `NodupChain` Guarantee):**
+    Every accepted ancestor chain returned by `walkAncestorsBounded` is strictly duplicate-free! -/
+theorem walkAncestorsBounded_nodup {links : Nat → Option Nat} {start maxHops : Nat}
+    {chain : List Nat}
+    (hOk : walkAncestorsBounded links start maxHops = .ok chain) :
+    NodupChain chain :=
+  walkAncestorsAux_nodup (NodupChain.cons (fun h => by cases h) NodupChain.nil) hOk
+
 /-! =========================================================================
-    5. Explicit `∃` Non-Vacuity Witnesses for Every Phase 5 Theorem
+    5. Whole-Suite 7-Phase A/B Gate (`0..=6`) & Canonical `receipt_sha256` Seal
     ========================================================================= -/
 
-/-- **Non-Vacuity Witness 5A:** Concrete 3-stage pipeline `s0 -> s1 -> s2` with nontrivial
+/-- Model of `PhaseAbDuelReport` (`sources/src/verify/ab_duel.rs:41-58`). -/
+structure PhaseAbDuelModel where
+  phase    : Nat
+  tpProved : Nat
+  tpTotal  : Nat
+  fnCaught : Nat
+  fnTotal  : Nat
+  deriving DecidableEq, Repr
+
+/-- Non-vacuous duel pass check (`tpProved == tpTotal > 0` and `fnCaught == fnTotal > 0`). -/
+def phaseDuelPassedBool (d : PhaseAbDuelModel) : Bool :=
+  (d.tpTotal != 0) &&
+  (d.fnTotal != 0) &&
+  (d.tpProved == d.tpTotal) &&
+  (d.fnCaught == d.fnTotal)
+
+/-- All 7 formal verification phases (`Phase 0`..`Phase 6`, `ab_duel.rs:74-81`). -/
+def allSevenPhases : List Nat := [0, 1, 2, 3, 4, 5, 6]
+
+/-- Model of the complete Phase 5 verification gate (`mod.rs:843-864`). -/
+structure Phase5SuiteModel where
+  corpusCount     : Nat
+  corpusAllOk     : Bool
+  negTrapPassed   : Nat
+  z3Proved        : Nat
+  z3Total         : Nat
+  mutantsCaught   : Nat
+  mutantsTotal    : Nat
+  idsPassed       : Bool
+  axiomsPassed    : Bool
+  recheckPassed   : Bool
+  fuzzMatched     : Nat
+  fuzzGenerated   : Nat
+  duels           : List PhaseAbDuelModel
+  deriving DecidableEq, Repr
+
+def phase5WholeSuiteGate (s : Phase5SuiteModel) : Bool :=
+  (s.corpusCount != 0) &&
+  s.corpusAllOk &&
+  (s.negTrapPassed == 6) &&
+  (s.z3Proved == 12) && (s.z3Total == 12) &&
+  s.idsPassed &&
+  s.axiomsPassed &&
+  s.recheckPassed &&
+  (s.fuzzGenerated != 0) && (s.fuzzMatched == s.fuzzGenerated) &&
+  (s.mutantsCaught == 12) && (s.mutantsTotal == 12) &&
+  (s.duels.map (·.phase) == allSevenPhases) &&
+  s.duels.all phaseDuelPassedBool
+
+theorem mem_duel_of_phase_map {duels : List PhaseAbDuelModel} {phases : List Nat} {ph : Nat}
+    (hMap : duels.map (·.phase) = phases)
+    (hMem : ph ∈ phases) :
+    ∃ d ∈ duels, d.phase = ph := by
+  subst hMap
+  induction duels with
+  | nil => nomatch hMem
+  | cons d ds ih =>
+    cases hMem with
+    | head => exact ⟨d, List.Mem.head ds, rfl⟩
+    | tail _ hTail =>
+      rcases ih hTail with ⟨d', hMem', hEq'⟩
+      exact ⟨d', List.Mem.tail d hMem', hEq'⟩
+
+/-- **Theorem 5A (Whole-Suite Phase 5 Gate Soundness Across All 7 A/B Duels `0..=6`):**
+    Passing `phase5WholeSuiteGate` guarantees non-empty 4-way corpus parity, `6/6` negative/trap
+    checks, `12/12` Z3 theorems, `12/12` mutants caught, non-vacuous fuzzer parity, and non-vacuous
+    Team A (`100%` TP) + Team B (`0` uncaught FN) victory on EVERY phase `ph ∈ [0, 1, 2, 3, 4, 5, 6]`! -/
+theorem phase5WholeSuiteGate_sound {s : Phase5SuiteModel}
+    (hGate : phase5WholeSuiteGate s = true) :
+    s.corpusCount ≠ 0 ∧
+    s.corpusAllOk = true ∧
+    s.negTrapPassed = 6 ∧
+    s.z3Proved = 12 ∧ s.z3Total = 12 ∧
+    s.mutantsCaught = 12 ∧ s.mutantsTotal = 12 ∧
+    s.idsPassed = true ∧ s.axiomsPassed = true ∧ s.recheckPassed = true ∧
+    s.fuzzGenerated ≠ 0 ∧ s.fuzzMatched = s.fuzzGenerated ∧
+    s.duels.length = 7 ∧
+    (∀ ph ∈ allSevenPhases, ∃ d ∈ s.duels,
+      d.phase = ph ∧
+      d.tpTotal ≠ 0 ∧ d.tpProved = d.tpTotal ∧
+      d.fnTotal ≠ 0 ∧ d.fnCaught = d.fnTotal) := by
+  unfold phase5WholeSuiteGate at hGate
+  simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hGate
+  rcases hGate with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hCorpNe, hCorpOk⟩, hNeg⟩, hZ3P⟩, hZ3T⟩, hIds⟩, hAx⟩, hRec⟩,
+    hFuzzNe⟩, hFuzzEq⟩, hMutC⟩, hMutT⟩, hPhases⟩, hDuelsAll⟩
+  have hLen : s.duels.length = 7 := by
+    have hMapLen := congrArg List.length hPhases
+    simp [allSevenPhases] at hMapLen
+    exact hMapLen
+  rw [List.all_eq_true] at hDuelsAll
+  refine ⟨hCorpNe, hCorpOk, hNeg, hZ3P, hZ3T, hMutC, hMutT, hIds, hAx, hRec,
+          hFuzzNe, hFuzzEq, hLen, ?_⟩
+  intro ph hPhMem
+  rcases mem_duel_of_phase_map hPhases hPhMem with ⟨d, hDMem, hDPh⟩
+  have hDOk := hDuelsAll d hDMem
+  unfold phaseDuelPassedBool at hDOk
+  simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hDOk
+  rcases hDOk with ⟨⟨⟨hTpNe, hFnNe⟩, hTpEq⟩, hFnEq⟩
+  exact ⟨d, hDMem, hDPh, hTpNe, hTpEq, hFnNe, hFnEq⟩
+
+theorem charDigit_slash : charDigit? '/' = none := rfl
+
+/-- Encodes `"<tag><num>/<den>;"` (`corpus:8/8;`, `ab:7/7;`, etc., `mod.rs:869-885`). -/
+def encodeTaggedRatio (tag : List Char) (num den : Nat) : List Char :=
+  tag ++ natToDigits num ++ ('/' :: natToDigits den) ++ [';']
+
+def decodeTaggedRatio (tag : List Char) (xs : List Char) : Option (Nat × Nat × List Char) :=
+  match stripTag tag xs with
+  | none => none
+  | some xs1 =>
+    match readDigitsAcc 0 xs1 with
+    | none => none
+    | some (num, xs2) =>
+      match stripTag ['/'] xs2 with
+      | none => none
+      | some xs3 =>
+        match readDigitsAcc 0 xs3 with
+        | none => none
+        | some (den, xs4) =>
+          match stripTag [';'] xs4 with
+          | none => none
+          | some xs5 => some (num, den, xs5)
+
+theorem decodeTaggedRatio_roundtrip (tag : List Char) (num den : Nat) (rest : List Char) :
+    decodeTaggedRatio tag (encodeTaggedRatio tag num den ++ rest) = some (num, den, rest) := by
+  unfold encodeTaggedRatio decodeTaggedRatio
+  have hAssoc :
+      (tag ++ natToDigits num ++ ('/' :: natToDigits den) ++ [';']) ++ rest =
+      tag ++ (natToDigits num ++ '/' :: (natToDigits den ++ ';' :: rest)) := by
+    simp [List.append_assoc]
+  rw [hAssoc, stripTag_append]
+  simp only []
+  rw [readDigits_natToDigits_delim num '/' (natToDigits den ++ ';' :: rest) charDigit_slash]
+  simp only []
+  change (match stripTag ['/'] (['/'] ++ (natToDigits den ++ ';' :: rest)) with | none => none | some xs3 => _) = _
+  rw [stripTag_append]
+  simp only []
+  rw [readDigits_natToDigits_delim den ';' rest charDigit_semi]
+  simp only []
+  change (match stripTag [';'] ([';'] ++ rest) with | none => none | some xs5 => _) = _
+  rw [stripTag_append]
+
+def encodeTaggedBool (tag : List Char) (b : Bool) : List Char :=
+  tag ++ (if b then ['t', 'r', 'u', 'e', ';'] else ['f', 'a', 'l', 's', 'e', ';'])
+
+def decodeTaggedBool (tag : List Char) (xs : List Char) : Option (Bool × List Char) :=
+  match stripTag tag xs with
+  | none => none
+  | some xs1 =>
+    match stripTag ['t', 'r', 'u', 'e', ';'] xs1 with
+    | some xs2 => some (true, xs2)
+    | none =>
+      match stripTag ['f', 'a', 'l', 's', 'e', ';'] xs1 with
+      | some xs2 => some (false, xs2)
+      | none => none
+
+theorem decodeTaggedBool_roundtrip (tag : List Char) (b : Bool) (rest : List Char) :
+    decodeTaggedBool tag (encodeTaggedBool tag b ++ rest) = some (b, rest) := by
+  cases b
+  · unfold encodeTaggedBool decodeTaggedBool
+    simp only [Bool.false_eq_true, ite_false, List.append_assoc]
+    rw [stripTag_append]
+    simp only []
+    have hFirst : stripTag ['t', 'r', 'u', 'e', ';'] (['f', 'a', 'l', 's', 'e', ';'] ++ rest) = none := rfl
+    rw [hFirst]
+    simp only []
+    change (match stripTag ['f', 'a', 'l', 's', 'e', ';'] (['f', 'a', 'l', 's', 'e', ';'] ++ rest) with
+      | some xs2 => some (false, xs2) | none => none) = some (false, rest)
+    rw [stripTag_append]
+  · unfold encodeTaggedBool decodeTaggedBool
+    simp only [ite_true, List.append_assoc]
+    rw [stripTag_append]
+    simp only []
+    have hHit : stripTag ['t', 'r', 'u', 'e', ';'] (['t', 'r', 'u', 'e', ';'] ++ rest) = some rest :=
+      stripTag_append ['t', 'r', 'u', 'e', ';'] rest
+    rw [hHit]
+
+/-- Encodes `"<tag><s.length>:<s>"` without trailing `;` for `sample:<len>:<s>:ret:<len>:<r>:trace:<t>;`. -/
+def encodeSpanField (tag : List Char) (s : String) : List Char :=
+  tag ++ natToDigits s.data.length ++ (':' :: s.data)
+
+def decodeSpanField (tag : List Char) (xs : List Char) : Option (String × List Char) :=
+  match stripTag tag xs with
+  | none => none
+  | some xs1 =>
+    match readDigitsAcc 0 xs1 with
+    | none => none
+    | some (len, xs2) =>
+      match stripTag [':'] xs2 with
+      | none => none
+      | some xs3 =>
+        match takeExact len xs3 with
+        | none => none
+        | some (body, xs4) => some (String.mk body, xs4)
+
+theorem decodeSpanField_roundtrip (tag : List Char) (s : String) (rest : List Char) :
+    decodeSpanField tag (encodeSpanField tag s ++ rest) = some (s, rest) := by
+  cases s with
+  | mk sdata =>
+    unfold encodeSpanField decodeSpanField
+    have hAssoc :
+        (tag ++ natToDigits sdata.length ++ (':' :: sdata)) ++ rest =
+        tag ++ (natToDigits sdata.length ++ ':' :: (sdata ++ rest)) := by
+      simp [List.append_assoc]
+    rw [hAssoc, stripTag_append]
+    simp only []
+    rw [readDigits_natToDigits_delim sdata.length ':' (sdata ++ rest) charDigit_colon]
+    simp only []
+    change (match stripTag [':'] ([':'] ++ (sdata ++ rest)) with | none => none | some xs3 => _) = _
+    rw [stripTag_append]
+    simp only []
+    rw [takeExact_append]
+
+structure CorpusSampleDigest where
+  sample      : String
+  return_val  : String
+  trace_lines : Nat
+  deriving DecidableEq, Repr
+
+/-- Exact per-sample framing in `mod.rs:888-896`: `"sample:<len>:<s>:ret:<len>:<r>:trace:<t>;"`. -/
+def encodeCorpusSample (c : CorpusSampleDigest) : List Char :=
+  encodeSpanField ['s', 'a', 'm', 'p', 'l', 'e', ':'] c.sample ++
+  encodeSpanField [':', 'r', 'e', 't', ':'] c.return_val ++
+  encodeTaggedNat [':', 't', 'r', 'a', 'c', 'e', ':'] c.trace_lines
+
+def decodeCorpusSample (xs : List Char) : Option (CorpusSampleDigest × List Char) :=
+  match decodeSpanField ['s', 'a', 'm', 'p', 'l', 'e', ':'] xs with
+  | none => none
+  | some (samp, xs1) =>
+    match decodeSpanField [':', 'r', 'e', 't', ':'] xs1 with
+    | none => none
+    | some (retV, xs2) =>
+      match decodeTaggedNat [':', 't', 'r', 'a', 'c', 'e', ':'] xs2 with
+      | none => none
+      | some (tr, xs3) =>
+        some ({ sample := samp, return_val := retV, trace_lines := tr }, xs3)
+
+theorem decodeCorpusSample_roundtrip (c : CorpusSampleDigest) (rest : List Char) :
+    decodeCorpusSample (encodeCorpusSample c ++ rest) = some (c, rest) := by
+  cases c with
+  | mk samp retV tr =>
+    unfold encodeCorpusSample decodeCorpusSample
+    simp only [List.append_assoc]
+    rw [decodeSpanField_roundtrip]
+    simp only []
+    rw [decodeSpanField_roundtrip]
+    simp only []
+    rw [decodeTaggedNat_roundtrip]
+
+def encodeCorpusSamples : List CorpusSampleDigest → List Char
+  | [] => []
+  | c :: rest => encodeCorpusSample c ++ encodeCorpusSamples rest
+
+def decodeCorpusSamples : Nat → List Char → Option (List CorpusSampleDigest × List Char)
+  | 0, xs => some ([], xs)
+  | n + 1, xs =>
+    match decodeCorpusSample xs with
+    | none => none
+    | some (c, xs1) =>
+      match decodeCorpusSamples n xs1 with
+      | none => none
+      | some (cs, xs2) => some (c :: cs, xs2)
+
+theorem decodeCorpusSamples_roundtrip (cs : List CorpusSampleDigest) (rest : List Char) :
+    decodeCorpusSamples cs.length (encodeCorpusSamples cs ++ rest) = some (cs, rest) := by
+  induction cs with
+  | nil => rfl
+  | cons c tail ih =>
+    simp only [List.length_cons, encodeCorpusSamples, List.append_assoc, decodeCorpusSamples]
+    rw [decodeCorpusSample_roundtrip]
+    simp only []
+    rw [ih]
+
+/-- Exact payload of `canonical_summary` in `sources/src/verify/mod.rs:868-898`. -/
+structure ReceiptPayload where
+  z3_version       : String
+  cpp_version      : String
+  dotnet_version   : String
+  node_version     : String
+  sample_paths_len : Nat
+  neg_passed       : Nat
+  z3_proved        : Nat
+  z3_total         : Nat
+  mutants_caught   : Nat
+  mutants_total    : Nat
+  ab_passed        : Nat
+  ab_total         : Nat
+  fuzz_matched     : Nat
+  fuzz_generated   : Nat
+  all_passed       : Bool
+  corpus_results   : List CorpusSampleDigest
+  deriving DecidableEq, Repr
+
+def encodeCanonicalReceiptChars (r : ReceiptPayload) : List Char :=
+  encodeTaggedStr ['z', '3', ':'] r.z3_version ++
+  encodeTaggedStr ['c', 'p', 'p', ':'] r.cpp_version ++
+  encodeTaggedStr ['d', 'o', 't', 'n', 'e', 't', ':'] r.dotnet_version ++
+  encodeTaggedStr ['n', 'o', 'd', 'e', ':'] r.node_version ++
+  encodeTaggedRatio ['c', 'o', 'r', 'p', 'u', 's', ':'] r.corpus_results.length r.sample_paths_len ++
+  encodeTaggedNat ['n', 'e', 'g', ':'] r.neg_passed ++
+  encodeTaggedRatio ['z', '3', '_', 't', 'h', 'm', ':'] r.z3_proved r.z3_total ++
+  encodeTaggedRatio ['m', 'u', 't', 'a', 'n', 't', 's', ':'] r.mutants_caught r.mutants_total ++
+  encodeTaggedRatio ['a', 'b', ':'] r.ab_passed r.ab_total ++
+  encodeTaggedRatio ['f', 'u', 'z', 'z', ':'] r.fuzz_matched r.fuzz_generated ++
+  encodeTaggedBool ['a', 'l', 'l', '_', 'p', 'a', 's', 's', 'e', 'd', ':'] r.all_passed ++
+  encodeCorpusSamples r.corpus_results
+
+def encodeCanonicalReceipt (r : ReceiptPayload) : String :=
+  String.mk (encodeCanonicalReceiptChars r)
+
+def decodeCanonicalReceiptChars (xs : List Char) : Option ReceiptPayload :=
+  match decodeTaggedStr ['z', '3', ':'] xs with
+  | none => none
+  | some (z3v, xs1) =>
+    match decodeTaggedStr ['c', 'p', 'p', ':'] xs1 with
+    | none => none
+    | some (cppv, xs2) =>
+      match decodeTaggedStr ['d', 'o', 't', 'n', 'e', 't', ':'] xs2 with
+      | none => none
+      | some (dnv, xs3) =>
+        match decodeTaggedStr ['n', 'o', 'd', 'e', ':'] xs3 with
+        | none => none
+        | some (ndv, xs4) =>
+          match decodeTaggedRatio ['c', 'o', 'r', 'p', 'u', 's', ':'] xs4 with
+          | none => none
+          | some (cLen, sLen, xs5) =>
+            match decodeTaggedNat ['n', 'e', 'g', ':'] xs5 with
+            | none => none
+            | some (negP, xs6) =>
+              match decodeTaggedRatio ['z', '3', '_', 't', 'h', 'm', ':'] xs6 with
+              | none => none
+              | some (zP, zT, xs7) =>
+                match decodeTaggedRatio ['m', 'u', 't', 'a', 'n', 't', 's', ':'] xs7 with
+                | none => none
+                | some (mC, mT, xs8) =>
+                  match decodeTaggedRatio ['a', 'b', ':'] xs8 with
+                  | none => none
+                  | some (abP, abT, xs9) =>
+                    match decodeTaggedRatio ['f', 'u', 'z', 'z', ':'] xs9 with
+                    | none => none
+                    | some (fM, fG, xs10) =>
+                      match decodeTaggedBool ['a', 'l', 'l', '_', 'p', 'a', 's', 's', 'e', 'd', ':'] xs10 with
+                      | none => none
+                      | some (allP, xs11) =>
+                        match decodeCorpusSamples cLen xs11 with
+                        | some (cs, []) =>
+                          if cs.length == cLen then
+                            some { z3_version := z3v
+                                 , cpp_version := cppv
+                                 , dotnet_version := dnv
+                                 , node_version := ndv
+                                 , sample_paths_len := sLen
+                                 , neg_passed := negP
+                                 , z3_proved := zP
+                                 , z3_total := zT
+                                 , mutants_caught := mC
+                                 , mutants_total := mT
+                                 , ab_passed := abP
+                                 , ab_total := abT
+                                 , fuzz_matched := fM
+                                 , fuzz_generated := fG
+                                 , all_passed := allP
+                                 , corpus_results := cs }
+                          else none
+                        | _ => none
+
+theorem decodeCanonicalReceiptChars_encodeCanonicalReceiptChars (r : ReceiptPayload) :
+    decodeCanonicalReceiptChars (encodeCanonicalReceiptChars r) = some r := by
+  cases r with
+  | mk z3v cppv dnv ndv sLen negP zP zT mC mT abP abT fM fG allP cs =>
+    unfold encodeCanonicalReceiptChars decodeCanonicalReceiptChars
+    simp only [List.append_assoc]
+    rw [decodeTaggedStr_roundtrip]; simp only []
+    rw [decodeTaggedStr_roundtrip]; simp only []
+    rw [decodeTaggedStr_roundtrip]; simp only []
+    rw [decodeTaggedStr_roundtrip]; simp only []
+    rw [decodeTaggedRatio_roundtrip]; simp only []
+    rw [decodeTaggedNat_roundtrip]; simp only []
+    rw [decodeTaggedRatio_roundtrip]; simp only []
+    rw [decodeTaggedRatio_roundtrip]; simp only []
+    rw [decodeTaggedRatio_roundtrip]; simp only []
+    rw [decodeTaggedRatio_roundtrip]; simp only []
+    rw [decodeTaggedBool_roundtrip]; simp only []
+    have hEnd : encodeCorpusSamples cs = encodeCorpusSamples cs ++ [] := by
+      rw [List.append_nil]
+    rw [hEnd, decodeCorpusSamples_roundtrip]
+    simp
+
+/-- **Theorem 5B (Exact Whole-Suite Canonical Receipt Encoding & `receipt_sha256` Seal Injectivity):**
+    No delimiter injection in toolchain banners, sample names, or return values can ever forge a
+    collision in `canonical_summary` or `receipt_sha256` (`mod.rs:868-898`)! -/
+theorem encodeCanonicalReceipt_injective {r1 r2 : ReceiptPayload}
+    (h : encodeCanonicalReceipt r1 = encodeCanonicalReceipt r2) : r1 = r2 := by
+  have hChars : encodeCanonicalReceiptChars r1 = encodeCanonicalReceiptChars r2 :=
+    congrArg String.data h
+  have hDec := congrArg decodeCanonicalReceiptChars hChars
+  rw [decodeCanonicalReceiptChars_encodeCanonicalReceiptChars,
+      decodeCanonicalReceiptChars_encodeCanonicalReceiptChars] at hDec
+  exact Option.some.inj hDec
+
+def sealReceipt (sha256 : String → String) (r : ReceiptPayload) : String :=
+  sha256 (encodeCanonicalReceipt r)
+
+theorem sealReceipt_injective {sha256 : String → String}
+    (hCollisionFree : ∀ a b, sha256 a = sha256 b → a = b)
+    {r1 r2 : ReceiptPayload}
+    (hSeal : sealReceipt sha256 r1 = sealReceipt sha256 r2) :
+    r1 = r2 :=
+  encodeCanonicalReceipt_injective
+    (hCollisionFree (encodeCanonicalReceipt r1) (encodeCanonicalReceipt r2) hSeal)
+
+/-! =========================================================================
+    6. Explicit `∃` Non-Vacuity Witnesses for Every Phase 5 Theorem
+    ========================================================================= -/
+
+/-- **Non-Vacuity Witness 6A:** Concrete 3-stage pipeline `s0 -> s1 -> s2` with nontrivial
     `return_val` + `trace` + `status` witnessing `isCompiledFrom_refl`, `isCompiledFrom_trans`,
     `isCompiledFrom_multiPass_chain`, `isCompiledFrom_nonVacuous_collapse`, and 4-way equality. -/
 theorem witness_refinement_and_collapse_nonvacuous :
@@ -836,7 +1614,7 @@ theorem witness_refinement_and_collapse_nonvacuous :
   · exact ⟨by decide, by decide, by decide⟩
   · exact ⟨by decide, by decide, by decide⟩
 
-/-- **Non-Vacuity Witness 5B:** Nontrivial prefix-overflow chain (`s0 ≠ s1 ≠ s2`) witnessing
+/-- **Non-Vacuity Witness 6B:** Nontrivial prefix-overflow chain (`s0 ≠ s1 ≠ s2`) witnessing
     the strict-prefix `overflowed` branch of `isCompiledFrom_trans`! -/
 theorem witness_overflow_prefix_trans_nonvacuous :
     ∃ (s0 s1 s2 : Snapshot),
@@ -851,7 +1629,7 @@ theorem witness_overflow_prefix_trans_nonvacuous :
   have hTr := isCompiledFrom_trans (by decide) h01 h12
   exact ⟨s0, s1, s2, by decide, by decide, by decide, h01, h12, hTr.1, hTr.2⟩
 
-/-- **Non-Vacuity Witness 5C:** Delimiter-injection pair `["a;ax:1:b"]` vs `["a", "b"]`
+/-- **Non-Vacuity Witness 6C:** Delimiter-injection pair `["a;ax:1:b"]` vs `["a", "b"]`
     witnessing `encodeKey_injective` and `decodeKeyChars_encodeKeyChars`. -/
 theorem witness_verdictCacheKey_injectivity_nonvacuous :
     ∃ (k1 k2 : VerdictCacheKey),
@@ -868,7 +1646,7 @@ theorem witness_verdictCacheKey_injectivity_nonvacuous :
   have hk := encodeKey_injective hEq
   exact absurd hk (by decide)
 
-/-- **Non-Vacuity Witness 5D:** Witnesses BOTH acceptance of a valid body-print program under
+/-- **Non-Vacuity Witness 6D:** Witnesses BOTH acceptance of a valid body-print program under
     allowlist `["host.console.log"]` AND rejection of a lied `declaredAxioms := []` forgery
     when `allowlist := []`. -/
 theorem witness_verdictAxioms_bodyRecomputed_nonvacuous :
@@ -879,7 +1657,7 @@ theorem witness_verdictAxioms_bodyRecomputed_nonvacuous :
   let fns := [MirStmtModel.seq .assign (.ite .skip .print)]
   refine ⟨fns, ⟨MirStmtModel.seq .assign (.ite .skip .print), by simp [fns], rfl⟩, rfl, rfl⟩
 
-/-- **Non-Vacuity Witness 5E:** End-to-end dual-oracle `recheckVerdictIndependent` true-positive
+/-- **Non-Vacuity Witness 6E:** End-to-end dual-oracle `recheckVerdictIndependent` true-positive
     witness where `claimedOpt ≠ lowerFresh src` (nontrivial Z3-validated optimization) AND
     fail-closed rejection when `z3Available = false`. -/
 theorem witness_recheck_dual_oracle_nonvacuous :
@@ -910,7 +1688,7 @@ theorem witness_recheck_dual_oracle_nonvacuous :
         effectiveAxioms, subsetListBool, checkFnZip, recheckSeeds,
         rattleRefinesBool, nonVacuousProgressBool]
 
-/-- **Non-Vacuity Witness 5F:** Witnesses `ids.rt` atomic dual-hash registration & `0..max_hops`
+/-- **Non-Vacuity Witness 6F:** Witnesses `ids.rt` atomic dual-hash registration & `0..max_hops`
     bounded walk (`maxHops = 0` on root returns length 1; cycle returns `.error`). -/
 theorem witness_ids_and_walk_nonvacuous :
     ∃ (st1 : OriginState) (chain0 : List Nat),
@@ -922,8 +1700,157 @@ theorem witness_ids_and_walk_nonvacuous :
   refine ⟨{ fnvMap := [(101, (none, "mod::f"))], murmurMap := [(202, "mod::f")] }, [1],
           rfl, ⟨"hash or parent collision", rfl⟩, rfl, by decide, ⟨"cycle detected", rfl⟩⟩
 
+/-- **Non-Vacuity Witness 6G:** Witnesses 4-seed `SplitMix64` determinism + GC isomorphism +
+    4-way collapse (`multiSeed_fourWay_exact_collapse`) over all 7 executions. -/
+theorem witness_multiSeed_fourWay_collapse_nonvacuous :
+    ∃ (evalOpt : Nat → Snapshot) (gcIso : Nat → Bool) (node cpp cs : Snapshot),
+      mirMultiSeedGate evalOpt gcIso = true ∧
+      (∀ sd1 ∈ phase5MirSeeds, ∀ sd2 ∈ phase5MirSeeds, evalOpt sd1 = evalOpt sd2) ∧
+      (∀ sd ∈ phase5MirSeeds,
+        NonVacuousProgress (evalOpt sd) ∧
+        gcIso sd = true ∧
+        node = evalOpt sd ∧ cpp = evalOpt sd ∧ cs = evalOpt sd) := by
+  let snap : Snapshot :=
+    { status := .exited 0, return_val := some "1337", trace := ["seed:ok", "gc:ok"] }
+  let evalOpt : Nat → Snapshot := fun _ => snap
+  let gcIso : Nat → Bool := fun _ => true
+  have hGate : mirMultiSeedGate evalOpt gcIso = true := by decide
+  have hNvp : NonVacuousProgress snap := ⟨by decide, by decide, by decide⟩
+  have hRef : IsCompiledFrom snap snap := isCompiledFrom_refl snap
+  have hCol := multiSeed_fourWay_exact_collapse hGate ⟨hRef, hNvp⟩ ⟨hRef, hNvp⟩ ⟨hRef, hNvp⟩
+  exact ⟨evalOpt, gcIso, snap, snap, snap, hGate, hCol.1, hCol.2⟩
+
+/-- **Non-Vacuity Witness 6H:** Witnesses `recheckVerdictFull` accepting a nontrivial Z3-validated
+    optimization under `"verified-opt"`, AND rejecting `"baseline"` tier MIR mismatch, allowlist
+    tampering, and `NeedsNoMore` smuggling! -/
+theorem witness_recheck_full_gate_nonvacuous :
+    ∃ (lowerFresh : String → MirProgModel)
+      (z3ValFn : MirFnModel → MirFnModel → Bool)
+      (evalMir : MirProgModel → Nat → Nat → Snapshot)
+      (gcIso : Nat → Bool)
+      (src : String) (cand : MirProgModel)
+      (optKey baseKey : VerdictCacheKey),
+      cand ≠ lowerFresh src ∧
+      recheckVerdictFull true id lowerFresh z3ValFn evalMir gcIso
+        src cand (sealDigest id optKey) optKey ["host.console.log"] = true ∧
+      recheckVerdictFull true id lowerFresh z3ValFn evalMir gcIso
+        src cand (sealDigest id baseKey) baseKey ["host.console.log"] = false ∧
+      recheckVerdictFull true id lowerFresh z3ValFn evalMir gcIso
+        src cand (sealDigest id optKey) optKey [] = false := by
+  let origFn : MirFnModel :=
+    { name := "main", arity := 0, retTag := 0, body := .seq .print (.seq .skip (.ret 7)) }
+  let candFn : MirFnModel :=
+    { name := "main", arity := 0, retTag := 0, body := .seq .print (.ret 7) }
+  let origP : MirProgModel :=
+    { records := ["Vec2"], functions := [origFn], declaredAxioms := ["host.console.log"] }
+  let candP : MirProgModel :=
+    { records := ["Vec2"], functions := [candFn], declaredAxioms := ["host.console.log"] }
+  let lower : String → MirProgModel := fun _ => origP
+  let z3v : MirFnModel → MirFnModel → Bool := fun f g => (f == origFn) && (g == candFn)
+  let evalM : MirProgModel → Nat → Nat → Snapshot :=
+    fun _ _ _ => { status := .exited 0, return_val := some "7", trace := ["1"] }
+  let gcIso : Nat → Bool := fun _ => true
+  let src := "function main(): number { console.log(1); return 7; }"
+  let optKey : VerdictCacheKey :=
+    { source_sha256 := src
+    , allowed_axioms := ["host.console.log"]
+    , opt_tier := "verified-opt"
+    , max_call_depth := 256 }
+  let baseKey : VerdictCacheKey :=
+    { source_sha256 := src
+    , allowed_axioms := ["host.console.log"]
+    , opt_tier := "baseline"
+    , max_call_depth := 256 }
+  refine ⟨lower, z3v, evalM, gcIso, src, candP, optKey, baseKey, by decide, ?_, ?_, ?_⟩
+  · unfold recheckVerdictFull recheckAxiomAndTierGate
+    simp [lower, z3v, evalM, gcIso, src, candP, origP, origFn, candFn, optKey,
+          progBodyAxioms, bodyAxiomsOfFns, stmtContainsHostPrint,
+          effectiveAxioms, subsetListBool, checkFnZip, recheckSeeds,
+          rattleRefinesBool, nonVacuousProgressBool]
+  · unfold recheckVerdictFull recheckAxiomAndTierGate
+    simp [lower, z3v, evalM, gcIso, src, candP, origP, origFn, candFn, baseKey,
+          progBodyAxioms, bodyAxiomsOfFns, stmtContainsHostPrint,
+          effectiveAxioms, subsetListBool, checkFnZip, recheckSeeds,
+          rattleRefinesBool, nonVacuousProgressBool]
+  · unfold recheckVerdictFull recheckAxiomAndTierGate
+    simp [lower, z3v, evalM, gcIso, src, candP, origP, origFn, candFn, optKey,
+          progBodyAxioms, bodyAxiomsOfFns, stmtContainsHostPrint,
+          effectiveAxioms, subsetListBool, checkFnZip, recheckSeeds,
+          rattleRefinesBool, nonVacuousProgressBool]
+
+/-- **Non-Vacuity Witness 6I:** Witnesses `registerAtomicFull` valid parent-child chain,
+    self-parent refusal, unknown-parent refusal, FNV-1a 64-bit collision refusal, and
+    `walkAncestorsBounded_nodup` on a 3-node acyclic chain `3 -> 2 -> 1`. -/
+theorem witness_ids_full_and_nodup_nonvacuous :
+    ∃ (st1 st2 : OriginState) (chain : List Nat),
+      registerAtomicFull { fnvMap := [], murmurMap := [] } "pkg" none 10 20 = .ok st1 ∧
+      registerAtomicFull st1 "pkg::fn" (some 10) 11 21 = .ok st2 ∧
+      (∃ err, registerAtomicFull st2 "self" (some 50) 50 60 = .error err) ∧
+      (∃ err, registerAtomicFull st2 "orphan" (some 999) 51 61 = .error err) ∧
+      (∃ err, registerAtomicFull st2 "fnv_collide" none 10 99 = .error err) ∧
+      walkAncestorsBounded (fun k => if k == 3 then some 2 else if k == 2 then some 1 else none) 3 4
+        = .ok chain ∧
+      chain = [3, 2, 1] ∧
+      NodupChain chain := by
+  have hWalk :
+      walkAncestorsBounded (fun k => if k == 3 then some 2 else if k == 2 then some 1 else none) 3 4
+        = .ok [3, 2, 1] := rfl
+  refine ⟨_, _, [3, 2, 1], rfl, rfl,
+          ⟨"invalid or self-cyclic parent", rfl⟩,
+          ⟨"invalid or self-cyclic parent", rfl⟩,
+          ⟨"hash or parent collision", rfl⟩,
+          hWalk, rfl, walkAncestorsBounded_nodup hWalk⟩
+
+/-- **Non-Vacuity Witness 6J:** Witnesses `phase5WholeSuiteGate_sound` across all 7 live A/B duels
+    (`Phase 0`..`Phase 6` with exact counts `4/4, 4/4, 4/4, 4/4, 3/3, 2&4, 4/4`) AND delimiter-
+    injected `ReceiptPayload` distinctness under `encodeCanonicalReceipt_injective`! -/
+theorem witness_wholeSuite_duels_and_receipt_seal_nonvacuous :
+    ∃ (suite : Phase5SuiteModel) (r1 r2 : ReceiptPayload),
+      phase5WholeSuiteGate suite = true ∧
+      suite.duels.length = 7 ∧
+      r1 ≠ r2 ∧
+      encodeCanonicalReceipt r1 ≠ encodeCanonicalReceipt r2 ∧
+      decodeCanonicalReceiptChars (encodeCanonicalReceiptChars r1) = some r1 ∧
+      decodeCanonicalReceiptChars (encodeCanonicalReceiptChars r2) = some r2 := by
+  let suite : Phase5SuiteModel :=
+    { corpusCount := 8
+    , corpusAllOk := true
+    , negTrapPassed := 6
+    , z3Proved := 12, z3Total := 12
+    , mutantsCaught := 12, mutantsTotal := 12
+    , idsPassed := true, axiomsPassed := true, recheckPassed := true
+    , fuzzMatched := 16, fuzzGenerated := 16
+    , duels :=
+      [ { phase := 0, tpProved := 4, tpTotal := 4, fnCaught := 4, fnTotal := 4 }
+      , { phase := 1, tpProved := 4, tpTotal := 4, fnCaught := 4, fnTotal := 4 }
+      , { phase := 2, tpProved := 4, tpTotal := 4, fnCaught := 4, fnTotal := 4 }
+      , { phase := 3, tpProved := 4, tpTotal := 4, fnCaught := 4, fnTotal := 4 }
+      , { phase := 4, tpProved := 3, tpTotal := 3, fnCaught := 3, fnTotal := 3 }
+      , { phase := 5, tpProved := 2, tpTotal := 2, fnCaught := 4, fnTotal := 4 }
+      , { phase := 6, tpProved := 4, tpTotal := 4, fnCaught := 4, fnTotal := 4 } ] }
+  let r1 : ReceiptPayload :=
+    { z3_version := "Z3 4.13;ab:0/7"
+    , cpp_version := "clang++ 17"
+    , dotnet_version := "9.0.100"
+    , node_version := "v22.0.0"
+    , sample_paths_len := 1
+    , neg_passed := 6
+    , z3_proved := 12, z3_total := 12
+    , mutants_caught := 12, mutants_total := 12
+    , ab_passed := 7, ab_total := 7
+    , fuzz_matched := 16, fuzz_generated := 16
+    , all_passed := true
+    , corpus_results := [{ sample := "01.js:ret:2:99", return_val := "42;sample:1:x", trace_lines := 3 }] }
+  let r2 : ReceiptPayload :=
+    { r1 with ab_passed := 6, all_passed := false }
+  refine ⟨suite, r1, r2, by decide, rfl, by decide, ?_,
+          decodeCanonicalReceiptChars_encodeCanonicalReceiptChars r1,
+          decodeCanonicalReceiptChars_encodeCanonicalReceiptChars r2⟩
+  intro hEq
+  exact absurd (encodeCanonicalReceipt_injective hEq) (by decide)
+
 /-! =========================================================================
-    6. Kernel Axiom Footprint Verification (`#print axioms`)
+    7. Kernel Axiom Footprint Verification (`#print axioms`)
     ========================================================================= -/
 
 #print axioms isCompiledFrom_refl
@@ -931,19 +1858,32 @@ theorem witness_ids_and_walk_nonvacuous :
 #print axioms isCompiledFrom_multiPass_chain
 #print axioms isCompiledFrom_nonVacuous_collapse
 #print axioms fourWay_refinement_exact_collapse
+#print axioms multiSeed_fourWay_exact_collapse
 #print axioms encodeKey_injective
 #print axioms sealDigest_injective
 #print axioms verifyAxioms_bodyRecomputed_sound
 #print axioms verifyAxioms_catches_hidden_print
 #print axioms needsNoMore_monotonic
 #print axioms recheck_dual_oracle_sound
+#print axioms recheck_full_gate_sound
 #print axioms registerAtomic_collision_refused
+#print axioms registerAtomicFull_self_parent_refused
+#print axioms registerAtomicFull_unknown_parent_refused
+#print axioms registerAtomicFull_fnv_or_parent_refused
 #print axioms walkAncestorsBounded_hop_bound
+#print axioms walkAncestorsBounded_nodup
+#print axioms phase5WholeSuiteGate_sound
+#print axioms encodeCanonicalReceipt_injective
+#print axioms sealReceipt_injective
 #print axioms witness_refinement_and_collapse_nonvacuous
 #print axioms witness_overflow_prefix_trans_nonvacuous
 #print axioms witness_verdictCacheKey_injectivity_nonvacuous
 #print axioms witness_verdictAxioms_bodyRecomputed_nonvacuous
 #print axioms witness_recheck_dual_oracle_nonvacuous
 #print axioms witness_ids_and_walk_nonvacuous
+#print axioms witness_multiSeed_fourWay_collapse_nonvacuous
+#print axioms witness_recheck_full_gate_nonvacuous
+#print axioms witness_ids_full_and_nodup_nonvacuous
+#print axioms witness_wholeSuite_duels_and_receipt_seal_nonvacuous
 
 end FablePhase5TeamA

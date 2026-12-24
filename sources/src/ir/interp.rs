@@ -159,7 +159,7 @@ pub fn interpret_mir(prog: &MirProgram, cfg: EvalConfig) -> ExecSnapshot {
         heap: Heap::new(init_id),
         frames: Vec::new(),
         shadow_roots: Vec::new(),
-        stdout_lines: Vec::new(),
+        raw_stdout: String::new(),
         rng,
         cfg,
         steps: 0,
@@ -168,11 +168,23 @@ pub fn interpret_mir(prog: &MirProgram, cfg: EvalConfig) -> ExecSnapshot {
         gc_iso_ok: true,
     };
 
+    let collect_lines = |s: &str| -> Vec<String> {
+        if s.is_empty() {
+            Vec::new()
+        } else {
+            s.strip_suffix('\n')
+                .unwrap_or(s)
+                .split('\n')
+                .map(str::to_string)
+                .collect()
+        }
+    };
+
     match vm.call_named("main", Vec::new()) {
         Ok(ret_val) => ExecSnapshot {
             status: ExecStatus::Exited(0),
             return_val: Some(vm.format_return_val(&ret_val)),
-            stdout_lines: vm.stdout_lines,
+            stdout_lines: collect_lines(&vm.raw_stdout),
             steps_taken: vm.steps,
             gc_collections: vm.gc_collections,
             gc_isomorphism_verified: vm.gc_iso_ok,
@@ -180,7 +192,7 @@ pub fn interpret_mir(prog: &MirProgram, cfg: EvalConfig) -> ExecSnapshot {
         Err(InterpFault::Panic(msg)) => ExecSnapshot {
             status: ExecStatus::Panicked(msg),
             return_val: None,
-            stdout_lines: vm.stdout_lines,
+            stdout_lines: collect_lines(&vm.raw_stdout),
             steps_taken: vm.steps,
             gc_collections: vm.gc_collections,
             gc_isomorphism_verified: vm.gc_iso_ok,
@@ -188,7 +200,7 @@ pub fn interpret_mir(prog: &MirProgram, cfg: EvalConfig) -> ExecSnapshot {
         Err(InterpFault::Overflow(msg)) => ExecSnapshot {
             status: ExecStatus::Overflowed(msg),
             return_val: None,
-            stdout_lines: vm.stdout_lines,
+            stdout_lines: collect_lines(&vm.raw_stdout),
             steps_taken: vm.steps,
             gc_collections: vm.gc_collections,
             gc_isomorphism_verified: vm.gc_iso_ok,
@@ -196,7 +208,7 @@ pub fn interpret_mir(prog: &MirProgram, cfg: EvalConfig) -> ExecSnapshot {
         Err(InterpFault::Crash(msg)) => ExecSnapshot {
             status: ExecStatus::Crashed(msg),
             return_val: None,
-            stdout_lines: vm.stdout_lines,
+            stdout_lines: collect_lines(&vm.raw_stdout),
             steps_taken: vm.steps,
             gc_collections: vm.gc_collections,
             gc_isomorphism_verified: vm.gc_iso_ok,
@@ -209,7 +221,7 @@ struct Vm<'a> {
     heap: Heap,
     frames: Vec<HashMap<String, RuntimeVal>>,
     shadow_roots: Vec<u64>,
-    stdout_lines: Vec<String>,
+    raw_stdout: String,
     rng: SplitMix64,
     cfg: EvalConfig,
     steps: u64,
@@ -409,7 +421,9 @@ impl<'a> Vm<'a> {
             }
             MirStmt::Print { expr, .. } => {
                 let v = self.eval_expr(expr)?;
-                self.stdout_lines.push(self.format_val(&v));
+                let formatted = self.format_val(&v);
+                self.raw_stdout.push_str(&formatted);
+                self.raw_stdout.push('\n');
                 Ok(FlowSignal::Next)
             }
             MirStmt::ExprStmt(e) => {

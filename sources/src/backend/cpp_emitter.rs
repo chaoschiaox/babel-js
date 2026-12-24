@@ -11,7 +11,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::backend::parse_process_output;
 use crate::ir::{BinOp, ExecSnapshot, MirExpr, MirFunction, MirProgram, MirStmt, MirType, UnOp};
 use crate::verify::PathIdOriginTable;
 
@@ -97,6 +96,12 @@ pub fn emit_cpp_program(prog: &MirProgram) -> Result<String, String> {
 
     // 4. Emit function definitions
     for func in &prog.functions {
+        if mir_stmt_has_bad_while_step(&func.body) {
+            return Err(format!(
+                "StepLambdaControlFlowUnsupported in '{}': Return/Break/Continue forbidden inside MirStmt::While.step",
+                func.name
+            ));
+        }
         let _ = writeln!(out, "{} {{", cpp_fn_sig(func));
         emit_cpp_stmt(&func.body, &mut out, 4);
         match func.ret_ty {
@@ -117,6 +122,79 @@ pub fn emit_cpp_program(prog: &MirProgram) -> Result<String, String> {
     Ok(out)
 }
 
+/// Check whether a `MirStmt::While.step` contains `Return` (any depth) or outer `Break`/`Continue`.
+pub(crate) fn mir_step_has_forbidden_ctrl(stmt: &MirStmt, inside_inner_loop: bool) -> bool {
+    match stmt {
+        MirStmt::Return(_) => true,
+        MirStmt::Break | MirStmt::Continue => !inside_inner_loop,
+        MirStmt::Seq(a, b) => {
+            mir_step_has_forbidden_ctrl(a, inside_inner_loop)
+                || mir_step_has_forbidden_ctrl(b, inside_inner_loop)
+        }
+        MirStmt::If { then_s, else_s, .. } => {
+            mir_step_has_forbidden_ctrl(then_s, inside_inner_loop)
+                || mir_step_has_forbidden_ctrl(else_s, inside_inner_loop)
+        }
+        MirStmt::While { step, body, .. } => {
+            step.as_deref()
+                .is_some_and(|st| mir_step_has_forbidden_ctrl(st, false))
+                || mir_step_has_forbidden_ctrl(body, true)
+        }
+        _ => false,
+    }
+}
+
+/// Check whether any `MirStmt::While` in `stmt` has forbidden control flow in its `step` clause.
+pub(crate) fn mir_stmt_has_bad_while_step(stmt: &MirStmt) -> bool {
+    match stmt {
+        MirStmt::Seq(a, b) => mir_stmt_has_bad_while_step(a) || mir_stmt_has_bad_while_step(b),
+        MirStmt::If { then_s, else_s, .. } => {
+            mir_stmt_has_bad_while_step(then_s) || mir_stmt_has_bad_while_step(else_s)
+        }
+        MirStmt::While { step, body, .. } => {
+            step.as_deref()
+                .is_some_and(|st| mir_step_has_forbidden_ctrl(st, false))
+                || step.as_deref().is_some_and(mir_stmt_has_bad_while_step)
+                || mir_stmt_has_bad_while_step(body)
+        }
+        _ => false,
+    }
+}
+
+/// Compile an already-written C++20 file (preserving any `@babel-js-roundtrip-v1` footer) and execute it.
+pub fn compile_and_run_existing_cpp(
+    compiler: &Path,
+    cpp_path: &Path,
+    bin_path: &Path,
+    stem: &str,
+) -> Result<ExecSnapshot, String> {
+    let build = Command::new(compiler)
+        .args([
+            "-std=c++20",
+            "-O2",
+            "-fno-finite-loops",
+            "-Wall",
+            "-Wextra",
+            "-Wno-infinite-recursion",
+            "-Werror",
+        ])
+        .arg(cpp_path)
+        .arg("-o")
+        .arg(bin_path)
+        .output()
+        .map_err(|e| format!("Failed to invoke C++ compiler: {e}"))?;
+
+    if !build.status.success() {
+        return Err(format!(
+            "C++20 compilation failed for '{stem}':\n{}",
+            String::from_utf8_lossy(&build.stderr)
+        ));
+    }
+
+    let mut run_cmd = Command::new(bin_path);
+    crate::backend::run_command_with_timeout(&mut run_cmd, std::time::Duration::from_secs(5))
+}
+
 /// Emit C++20 source, compile with `clang++ -std=c++20 -O2 -Wall -Wextra -Werror`, and execute the native binary.
 pub fn compile_and_run_cpp(
     compiler: &Path,
@@ -129,31 +207,7 @@ pub fn compile_and_run_cpp(
     let bin_path = out_dir.join(format!("{stem}_cpp_bin"));
     let src = emit_cpp_program(prog)?;
     fs::write(&cpp_path, src).map_err(|e| format!("write cpp failed: {e}"))?;
-
-    let build = Command::new(compiler)
-        .args(["-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror"])
-        .arg(&cpp_path)
-        .arg("-o")
-        .arg(&bin_path)
-        .output()
-        .map_err(|e| format!("Failed to invoke C++ compiler: {e}"))?;
-
-    if !build.status.success() {
-        return Err(format!(
-            "C++20 compilation failed for '{stem}':\n{}",
-            String::from_utf8_lossy(&build.stderr)
-        ));
-    }
-
-    let run = Command::new(&bin_path)
-        .output()
-        .map_err(|e| format!("Failed to execute native binary: {e}"))?;
-
-    let snap = parse_process_output(
-        run.status.code(),
-        &String::from_utf8_lossy(&run.stdout),
-        &String::from_utf8_lossy(&run.stderr),
-    );
+    let snap = compile_and_run_existing_cpp(compiler, &cpp_path, &bin_path, stem)?;
     Ok((bin_path, snap))
 }
 
@@ -186,6 +240,70 @@ fn sanitize_ident(raw: &str) -> String {
         }
     }
     out
+}
+
+fn needs_ascii_escape_in_emitted_str(ch: char) -> bool {
+    let u = ch as u32;
+    u < 0x20
+        || (0x7F..=0x9F).contains(&u)
+        || babel_js_roundtrip_verify::invisible::is_trojan_bidi_or_invisible_format(ch)
+        || babel_js_roundtrip_verify::invisible::is_private_use_codepoint(ch)
+        || (0xE0000..=0xE007F).contains(&u)
+}
+
+fn emit_cpp_str_lit(s: &str) -> String {
+    let mut lit = String::with_capacity(s.len() + 2);
+    lit.push('"');
+    let mut prev_was_qmark = false;
+    for ch in s.chars() {
+        match ch {
+            '"' => {
+                lit.push_str("\\\"");
+                prev_was_qmark = false;
+            }
+            '\\' => {
+                lit.push_str("\\\\");
+                prev_was_qmark = false;
+            }
+            '\n' => {
+                lit.push_str("\\n");
+                prev_was_qmark = false;
+            }
+            '\r' => {
+                lit.push_str("\\r");
+                prev_was_qmark = false;
+            }
+            '\t' => {
+                lit.push_str("\\t");
+                prev_was_qmark = false;
+            }
+            '?' if prev_was_qmark => {
+                lit.push_str("\\?");
+                prev_was_qmark = true;
+            }
+            '?' => {
+                lit.push('?');
+                prev_was_qmark = true;
+            }
+            c if needs_ascii_escape_in_emitted_str(c) => {
+                let mut utf8_buf = [0u8; 4];
+                for &b in c.encode_utf8(&mut utf8_buf).as_bytes() {
+                    let _ = write!(lit, "\\{b:03o}");
+                }
+                prev_was_qmark = false;
+            }
+            c => {
+                lit.push(c);
+                prev_was_qmark = false;
+            }
+        }
+    }
+    lit.push('"');
+    if s.as_bytes().contains(&0) {
+        format!("std::string({lit}, {})", s.len())
+    } else {
+        format!("std::string({lit})")
+    }
 }
 
 fn cpp_type(ty: &MirType) -> String {
@@ -279,12 +397,15 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
             );
         }
         MirStmt::Assign { name, value } => {
-            let _ = writeln!(
-                out,
-                "{pad}v_{} = {};",
-                sanitize_ident(name),
-                emit_cpp_expr(value)
-            );
+            let san = sanitize_ident(name);
+            if matches!(value, MirExpr::Var(rhs) if rhs == name) {
+                let _ = writeln!(
+                    out,
+                    "{pad}v_{san} = static_cast<const decltype(v_{san})&>(v_{san});"
+                );
+            } else {
+                let _ = writeln!(out, "{pad}v_{san} = {};", emit_cpp_expr(value));
+            }
         }
         MirStmt::ArraySet {
             array,
@@ -293,7 +414,7 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
         } => {
             let _ = writeln!(
                 out,
-                "{pad}js_arr_set({}, {}, {});",
+                "{pad}{{ auto a_lhs = {}; auto a_idx = {}; auto a_rhs = {}; js_arr_set(std::move(a_lhs), a_idx, std::move(a_rhs)); }}",
                 emit_cpp_expr(array),
                 emit_cpp_expr(index),
                 emit_cpp_expr(value)
@@ -302,7 +423,7 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
         MirStmt::ArrayPush { array, value } => {
             let _ = writeln!(
                 out,
-                "{pad}({})->push_back({});",
+                "{pad}{{ auto a_lhs = {}; auto a_rhs = {}; a_lhs->push_back(std::move(a_rhs)); }}",
                 emit_cpp_expr(array),
                 emit_cpp_expr(value)
             );
@@ -356,7 +477,12 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
             let step_clause = match step.as_deref() {
                 None => String::new(),
                 Some(MirStmt::Assign { name, value }) => {
-                    format!("v_{} = {}", sanitize_ident(name), emit_cpp_expr(value))
+                    let san = sanitize_ident(name);
+                    if matches!(value, MirExpr::Var(rhs) if rhs == name) {
+                        format!("v_{san} = static_cast<const decltype(v_{san})&>(v_{san})")
+                    } else {
+                        format!("v_{san} = {}", emit_cpp_expr(value))
+                    }
                 }
                 Some(MirStmt::RecordSet {
                     record,
@@ -368,6 +494,21 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
                     emit_cpp_expr(record),
                     emit_cpp_expr(value),
                     sanitize_ident(field),
+                ),
+                Some(MirStmt::ArraySet {
+                    array,
+                    index,
+                    value,
+                }) => format!(
+                    "[&]() {{ auto a_lhs = {}; auto a_idx = {}; auto a_rhs = {}; js_arr_set(std::move(a_lhs), a_idx, std::move(a_rhs)); }}()",
+                    emit_cpp_expr(array),
+                    emit_cpp_expr(index),
+                    emit_cpp_expr(value),
+                ),
+                Some(MirStmt::ArrayPush { array, value }) => format!(
+                    "[&]() {{ auto a_lhs = {}; auto a_rhs = {}; a_lhs->push_back(std::move(a_rhs)); }}()",
+                    emit_cpp_expr(array),
+                    emit_cpp_expr(value),
                 ),
                 Some(other) => {
                     let mut inner = String::new();
@@ -399,7 +540,70 @@ fn emit_cpp_stmt(stmt: &MirStmt, out: &mut String, indent: usize) {
     }
 }
 
+fn expr_may_effect_or_trap(expr: &MirExpr) -> bool {
+    match expr {
+        MirExpr::Call { .. } | MirExpr::CallClosure { .. } | MirExpr::ArrayGet { .. } => true,
+        MirExpr::NumLit(_)
+        | MirExpr::BoolLit(_)
+        | MirExpr::StrLit(_)
+        | MirExpr::UnitLit
+        | MirExpr::Var(_) => false,
+        MirExpr::Unary { expr: inner, .. }
+        | MirExpr::ArrayLen { array: inner }
+        | MirExpr::StrLen { str_expr: inner }
+        | MirExpr::RecordGet { record: inner, .. } => expr_may_effect_or_trap(inner),
+        MirExpr::Binary { lhs, rhs, .. } => {
+            expr_may_effect_or_trap(lhs) || expr_may_effect_or_trap(rhs)
+        }
+        MirExpr::Ternary {
+            cond,
+            then_e,
+            else_e,
+        } => {
+            expr_may_effect_or_trap(cond)
+                || expr_may_effect_or_trap(then_e)
+                || expr_may_effect_or_trap(else_e)
+        }
+        MirExpr::MakeClosure { captures, .. } => {
+            captures.iter().any(|(_, ce)| expr_may_effect_or_trap(ce))
+        }
+        MirExpr::AllocArray { elems, .. } => elems.iter().any(expr_may_effect_or_trap),
+        MirExpr::AllocRecord { fields, .. } => {
+            fields.iter().any(|(_, fe)| expr_may_effect_or_trap(fe))
+        }
+    }
+}
+
+fn emit_cpp_binop_str(op: BinOp, l: &str, r: &str) -> String {
+    match op {
+        BinOp::Add => format!("(({l}) + ({r}))"),
+        BinOp::StrConcat => format!("js_str_concat({l}, {r})"),
+        BinOp::Sub => format!("(({l}) - ({r}))"),
+        BinOp::Mul => format!("(({l}) * ({r}))"),
+        BinOp::Div => format!("(({l}) / ({r}))"),
+        BinOp::Rem => format!("std::fmod({l}, {r})"),
+        BinOp::Eq => format!("(({l}) == ({r}))"),
+        BinOp::Ne => format!("(({l}) != ({r}))"),
+        BinOp::Lt => format!("(({l}) < ({r}))"),
+        BinOp::Le => format!("(({l}) <= ({r}))"),
+        BinOp::Gt => format!("(({l}) > ({r}))"),
+        BinOp::Ge => format!("(({l}) >= ({r}))"),
+        BinOp::And => format!("(({l}) && ({r}))"),
+        BinOp::Or => format!("(({l}) || ({r}))"),
+        BinOp::BitAnd => format!("js_bit_and({l}, {r})"),
+        BinOp::BitOr => format!("js_bit_or({l}, {r})"),
+        BinOp::BitXor => format!("js_bit_xor({l}, {r})"),
+        BinOp::Shl => format!("js_shl({l}, {r})"),
+        BinOp::ShrSigned => format!("js_shr_s({l}, {r})"),
+        BinOp::ShrUnsigned => format!("js_shr_u({l}, {r})"),
+    }
+}
+
 fn emit_cpp_expr(expr: &MirExpr) -> String {
+    emit_cpp_expr_at(expr, 0)
+}
+
+fn emit_cpp_expr_at(expr: &MirExpr, seq_depth: usize) -> String {
     match expr {
         MirExpr::NumLit(n) => {
             if n.is_nan() {
@@ -417,11 +621,11 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             }
         }
         MirExpr::BoolLit(b) => b.to_string(),
-        MirExpr::StrLit(s) => format!("std::string({s:?})"),
+        MirExpr::StrLit(s) => emit_cpp_str_lit(s),
         MirExpr::UnitLit => "void()".to_string(),
         MirExpr::Var(name) => format!("v_{}", sanitize_ident(name)),
         MirExpr::Unary { op, expr: inner } => {
-            let ie = emit_cpp_expr(inner);
+            let ie = emit_cpp_expr_at(inner, seq_depth);
             match op {
                 UnOp::Neg => format!("(-({ie}))"),
                 UnOp::Not => format!("(!({ie}))"),
@@ -429,28 +633,29 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             }
         }
         MirExpr::Binary { op, lhs, rhs } => {
-            let l = emit_cpp_expr(lhs);
-            let r = emit_cpp_expr(rhs);
-            match op {
-                BinOp::Add | BinOp::StrConcat => format!("(({l}) + ({r}))"),
-                BinOp::Sub => format!("(({l}) - ({r}))"),
-                BinOp::Mul => format!("(({l}) * ({r}))"),
-                BinOp::Div => format!("(({l}) / ({r}))"),
-                BinOp::Rem => format!("std::fmod({l}, {r})"),
-                BinOp::Eq => format!("(({l}) == ({r}))"),
-                BinOp::Ne => format!("(({l}) != ({r}))"),
-                BinOp::Lt => format!("(({l}) < ({r}))"),
-                BinOp::Le => format!("(({l}) <= ({r}))"),
-                BinOp::Gt => format!("(({l}) > ({r}))"),
-                BinOp::Ge => format!("(({l}) >= ({r}))"),
-                BinOp::And => format!("(({l}) && ({r}))"),
-                BinOp::Or => format!("(({l}) || ({r}))"),
-                BinOp::BitAnd => format!("js_bit_and({l}, {r})"),
-                BinOp::BitOr => format!("js_bit_or({l}, {r})"),
-                BinOp::BitXor => format!("js_bit_xor({l}, {r})"),
-                BinOp::Shl => format!("js_shl({l}, {r})"),
-                BinOp::ShrSigned => format!("js_shr_s({l}, {r})"),
-                BinOp::ShrUnsigned => format!("js_shr_u({l}, {r})"),
+            if !matches!(op, BinOp::And | BinOp::Or)
+                && (expr_may_effect_or_trap(lhs) || expr_may_effect_or_trap(rhs))
+            {
+                let l = emit_cpp_expr_at(lhs, seq_depth + 1);
+                let r = emit_cpp_expr_at(rhs, seq_depth + 1);
+                let t0 = format!("s_{seq_depth}_0");
+                let t1 = format!("s_{seq_depth}_1");
+                let core = emit_cpp_binop_str(*op, &t0, &t1);
+                format!("[&]() {{ auto {t0} = {l}; auto {t1} = {r}; return {core}; }}()")
+            } else {
+                let l = emit_cpp_expr_at(lhs, seq_depth);
+                let r_raw = emit_cpp_expr_at(rhs, seq_depth);
+                let r = if matches!(
+                    op,
+                    BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+                ) && l == r_raw
+                    && matches!(lhs.as_ref(), MirExpr::Var(_) | MirExpr::RecordGet { .. })
+                {
+                    format!("static_cast<const decltype({l})&>({l})")
+                } else {
+                    r_raw
+                };
+                emit_cpp_binop_str(*op, &l, &r)
             }
         }
         MirExpr::Ternary {
@@ -459,13 +664,35 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             else_e,
         } => format!(
             "(({}) ? ({}) : ({}))",
-            emit_cpp_expr(cond),
-            emit_cpp_expr(then_e),
-            emit_cpp_expr(else_e)
+            emit_cpp_expr_at(cond, seq_depth),
+            emit_cpp_expr_at(then_e, seq_depth),
+            emit_cpp_expr_at(else_e, seq_depth)
         ),
         MirExpr::Call { callee, args } => {
-            let a: Vec<String> = args.iter().map(emit_cpp_expr).collect();
-            format!("fn_{}({})", sanitize_ident(callee), a.join(", "))
+            if args.len() >= 2 && args.iter().any(expr_may_effect_or_trap) {
+                let mut binds = Vec::with_capacity(args.len());
+                let mut tnames = Vec::with_capacity(args.len());
+                for (i, a) in args.iter().enumerate() {
+                    let tn = format!("s_{seq_depth}_{i}");
+                    binds.push(format!(
+                        "auto {tn} = {};",
+                        emit_cpp_expr_at(a, seq_depth + 1)
+                    ));
+                    tnames.push(tn);
+                }
+                format!(
+                    "[&]() {{ {} return fn_{}({}); }}()",
+                    binds.join(" "),
+                    sanitize_ident(callee),
+                    tnames.join(", ")
+                )
+            } else {
+                let a: Vec<String> = args
+                    .iter()
+                    .map(|x| emit_cpp_expr_at(x, seq_depth))
+                    .collect();
+                format!("fn_{}({})", sanitize_ident(callee), a.join(", "))
+            }
         }
         MirExpr::MakeClosure {
             func_name,
@@ -474,7 +701,10 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             param_types,
             ret_type,
         } => {
-            let cap_vals: Vec<String> = captures.iter().map(|(_, e)| emit_cpp_expr(e)).collect();
+            let cap_vals: Vec<String> = captures
+                .iter()
+                .map(|(_, e)| emit_cpp_expr_at(e, seq_depth))
+                .collect();
             let env_ctor = format!(
                 "std::shared_ptr<Rec_{}>(new Rec_{}{{{}}})",
                 sanitize_ident(env_record),
@@ -507,11 +737,46 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             )
         }
         MirExpr::CallClosure { closure, args, .. } => {
-            let a: Vec<String> = args.iter().map(emit_cpp_expr).collect();
-            format!("({})({})", emit_cpp_expr(closure), a.join(", "))
+            if !args.is_empty()
+                && (expr_may_effect_or_trap(closure) || args.iter().any(expr_may_effect_or_trap))
+            {
+                let mut binds = Vec::with_capacity(args.len() + 1);
+                let clo_t = format!("s_{seq_depth}_0");
+                binds.push(format!(
+                    "auto {clo_t} = {};",
+                    emit_cpp_expr_at(closure, seq_depth + 1)
+                ));
+                let mut tnames = Vec::with_capacity(args.len());
+                for (i, a) in args.iter().enumerate() {
+                    let tn = format!("s_{seq_depth}_{}", i + 1);
+                    binds.push(format!(
+                        "auto {tn} = {};",
+                        emit_cpp_expr_at(a, seq_depth + 1)
+                    ));
+                    tnames.push(tn);
+                }
+                format!(
+                    "[&]() {{ {} return ({clo_t})({}); }}()",
+                    binds.join(" "),
+                    tnames.join(", ")
+                )
+            } else {
+                let a: Vec<String> = args
+                    .iter()
+                    .map(|x| emit_cpp_expr_at(x, seq_depth))
+                    .collect();
+                format!(
+                    "({})({})",
+                    emit_cpp_expr_at(closure, seq_depth),
+                    a.join(", ")
+                )
+            }
         }
         MirExpr::AllocArray { elem_ty, elems } => {
-            let vals: Vec<String> = elems.iter().map(emit_cpp_expr).collect();
+            let vals: Vec<String> = elems
+                .iter()
+                .map(|x| emit_cpp_expr_at(x, seq_depth))
+                .collect();
             format!(
                 "std::make_shared<std::vector<{}>>(std::initializer_list<{}>{{{}}})",
                 cpp_type(elem_ty),
@@ -519,22 +784,49 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
                 vals.join(", ")
             )
         }
-        MirExpr::ArrayGet { array, index, .. } => {
-            format!(
-                "js_arr_get({}, {})",
-                emit_cpp_expr(array),
-                emit_cpp_expr(index)
-            )
+        MirExpr::ArrayGet {
+            array,
+            index,
+            elem_ty,
+        } => {
+            if expr_may_effect_or_trap(array) || expr_may_effect_or_trap(index) {
+                let t0 = format!("s_{seq_depth}_0");
+                let t1 = format!("s_{seq_depth}_1");
+                format!(
+                    "[&]() {{ auto {t0} = {}; auto {t1} = {}; return js_arr_get<{}>({t0}, {t1}); }}()",
+                    emit_cpp_expr_at(array, seq_depth + 1),
+                    emit_cpp_expr_at(index, seq_depth + 1),
+                    cpp_type(elem_ty)
+                )
+            } else {
+                format!(
+                    "js_arr_get<{}>({}, {})",
+                    cpp_type(elem_ty),
+                    emit_cpp_expr_at(array, seq_depth),
+                    emit_cpp_expr_at(index, seq_depth)
+                )
+            }
         }
         MirExpr::ArrayLen { array } => {
-            format!("static_cast<double>(({})->size())", emit_cpp_expr(array))
+            format!(
+                "static_cast<double>(({})->size())",
+                emit_cpp_expr_at(array, seq_depth)
+            )
         }
-        MirExpr::StrLen { str_expr } => format!("js_str_utf16_len({})", emit_cpp_expr(str_expr)),
+        MirExpr::StrLen { str_expr } => {
+            format!(
+                "js_str_utf16_len({})",
+                emit_cpp_expr_at(str_expr, seq_depth)
+            )
+        }
         MirExpr::AllocRecord {
             record_name,
             fields,
         } => {
-            let fvals: Vec<String> = fields.iter().map(|(_, v)| emit_cpp_expr(v)).collect();
+            let fvals: Vec<String> = fields
+                .iter()
+                .map(|(_, v)| emit_cpp_expr_at(v, seq_depth))
+                .collect();
             let sname = sanitize_ident(record_name);
             format!(
                 "std::shared_ptr<Rec_{sname}>(new Rec_{sname}{{{}}})",
@@ -542,12 +834,16 @@ fn emit_cpp_expr(expr: &MirExpr) -> String {
             )
         }
         MirExpr::RecordGet { record, field, .. } => {
-            format!("({})->f_{}", emit_cpp_expr(record), sanitize_ident(field))
+            format!(
+                "({})->f_{}",
+                emit_cpp_expr_at(record, seq_depth),
+                sanitize_ident(field)
+            )
         }
     }
 }
 
-const CPP_RUNTIME_PRELUDE: &str = r#"// Generated by babel-js verified compiler (C++20 target)
+pub(crate) const CPP_RUNTIME_PRELUDE: &str = r#"// Generated by babel-js verified compiler (C++20 target)
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -610,7 +906,7 @@ const CPP_RUNTIME_PRELUDE: &str = r#"// Generated by babel-js verified compiler 
 }
 
 template <typename T>
-static inline T js_arr_get(const std::shared_ptr<std::vector<T>>& arr, double idx) {
+static inline T js_arr_get(std::shared_ptr<std::vector<T>> arr, double idx) {
     if (!arr || !std::isfinite(idx) || idx < 0.0 || std::trunc(idx) != idx || idx >= static_cast<double>(arr->size())) {
         std::cerr << "Deterministic trap: array index out of bounds\n";
         std::exit(101);
@@ -624,7 +920,7 @@ static inline T js_arr_get(const std::shared_ptr<std::vector<T>>& arr, double id
 }
 
 template <typename T>
-static inline void js_arr_set(const std::shared_ptr<std::vector<T>>& arr, double idx, T val) {
+static inline void js_arr_set(std::shared_ptr<std::vector<T>> arr, double idx, T val) {
     if (!arr || !std::isfinite(idx) || idx < 0.0 || std::trunc(idx) != idx || idx >= static_cast<double>(arr->size())) {
         std::cerr << "Deterministic trap: array index out of bounds\n";
         std::exit(101);
@@ -635,6 +931,10 @@ static inline void js_arr_set(const std::shared_ptr<std::vector<T>>& arr, double
         std::exit(101);
     }
     (*arr)[i] = std::move(val);
+}
+
+[[maybe_unused]] static inline std::string js_str_concat(std::string a, std::string b) {
+    return a + b;
 }
 
 [[maybe_unused]] static inline double js_str_utf16_len(const std::string& s) {
@@ -662,19 +962,51 @@ static inline void js_arr_set(const std::shared_ptr<std::vector<T>>& arr, double
     if (std::isnan(n)) return "NaN";
     if (std::isinf(n)) return n > 0.0 ? "Infinity" : "-Infinity";
     if (n == 0.0) return "0";
-    if (std::trunc(n) == n && std::abs(n) <= 9007199254740991.0) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(0) << n;
-        return oss.str();
-    }
+    bool neg = std::signbit(n);
+    double abs_n = std::abs(n);
     char buf[64];
-    auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), n);
-    if (ec == std::errc{}) {
-        return std::string(buf, ptr);
+    auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), abs_n, std::chars_format::scientific);
+    if (ec != std::errc{}) return "NaN";
+    std::string sci(buf, ptr);
+    auto epos = sci.find('e');
+    if (epos == std::string::npos) epos = sci.find('E');
+    std::string mant = (epos == std::string::npos) ? sci : sci.substr(0, epos);
+    int exp_val = (epos == std::string::npos) ? 0 : std::stoi(sci.substr(epos + 1));
+    std::string digits;
+    int dec_exp = exp_val;
+    auto dpos = mant.find('.');
+    if (dpos != std::string::npos) {
+        digits = mant.substr(0, dpos) + mant.substr(dpos + 1);
+        dec_exp -= static_cast<int>(mant.size() - 1 - dpos);
+    } else {
+        digits = mant;
     }
-    std::ostringstream oss;
-    oss << std::setprecision(17) << n;
-    return oss.str();
+    while (digits.size() > 1 && digits.front() == '0') digits.erase(digits.begin());
+    while (digits.size() > 1 && digits.back() == '0') {
+        digits.pop_back();
+        dec_exp += 1;
+    }
+    int k = static_cast<int>(digits.size());
+    int n_pos = dec_exp + k;
+    std::string body;
+    if (k <= n_pos && n_pos <= 21) {
+        body = digits + std::string(static_cast<std::size_t>(n_pos - k), '0');
+    } else if (0 < n_pos && n_pos <= 21) {
+        body = digits.substr(0, static_cast<std::size_t>(n_pos)) + "." +
+               digits.substr(static_cast<std::size_t>(n_pos));
+    } else if (-6 < n_pos && n_pos <= 0) {
+        body = "0." + std::string(static_cast<std::size_t>(-n_pos), '0') + digits;
+    } else {
+        int sci_e = n_pos - 1;
+        char sign_ch = (sci_e >= 0) ? '+' : '-';
+        int abs_e = (sci_e >= 0) ? sci_e : -sci_e;
+        if (digits.size() == 1) {
+            body = digits + "e" + sign_ch + std::to_string(abs_e);
+        } else {
+            body = digits.substr(0, 1) + "." + digits.substr(1) + "e" + sign_ch + std::to_string(abs_e);
+        }
+    }
+    return neg ? ("-" + body) : body;
 }
 
 "#;

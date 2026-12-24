@@ -6,16 +6,22 @@
   Mechanically proves:
     1. Bit-exact 32-bit `BVDecide` theorems for ECMAScript `ToInt32`/`ToUint32`
        shift-count masking (`< 32`), mod-32 shift periodicity, `| 0` idempotence,
-       signed `>>` vs unsigned `>>>` (agreement on non-negative inputs, sign
-       preservation/clearing, and `-1 >>> 0 = 4294967295` 64-bit widening separation),
-       and Murmur3 `rotl32` (`rotl17`, `rotl15`, `rotl13`, and general `0 < r < 32`);
+       `~` bitwise NOT involution/two's-complement/De Morgan laws, signed `>>` vs
+       unsigned `>>>` (agreement on non-negative inputs, sign preservation/clearing,
+       and `-1 >>> 0 = 4294967295` 64-bit widening separation), and Murmur3 `rotl32`
+       (`rotl17`, `rotl15`, `rotl13`, and general `0 < r < 32`);
     2. Inductive Floyd-Hoare summation loop correctness: Initiation, Consecution,
        Ranking variant `> 0` and strict decrease, Postcondition `2 * acc = n * (n - 1)`,
        plus total functional correctness of an executable summation loop;
     3. Structured `While { cond, step, body }` operational semantics proving that
        `Continue` (at top level or nested inside `Seq`/`If`) ALWAYS executes `step`
-       before re-evaluating `cond`, plus separation against naive `while` desugaring;
-    4. Explicit existential (`∃`) Non-Vacuity witnesses for every theorem family.
+       before re-evaluating `cond`, separation against naive `while` desugaring, and
+       pointwise `While` congruence justifying `z3_smt.rs` structured loop validation;
+    4. Universal `strip_types_for_node` ↔ `JS-MIR` `for`-loop simulation across
+       arbitrary `init`/`step` statements (`VarDecl`, `Assign`, `MemberAssign`,
+       `IndexAssign`, `ExprStmt`) with `Continue`/`Break`/`Return`, plus concrete
+       `MemberAssign` + `Continue` parity and legacy-stripper divergence refutation;
+    5. Explicit existential (`∃`) Non-Vacuity witnesses for every theorem family.
 -/
 
 import Std.Tactic.BVDecide
@@ -43,6 +49,10 @@ def jsShrUnsigned32 (a b : BitVec 32) : BitVec 32 :=
 /-- ECMAScript `a | 0` `ToInt32` coercion idiom on 32-bit words. -/
 def jsBitOrZero32 (a : BitVec 32) : BitVec 32 :=
   a ||| 0#32
+
+/-- ECMAScript `~a` 32-bit bitwise NOT (`UnOp::BitNot` in `interp.rs:481`, `z3_bitnot` in `z3_smt.rs:411`). -/
+def jsBitNot32 (a : BitVec 32) : BitVec 32 :=
+  ~~~a
 
 /-- Murmur3 32-bit rotate-left `(x << r) | (x >>> (32 - r))` lowered via JS shifts. -/
 def murmur3Rotl32 (x r : BitVec 32) : BitVec 32 :=
@@ -123,6 +133,18 @@ theorem thm_murmur3_rotl32_bijective (x r : BitVec 32)
     (hHi : BitVec.ult r 32#32 = true) :
     murmur3Rotl32 (murmur3Rotl32 x r) (32#32 - r) = x := by
   unfold murmur3Rotl32 jsShl32 jsShrUnsigned32 mask5
+  bv_decide
+
+/-- **Theorem 1.6 (`bv_decide`):** `~` bitwise NOT (`UnOp::BitNot` / `z3_bitnot`) satisfies
+    `~~a = a | 0`, two's-complement negation `~a = -a - 1`, De Morgan duality over `&`/`|`,
+    and 32-bit word agreement `a >>> 0 = a | 0` prior to `ToUint32` vs `ToInt32` widening. -/
+theorem thm_bitnot_involution_demorgan_ushr0 (a b : BitVec 32) :
+    jsBitNot32 (jsBitNot32 a) = jsBitOrZero32 a ∧
+    jsBitNot32 a = (-a - 1#32) ∧
+    jsBitNot32 (a &&& b) = (jsBitNot32 a ||| jsBitNot32 b) ∧
+    jsBitNot32 (a ||| b) = (jsBitNot32 a &&& jsBitNot32 b) ∧
+    jsShrUnsigned32 a 0#32 = jsBitOrZero32 a := by
+  unfold jsBitNot32 jsBitOrZero32 jsShrUnsigned32 mask5
   bv_decide
 
 /-- **Non-Vacuity 1 (`∃` Witnesses for Bitwise Theorems):** -/
@@ -393,6 +415,70 @@ theorem structured_vs_naive_continue_separation :
     execMirStmt 20 init naiveDesugaredOddSum = none := by
   refine ⟨⟨_, rfl, rfl, rfl, rfl⟩, rfl⟩
 
+/-- **Theorem 3.4 (Structured `While` Refinement Congruence — `z3_smt.rs` Loop Validator):**
+    Justifies `match_single_stmt` on `MirStmt::While { cond, step, body }` (`z3_smt.rs:1683-1702`):
+    if `orig` and `cand` have pointwise equivalent loop guards, equivalent bodies, and aligned
+    `(none, none)` or pointwise equivalent `(some sa, some sb)` steps, then the two `While` loops
+    produce identical `(FlowSignal × LoopState)` outcomes for every fuel budget and initial state. -/
+theorem while_refinement_congruence
+    (cond1 cond2 : LoopState → Bool)
+    (step1 step2 : Option MirLoopStmt)
+    (body1 body2 : MirLoopStmt)
+    (hCond : ∀ st, cond1 st = cond2 st)
+    (hBody : ∀ fuel st, execMirStmt fuel st body1 = execMirStmt fuel st body2)
+    (hStep :
+      (step1 = none ∧ step2 = none) ∨
+      ∃ sa sb, step1 = some sa ∧ step2 = some sb ∧
+        ∀ fuel st, execMirStmt fuel st sa = execMirStmt fuel st sb) :
+    ∀ fuel st,
+      execMirStmt fuel st (.whileLoop cond1 step1 body1) =
+      execMirStmt fuel st (.whileLoop cond2 step2 body2) := by
+  intro fuel
+  induction fuel with
+  | zero => intro _; rfl
+  | succ f ih =>
+    intro st
+    simp only [execMirStmt, hCond st, hBody f (st.log "cond")]
+    cases hNot : (!cond2 st) with
+    | true => rfl
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      cases hB : execMirStmt f (st.log "cond") body2 with
+      | none => rfl
+      | some resB =>
+        rcases resB with ⟨sigB, stBody⟩
+        cases sigB with
+        | brk => rfl
+        | ret v => rfl
+        | next =>
+          rcases hStep with ⟨hN1, hN2⟩ | ⟨sa, sb, hS1, hS2, hEqS⟩
+          · subst hN1; subst hN2; exact ih stBody
+          · subst hS1; subst hS2
+            simp only [hEqS f stBody]
+            cases hSt : execMirStmt f stBody sb with
+            | none => rfl
+            | some resS =>
+              rcases resS with ⟨sigS, stStep⟩
+              cases sigS with
+              | next => exact ih stStep
+              | brk => rfl
+              | cont => rfl
+              | ret v => rfl
+        | cont =>
+          rcases hStep with ⟨hN1, hN2⟩ | ⟨sa, sb, hS1, hS2, hEqS⟩
+          · subst hN1; subst hN2; exact ih stBody
+          · subst hS1; subst hS2
+            simp only [hEqS f stBody]
+            cases hSt : execMirStmt f stBody sb with
+            | none => rfl
+            | some resS =>
+              rcases resS with ⟨sigS, stStep⟩
+              cases sigS with
+              | next => exact ih stStep
+              | brk => rfl
+              | cont => rfl
+              | ret v => rfl
+
 /-- **Non-Vacuity 3 (`∃` Witnesses for Structured `While` & Nested `Seq` `Continue`):** -/
 theorem nonvacuity_while_continue_suite :
     (∃ (st stBody stStep : LoopState) (fuel : Nat),
@@ -419,7 +505,448 @@ theorem nonvacuity_while_continue_suite :
            { i := 2, s := 0, events := ["cond", "pre", "step", "cond", "pre", "step", "cond"] },
            rfl, rfl, rfl, rfl⟩⟩
 
--- Kernel Axiom Audit (`#print axioms` across all three theorem families + non-vacuity suites):
+
+/-! ## Section 4: `for`-Loop Arbitrary `init`/`step` Lowering & `strip_types_for_node` Simulation -/
+
+/-- TypeScript type annotations stripped by `strip_types_for_node` (`sources/src/frontend/lexer.rs`). -/
+inductive JsTypeAnn where
+  | number
+  | boolean
+  | record (name : String)
+  | array (elem : JsTypeAnn)
+  deriving DecidableEq, Repr
+
+/-- Execution state modeling local variable `locI`, heap record field `recI` (`rec.i`),
+    heap array slot `arr0` (`arr[0]`), accumulator `acc`, and ordered event log. -/
+structure ForExecState where
+  locI : Int
+  recI : Int
+  arr0 : Int
+  acc : Int
+  events : List String
+  deriving DecidableEq, Repr
+
+def ForExecState.log (st : ForExecState) (ev : String) : ForExecState :=
+  { st with events := st.events ++ [ev] }
+
+/-- All `for (init; cond; step)` header statement forms accepted by `parser.rs:363-386, 424-454`. -/
+inductive JsHeaderStmt where
+  | varDecl (tyAnn : Option JsTypeAnn) (initVal : Int)
+  | varAssign (rhs : ForExecState → Int)
+  | memberAssign (rhs : ForExecState → Int)
+  | indexAssign (rhs : ForExecState → Int)
+  | exprStmt (ev : String)
+
+/-- Typed JS structured loop AST covering `For`, `While`, `Seq`, `If`, `Break`, `Continue`, `Return`,
+    and all `JsHeaderStmt` forms (`VarDecl`, `Assign`, `MemberAssign`, `IndexAssign`, `ExprStmt`). -/
+inductive JsLoopAst where
+  | header (h : JsHeaderStmt)
+  | addAcc (rhs : ForExecState → Int)
+  | seq (s1 s2 : JsLoopAst)
+  | ite (cond : ForExecState → Bool) (thenS elseS : JsLoopAst)
+  | whileStmt (cond : ForExecState → Bool) (body : JsLoopAst)
+  | forStmt (init : Option JsHeaderStmt) (cond : ForExecState → Bool)
+            (step : Option JsHeaderStmt) (body : JsLoopAst)
+  | brk
+  | cont
+  | ret (rhs : ForExecState → Int)
+
+/-- Fixed `strip_types_for_node` (`lexer.rs:508-528`): erases type annotations while preserving
+    EVERY `init` and `step` statement form (`VarDecl`, `Assign`, `MemberAssign`, `IndexAssign`, `ExprStmt`). -/
+def stripHeaderFixed : JsHeaderStmt → JsHeaderStmt
+  | .varDecl _ v => .varDecl none v
+  | .varAssign f => .varAssign f
+  | .memberAssign f => .memberAssign f
+  | .indexAssign f => .indexAssign f
+  | .exprStmt ev => .exprStmt ev
+
+def stripTypesFixed : JsLoopAst → JsLoopAst
+  | .header h => .header (stripHeaderFixed h)
+  | .addAcc f => .addAcc f
+  | .seq s1 s2 => .seq (stripTypesFixed s1) (stripTypesFixed s2)
+  | .ite c t e => .ite c (stripTypesFixed t) (stripTypesFixed e)
+  | .whileStmt c b => .whileStmt c (stripTypesFixed b)
+  | .forStmt init c step b =>
+    .forStmt (init.map stripHeaderFixed) c (step.map stripHeaderFixed) (stripTypesFixed b)
+  | .brk => .brk
+  | .cont => .cont
+  | .ret f => .ret f
+
+/-- Pre-fix buggy stripper (which matched only `VarDecl`/`Assign` in `init` and only `Assign` in `step`,
+    silently erasing `MemberAssign`, `IndexAssign`, and `ExprStmt` in `for` headers to `none`). -/
+def stripForInitLegacyBuggy : Option JsHeaderStmt → Option JsHeaderStmt
+  | some (.varDecl _ v) => some (.varDecl none v)
+  | some (.varAssign f) => some (.varAssign f)
+  | _ => none
+
+def stripForStepLegacyBuggy : Option JsHeaderStmt → Option JsHeaderStmt
+  | some (.varAssign f) => some (.varAssign f)
+  | _ => none
+
+def stripTypesLegacyBuggy : JsLoopAst → JsLoopAst
+  | .header h => .header (stripHeaderFixed h)
+  | .addAcc f => .addAcc f
+  | .seq s1 s2 => .seq (stripTypesLegacyBuggy s1) (stripTypesLegacyBuggy s2)
+  | .ite c t e => .ite c (stripTypesLegacyBuggy t) (stripTypesLegacyBuggy e)
+  | .whileStmt c b => .whileStmt c (stripTypesLegacyBuggy b)
+  | .forStmt init c step b =>
+    .forStmt (stripForInitLegacyBuggy init) c (stripForStepLegacyBuggy step) (stripTypesLegacyBuggy b)
+  | .brk => .brk
+  | .cont => .cont
+  | .ret f => .ret f
+
+/-- ECMA-262 Node.js execution of a single `JsHeaderStmt`. -/
+def evalJsHeader (h : JsHeaderStmt) (st : ForExecState) : ForExecState :=
+  match h with
+  | .varDecl _ v => { st with locI := v, events := st.events ++ ["let_loc"] }
+  | .varAssign f => { st with locI := f st, events := st.events ++ ["assign_loc"] }
+  | .memberAssign f => { st with recI := f st, events := st.events ++ ["member_assign"] }
+  | .indexAssign f => { st with arr0 := f st, events := st.events ++ ["index_assign"] }
+  | .exprStmt ev => st.log ev
+
+/-- ECMA-262 §14.7.4.2 `ForBodyEvaluation` loop runner for Node.js. -/
+def evalNodeForLoop :
+    Nat →
+    (ForExecState → Bool) →
+    (ForExecState → Option (FlowSignal × ForExecState)) →
+    Option JsHeaderStmt →
+    ForExecState →
+    Option (FlowSignal × ForExecState)
+  | 0, _, _, _, _ => none
+  | fuel + 1, cond, bodyFn, stepOpt, st =>
+    let stCond := st.log "cond"
+    if !cond st then
+      some (.next, stCond)
+    else
+      match bodyFn stCond with
+      | none => none
+      | some (.brk, stBody) => some (.next, stBody)
+      | some (.ret v, stBody) => some (.ret v, stBody)
+      | some (.next, stBody) | some (.cont, stBody) =>
+        let stNext := match stepOpt with
+          | none => stBody
+          | some h => evalJsHeader h stBody
+        evalNodeForLoop fuel cond bodyFn stepOpt stNext
+
+/-- ECMA-262 Node.js AST evaluator parameterized by per-loop iteration budget `iterFuel`. -/
+def evalNodeAst (iterFuel : Nat) : JsLoopAst → ForExecState → Option (FlowSignal × ForExecState)
+  | .header h, st => some (.next, evalJsHeader h st)
+  | .addAcc f, st => some (.next, { st with acc := st.acc + f st, events := st.events ++ ["add_acc"] })
+  | .seq s1 s2, st =>
+    match evalNodeAst iterFuel s1 st with
+    | some (.next, st1) => evalNodeAst iterFuel s2 st1
+    | other => other
+  | .ite cond thenS elseS, st =>
+    if cond st then evalNodeAst iterFuel thenS st else evalNodeAst iterFuel elseS st
+  | .whileStmt cond body, st =>
+    evalNodeForLoop iterFuel cond (evalNodeAst iterFuel body) none st
+  | .forStmt init cond step body, st =>
+    let stInit := match init with
+      | none => st
+      | some h => evalJsHeader h st
+    evalNodeForLoop iterFuel cond (evalNodeAst iterFuel body) step stInit
+  | .brk, st => some (.brk, st)
+  | .cont, st => some (.cont, st)
+  | .ret f, st => some (.ret (f st), st)
+
+/-- Lowered `JS-MIR` statement representation (`MirStmt` in `sources/src/ir/mod.rs` & `lower.rs`). -/
+inductive MirForStmt where
+  | letLoc (v : Int)
+  | assignLoc (f : ForExecState → Int)
+  | recordSet (f : ForExecState → Int)
+  | arraySet (f : ForExecState → Int)
+  | exprEffect (ev : String)
+  | addAcc (f : ForExecState → Int)
+  | seq (s1 s2 : MirForStmt)
+  | ite (cond : ForExecState → Bool) (thenS elseS : MirForStmt)
+  | whileLoop (cond : ForExecState → Bool) (step : Option MirForStmt) (body : MirForStmt)
+  | brk
+  | cont
+  | ret (f : ForExecState → Int)
+
+/-- Lowering of `JsHeaderStmt` to `JS-MIR` (`lower.rs:252-367`: `MemberAssign -> RecordSet`, `IndexAssign -> ArraySet`). -/
+def lowerHeaderToMir : JsHeaderStmt → MirForStmt
+  | .varDecl _ v => .letLoc v
+  | .varAssign f => .assignLoc f
+  | .memberAssign f => .recordSet f
+  | .indexAssign f => .arraySet f
+  | .exprStmt ev => .exprEffect ev
+
+/-- Lowering of `JsLoopAst` to `JS-MIR` (`lower.rs:403-427`: `For { init, cond, step, body }` ->
+    `Seq(init, While { cond, step, body })` or `While { cond, step, body }` when `init = none`). -/
+def lowerToMirFor : JsLoopAst → MirForStmt
+  | .header h => lowerHeaderToMir h
+  | .addAcc f => .addAcc f
+  | .seq s1 s2 => .seq (lowerToMirFor s1) (lowerToMirFor s2)
+  | .ite c t e => .ite c (lowerToMirFor t) (lowerToMirFor e)
+  | .whileStmt c b => .whileLoop c none (lowerToMirFor b)
+  | .forStmt init c step b =>
+    let mirWhile := MirForStmt.whileLoop c (step.map lowerHeaderToMir) (lowerToMirFor b)
+    match init with
+    | none => mirWhile
+    | some h => .seq (lowerHeaderToMir h) mirWhile
+  | .brk => .brk
+  | .cont => .cont
+  | .ret f => .ret f
+
+/-- `JS-MIR` `Vm::exec_stmt` loop runner (`interp.rs:435-453`) executing general `MirForStmt` steps. -/
+def execMirWhileLoop :
+    Nat →
+    (ForExecState → Bool) →
+    (ForExecState → Option (FlowSignal × ForExecState)) →
+    Option (ForExecState → Option (FlowSignal × ForExecState)) →
+    ForExecState →
+    Option (FlowSignal × ForExecState)
+  | 0, _, _, _, _ => none
+  | fuel + 1, cond, bodyFn, stepFnOpt, st =>
+    let stCond := st.log "cond"
+    if !cond st then
+      some (.next, stCond)
+    else
+      match bodyFn stCond with
+      | none => none
+      | some (.brk, stBody) => some (.next, stBody)
+      | some (.ret v, stBody) => some (.ret v, stBody)
+      | some (.next, stBody) | some (.cont, stBody) =>
+        match stepFnOpt with
+        | none => execMirWhileLoop fuel cond bodyFn none stBody
+        | some stepFn =>
+          match stepFn stBody with
+          | none => none
+          | some (.next, stStep) => execMirWhileLoop fuel cond bodyFn (some stepFn) stStep
+          | some (otherSig, stStep) => some (otherSig, stStep)
+
+/-- `JS-MIR` statement evaluator (`interp.rs:324-460`). -/
+def execMirFor (iterFuel : Nat) : MirForStmt → ForExecState → Option (FlowSignal × ForExecState)
+  | .letLoc v, st => some (.next, { st with locI := v, events := st.events ++ ["let_loc"] })
+  | .assignLoc f, st => some (.next, { st with locI := f st, events := st.events ++ ["assign_loc"] })
+  | .recordSet f, st => some (.next, { st with recI := f st, events := st.events ++ ["member_assign"] })
+  | .arraySet f, st => some (.next, { st with arr0 := f st, events := st.events ++ ["index_assign"] })
+  | .exprEffect ev, st => some (.next, st.log ev)
+  | .addAcc f, st => some (.next, { st with acc := st.acc + f st, events := st.events ++ ["add_acc"] })
+  | .seq s1 s2, st =>
+    match execMirFor iterFuel s1 st with
+    | some (.next, st1) => execMirFor iterFuel s2 st1
+    | other => other
+  | .ite cond thenS elseS, st =>
+    if cond st then execMirFor iterFuel thenS st else execMirFor iterFuel elseS st
+  | .whileLoop cond none body, st =>
+    execMirWhileLoop iterFuel cond (execMirFor iterFuel body) none st
+  | .whileLoop cond (some stepS) body, st =>
+    execMirWhileLoop iterFuel cond (execMirFor iterFuel body) (some (execMirFor iterFuel stepS)) st
+  | .brk, st => some (.brk, st)
+  | .cont, st => some (.cont, st)
+  | .ret f, st => some (.ret (f st), st)
+
+/-- **Theorem 4.1 (`strip_types_for_node` Header Preservation & `JS-MIR` Lowering Equivalence):**
+    Every `for`-loop header statement `h : JsHeaderStmt` (`VarDecl`, `Assign`, `MemberAssign`,
+    `IndexAssign`, `ExprStmt`) preserved by `stripHeaderFixed` executes identically in Node.js and
+    in lowered `JS-MIR` (`RecordSet`, `ArraySet`, `Let`, `Assign`, `ExprStmt`). -/
+theorem strip_types_for_node_header_mir_equiv
+    (iterFuel : Nat) (h : JsHeaderStmt) (st : ForExecState) :
+    evalJsHeader (stripHeaderFixed h) st = evalJsHeader h st ∧
+    execMirFor iterFuel (lowerHeaderToMir h) st = some (.next, evalJsHeader h st) := by
+  cases h <;> exact ⟨rfl, rfl⟩
+
+private theorem node_loop_none_equiv_mir_while
+    (iterFuel : Nat)
+    (cond : ForExecState → Bool)
+    (bodyNode bodyMir : ForExecState → Option (FlowSignal × ForExecState))
+    (hBody : ∀ s, bodyNode s = bodyMir s)
+    (st : ForExecState) :
+    evalNodeForLoop iterFuel cond bodyNode none st =
+    execMirWhileLoop iterFuel cond bodyMir none st := by
+  induction iterFuel generalizing st with
+  | zero => rfl
+  | succ fuel ih =>
+    simp only [evalNodeForLoop, execMirWhileLoop, hBody (st.log "cond")]
+    cases hNot : (!cond st) with
+    | true => rfl
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      cases hB : bodyMir (st.log "cond") with
+      | none => rfl
+      | some res =>
+        rcases res with ⟨sig, stBody⟩
+        cases sig with
+        | next => exact ih stBody
+        | brk => rfl
+        | cont => exact ih stBody
+        | ret v => rfl
+
+private theorem node_loop_some_equiv_mir_while
+    (iterFuel : Nat)
+    (cond : ForExecState → Bool)
+    (bodyNode bodyMir : ForExecState → Option (FlowSignal × ForExecState))
+    (hStep : JsHeaderStmt)
+    (stepMir : ForExecState → Option (FlowSignal × ForExecState))
+    (hBody : ∀ s, bodyNode s = bodyMir s)
+    (hStepEq : ∀ s, stepMir s = some (.next, evalJsHeader hStep s))
+    (st : ForExecState) :
+    evalNodeForLoop iterFuel cond bodyNode (some (stripHeaderFixed hStep)) st =
+    execMirWhileLoop iterFuel cond bodyMir (some stepMir) st := by
+  induction iterFuel generalizing st with
+  | zero => rfl
+  | succ fuel ih =>
+    simp only [evalNodeForLoop, execMirWhileLoop, hBody (st.log "cond")]
+    cases hNot : (!cond st) with
+    | true => rfl
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      cases hB : bodyMir (st.log "cond") with
+      | none => rfl
+      | some res =>
+        rcases res with ⟨sig, stBody⟩
+        have hStrip : evalJsHeader (stripHeaderFixed hStep) stBody = evalJsHeader hStep stBody :=
+          (strip_types_for_node_header_mir_equiv 0 hStep stBody).1
+        cases sig with
+        | next =>
+          simp only [hStrip, hStepEq stBody]
+          exact ih (evalJsHeader hStep stBody)
+        | brk => rfl
+        | cont =>
+          simp only [hStrip, hStepEq stBody]
+          exact ih (evalJsHeader hStep stBody)
+        | ret v => rfl
+
+/-- **Theorem 4.2 (Universal `strip_types_for_node` ↔ `JS-MIR` Simulation Theorem):**
+    For ALL `iterFuel : Nat`, ALL structured ASTs `ast : JsLoopAst` (with arbitrarily nested
+    `for` and `while` loops, `MemberAssign` / `IndexAssign` / `VarDecl` / `Assign` / `ExprStmt`
+    `init` and `step` clauses, and `Continue` / `Break` / `Return`), and ALL initial states `st`,
+    evaluating the fixed Node.js stripped AST produces the EXACT same `(FlowSignal × ForExecState)`
+    as lowering to `JS-MIR` (`lowerToMirFor`) and executing `execMirFor`! -/
+theorem strip_types_for_node_mir_simulation
+    (iterFuel : Nat) (ast : JsLoopAst) (st : ForExecState) :
+    evalNodeAst iterFuel (stripTypesFixed ast) st =
+    execMirFor iterFuel (lowerToMirFor ast) st := by
+  induction ast generalizing st with
+  | header h =>
+    rcases strip_types_for_node_header_mir_equiv iterFuel h st with ⟨h1, h2⟩
+    simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, h1, h2]
+  | addAcc f => rfl
+  | seq s1 s2 ih1 ih2 =>
+    simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor, ih1 st]
+    cases h1 : execMirFor iterFuel (lowerToMirFor s1) st with
+    | none => rfl
+    | some res1 =>
+      rcases res1 with ⟨sig1, st1⟩
+      cases sig1 with
+      | next => exact ih2 st1
+      | brk => rfl
+      | cont => rfl
+      | ret v => rfl
+  | ite cond thenS elseS iht ihe =>
+    simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor]
+    cases cond st with
+    | true => simp [iht st]
+    | false => simp [ihe st]
+  | whileStmt cond body ihb =>
+    simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor]
+    exact node_loop_none_equiv_mir_while iterFuel cond
+      (evalNodeAst iterFuel (stripTypesFixed body))
+      (execMirFor iterFuel (lowerToMirFor body))
+      ihb st
+  | forStmt init cond step body ihb =>
+    cases init with
+    | none =>
+      cases step with
+      | none =>
+        simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor, Option.map]
+        exact node_loop_none_equiv_mir_while iterFuel cond
+          (evalNodeAst iterFuel (stripTypesFixed body))
+          (execMirFor iterFuel (lowerToMirFor body))
+          ihb st
+      | some hStep =>
+        simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor, Option.map]
+        exact node_loop_some_equiv_mir_while iterFuel cond
+          (evalNodeAst iterFuel (stripTypesFixed body))
+          (execMirFor iterFuel (lowerToMirFor body))
+          hStep
+          (execMirFor iterFuel (lowerHeaderToMir hStep))
+          ihb
+          (fun s => (strip_types_for_node_header_mir_equiv iterFuel hStep s).2)
+          st
+    | some hInit =>
+      have hInitStrip : evalJsHeader (stripHeaderFixed hInit) st = evalJsHeader hInit st :=
+        (strip_types_for_node_header_mir_equiv iterFuel hInit st).1
+      have hInitMir : execMirFor iterFuel (lowerHeaderToMir hInit) st = some (.next, evalJsHeader hInit st) :=
+        (strip_types_for_node_header_mir_equiv iterFuel hInit st).2
+      cases step with
+      | none =>
+        simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor, Option.map, hInitStrip, hInitMir]
+        exact node_loop_none_equiv_mir_while iterFuel cond
+          (evalNodeAst iterFuel (stripTypesFixed body))
+          (execMirFor iterFuel (lowerToMirFor body))
+          ihb (evalJsHeader hInit st)
+      | some hStep =>
+        simp only [stripTypesFixed, lowerToMirFor, evalNodeAst, execMirFor, Option.map, hInitStrip, hInitMir]
+        exact node_loop_some_equiv_mir_while iterFuel cond
+          (evalNodeAst iterFuel (stripTypesFixed body))
+          (execMirFor iterFuel (lowerToMirFor body))
+          hStep
+          (execMirFor iterFuel (lowerHeaderToMir hStep))
+          ihb
+          (fun s => (strip_types_for_node_header_mir_equiv iterFuel hStep s).2)
+          (evalJsHeader hInit st)
+  | brk => rfl
+  | cont => rfl
+  | ret f => rfl
+
+/-- Concrete `MemberAssign` `for`-loop with `Continue`:
+    `for (rec.i = 0; rec.i < 6; rec.i = rec.i + 1) { if (rec.i % 2 === 0) { continue; } s = s + rec.i; }` -/
+def memberAssignOddSumFor : JsLoopAst :=
+  .forStmt
+    (some (.memberAssign (fun _ => 0)))
+    (fun st => decide (st.recI < 6))
+    (some (.memberAssign (fun st => st.recI + 1)))
+    (.seq
+      (.ite (fun st => decide (st.recI % 2 = 0)) .cont (.header (.exprStmt "odd")))
+      (.addAcc (fun st => st.recI)))
+
+/-- **Theorem 4.3 (`MemberAssign` `for`-Loop Step + `Continue` Parity & Legacy-Bug Refutation):**
+    1. Fixed `strip_types_for_node` and `JS-MIR` (`RecordSet` inside `While.step`) BOTH terminate
+       cleanly on `memberAssignOddSumFor` with `recI = 6` and `acc = 9` (`1 + 3 + 5`);
+    2. Pre-fix `stripTypesLegacyBuggy` (which dropped `MemberAssign` in `init` and `step`) diverges
+       (`none` at iteration budget `10`) when `recI` starts at `0` because `continue` re-enters
+       `rec.i < 6` without advancing `rec.i`! -/
+theorem for_member_assign_continue_parity_and_legacy_refutation :
+    let initSt : ForExecState := { locI := 0, recI := 0, arr0 := 0, acc := 0, events := [] }
+    (∃ finalSt : ForExecState,
+      evalNodeAst 10 (stripTypesFixed memberAssignOddSumFor) initSt = some (.next, finalSt) ∧
+      execMirFor 10 (lowerToMirFor memberAssignOddSumFor) initSt = some (.next, finalSt) ∧
+      finalSt.recI = 6 ∧
+      finalSt.acc = 9) ∧
+    evalNodeAst 10 (stripTypesLegacyBuggy memberAssignOddSumFor) initSt = none := by
+  refine ⟨⟨_, rfl, rfl, rfl, rfl⟩, rfl⟩
+
+/-- **Non-Vacuity 4 (`∃` Witnesses for `MemberAssign` & `IndexAssign` `for`-Loop Headers with `Continue`):** -/
+theorem nonvacuity_for_header_step_suite :
+    (∃ (initSt finalSt : ForExecState),
+      initSt.recI = -99 ∧
+      evalNodeAst 10 (stripTypesFixed memberAssignOddSumFor) initSt = some (.next, finalSt) ∧
+      execMirFor 10 (lowerToMirFor memberAssignOddSumFor) initSt = some (.next, finalSt) ∧
+      initSt.recI ≠ finalSt.recI ∧
+      finalSt.recI = 6 ∧
+      finalSt.acc = 9) ∧
+    (∃ (initSt finalSt : ForExecState),
+      let indexForAst := JsLoopAst.forStmt
+        (some (.indexAssign (fun _ => 1)))
+        (fun st => decide (st.arr0 < 7))
+        (some (.indexAssign (fun st => st.arr0 + 2)))
+        (.seq
+          (.ite (fun st => decide (st.arr0 = 3)) .cont (.header (.exprStmt "keep")))
+          (.addAcc (fun st => st.arr0)))
+      evalNodeAst 8 (stripTypesFixed indexForAst) initSt = some (.next, finalSt) ∧
+      execMirFor 8 (lowerToMirFor indexForAst) initSt = some (.next, finalSt) ∧
+      initSt.arr0 ≠ finalSt.arr0 ∧
+      finalSt.arr0 = 7 ∧
+      finalSt.acc = 6) := by
+  refine ⟨⟨{ locI := 0, recI := -99, arr0 := 0, acc := 0, events := [] },
+           _, rfl, rfl, rfl, by decide, rfl, rfl⟩,
+          ⟨{ locI := 0, recI := 0, arr0 := 0, acc := 0, events := [] },
+           _, rfl, rfl, by decide, rfl, rfl⟩⟩
+
+-- Kernel Axiom Audit (`#print axioms` across all four theorem families + non-vacuity suites):
 #print axioms thm_shift_mask_lt_32
 #print axioms thm_shift_periodic_mod32
 #print axioms thm_bitor_zero_idempotent
@@ -429,6 +956,7 @@ theorem nonvacuity_while_continue_suite :
 #print axioms thm_ushr_zero_vs_sshr_zero_widen64
 #print axioms thm_murmur3_rotl_constants
 #print axioms thm_murmur3_rotl32_bijective
+#print axioms thm_bitnot_involution_demorgan_ushr0
 #print axioms nonvacuity_bitwise_suite
 #print axioms floyd_hoare_initiation
 #print axioms floyd_hoare_consecution
@@ -439,6 +967,11 @@ theorem nonvacuity_while_continue_suite :
 #print axioms while_continue_executes_step_before_recond
 #print axioms while_nested_seq_continue_skips_tail_and_runs_step
 #print axioms structured_vs_naive_continue_separation
+#print axioms while_refinement_congruence
 #print axioms nonvacuity_while_continue_suite
+#print axioms strip_types_for_node_header_mir_equiv
+#print axioms strip_types_for_node_mir_simulation
+#print axioms for_member_assign_continue_parity_and_legacy_refutation
+#print axioms nonvacuity_for_header_step_suite
 
 end FableP3TeamA

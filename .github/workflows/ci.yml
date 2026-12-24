@@ -36,18 +36,19 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             sources/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('sources/Cargo.lock') }}
+            sources/roundtrip-verify/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('sources/Cargo.lock', 'sources/roundtrip-verify/Cargo.lock') }}
 
       - name: Check formatting
-        run: cd sources && cargo fmt --check
+        run: make check-fmt
 
       - name: Run Clippy
-        run: cd sources && cargo clippy --all-targets -- -D warnings
+        run: make clippy
 
       - name: Run unit, integration, and proptest suites
-        run: cd sources && cargo test
+        run: make test
 
-      - name: Build release binaries and run Phase 0–5 verification pipeline
+      - name: Build release binaries and run Phase 0–6 + JS<=>C++ & JS<=>C# byte-identical gates
         run: |
           make build
           make run-phase0
@@ -56,6 +57,8 @@ jobs:
           make run-phase3
           make run-phase4
           make run-phase5
+          make run-phase6
+          make verify
           make deploy-check
 
   lean:
@@ -70,10 +73,10 @@ jobs:
 
       - name: Install Lean 4 via elan
         run: |
-          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:stable
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.16.0
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
-      - name: Typecheck all 18 Lean 4 proof modules (6 core + 12 A/B duels)
+      - name: Typecheck all 21 standalone Lean 4 proof modules + Rattle babel-js-lean Proved & Recheck
         run: |
           for f in \
             docs/verification-plan/demo/ConstFold.lean \
@@ -82,6 +85,7 @@ jobs:
             docs/verification-plan/phase0-implementation/Complete.lean \
             docs/verification-plan/phase0-implementation/DCE-Complete.lean \
             docs/verification-plan/phase5-verification/JsMirRefinement.lean \
+            docs/verification-plan/phase6-roundtrip/RoundtripBijection.lean \
             docs/verification-plan/ab-duel/Phase0TeamA.lean \
             docs/verification-plan/ab-duel/Phase0TeamB.lean \
             docs/verification-plan/ab-duel/Phase1TeamA.lean \
@@ -93,9 +97,14 @@ jobs:
             docs/verification-plan/ab-duel/Phase4TeamA.lean \
             docs/verification-plan/ab-duel/Phase4TeamB.lean \
             docs/verification-plan/ab-duel/Phase5TeamA.lean \
-            docs/verification-plan/ab-duel/Phase5TeamB.lean; do
+            docs/verification-plan/ab-duel/Phase5TeamB.lean \
+            docs/verification-plan/ab-duel/Phase6TeamA.lean \
+            docs/verification-plan/ab-duel/Phase6TeamB.lean; do
             lean "$f"
           done
+          cd docs/verification-plan/babel-js-lean
+          lake build
+          lake exe babel-js-recheck
 
   docs:
     name: Audit Documentation & Links

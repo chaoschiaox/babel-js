@@ -42,8 +42,13 @@ path = "src/bin/phase4.rs"
 name = "phase5"
 path = "src/bin/phase5.rs"
 
+[[bin]]
+name = "phase6"
+path = "src/bin/phase6.rs"
+
 [dependencies]
-# Zero external runtime dependencies (minimal Trusted Computing Base)
+# Zero third-party runtime dependencies; isolated Rattle Door::exchange verifier crate only:
+babel_js_roundtrip_verify = { path = "roundtrip-verify" }
 
 [dev-dependencies]
 criterion = "0.5"

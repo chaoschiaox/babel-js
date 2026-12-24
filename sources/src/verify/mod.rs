@@ -11,9 +11,11 @@
 //! 7. 12 Adversarial Compiler & Threat-Model Mutants (`M01`–`M12`, 100% caught).
 
 pub mod ab_duel;
+pub mod rattle_roundtrip;
 pub mod z3_smt;
 
 pub use ab_duel::{run_all_ab_duels, run_phase_ab_duel, PhaseAbDuelReport};
+pub use rattle_roundtrip::{run_phase6_roundtrip_verification, Phase6RoundtripReport};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -22,8 +24,11 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::backend::{
-    compile_and_run_cpp, compile_and_run_csharp, find_cpp_compiler, find_dotnet, find_node,
-    run_on_nodejs,
+    compile_and_run_cpp, compile_and_run_csharp, convert_cpp_to_js_roundtrip,
+    convert_csharp_to_js_roundtrip, convert_js_to_cpp_roundtrip, convert_js_to_csharp_roundtrip,
+    emit_cpp_program, emit_csharp_program, find_cpp_compiler, find_dotnet, find_node,
+    reverse_cpp_to_js, reverse_csharp_to_js, reverse_js_to_cpp, reverse_js_to_csharp,
+    run_on_nodejs, run_raw_source_on_nodejs,
 };
 use crate::frontend::{parse_program, typecheck_program};
 use crate::ir::{
@@ -417,6 +422,26 @@ pub fn recheck_verdict_independent(
     if expected_allowlist != *allowlist {
         return Err("VerdictCacheKey allowed_axioms does not match active allowlist".to_string());
     }
+    if !matches!(active_key.opt_tier.as_str(), "baseline" | "verified-opt") {
+        return Err(format!(
+            "Unsupported optimization tier '{}' in recheck",
+            active_key.opt_tier
+        ));
+    }
+    if claimed_opt_mir
+        .functions
+        .iter()
+        .any(|f| stmt_contains_host_print(&f.body))
+        && !claimed_opt_mir
+            .required_axioms
+            .iter()
+            .any(|a| a == "host.console.log")
+    {
+        return Err(
+            "Undeclared host.console.log in claimed_opt_mir.required_axioms rejected by recheck"
+                .to_string(),
+        );
+    }
     let fresh_axioms: BTreeSet<String> =
         verify_axioms_against_allowlist(&fresh_cut_mir, allowlist)?
             .into_iter()
@@ -731,6 +756,7 @@ pub fn run_phase5_full_verification(
     let cs_out = work_dir.join("csharp");
     let node_out = work_dir.join("node");
 
+    let mut per_sample_source_and_trace = Vec::with_capacity(sample_paths.len());
     for sp in &sample_paths {
         let stem = sp.file_stem().and_then(|s| s.to_str()).unwrap_or("sample");
         let src = fs::read_to_string(sp).map_err(|e| format!("read {stem} failed: {e}"))?;
@@ -793,18 +819,65 @@ pub fn run_phase5_full_verification(
             }
         }
 
-        // Run Node.js, Clang++ C++20 native binary, and .NET 9 C# binary!
+        // Run Node.js (both AST-wrapped OOB oracle AND unblinded raw-source oracle!), Clang++ C++20, and .NET 9!
         let node_snap = run_on_nodejs(&node_bin, &parsed, &node_out, stem)?;
+        let raw_node_ok = if matches!(
+            spec_snap.status,
+            crate::ir::ExecStatus::Exited(0) | crate::ir::ExecStatus::Panicked(_)
+        ) {
+            let raw_snap = run_raw_source_on_nodejs(&node_bin, &src, &node_out, stem)?;
+            rattle_refines(&spec_snap, &raw_snap) && non_vacuous_progress(&raw_snap)
+        } else {
+            true
+        };
         let (_, cpp_snap) = compile_and_run_cpp(&cpp_bin, &opt_mir, &cpp_out, stem)?;
         let (_, cs_snap) = compile_and_run_csharp(&dotnet_bin, &opt_mir, &cs_out, stem)?;
 
-        let node_matched = rattle_refines(&spec_snap, &node_snap);
+        let node_matched = rattle_refines(&spec_snap, &node_snap) && raw_node_ok;
         let cpp_matched = rattle_refines(&spec_snap, &cpp_snap);
         let cs_matched = rattle_refines(&spec_snap, &cs_snap);
         let nvp = non_vacuous_progress(&node_snap)
             && non_vacuous_progress(&cpp_snap)
             && non_vacuous_progress(&cs_snap);
 
+        // Mandatory `JS <=> C++20` and `JS <=> C# 13` source byte-identity gate (`[u8] == [u8]` in ALL 4 directions!):
+        let raw_js_bytes = fs::read(sp).map_err(|e| format!("read_bytes {stem} failed: {e}"))?;
+        let rt_cpp = convert_js_to_cpp_roundtrip(&raw_js_bytes, Some(&z3_bin))?;
+        let rec_js_from_cpp = reverse_cpp_to_js(&rt_cpp, Some(&z3_bin))?;
+        if rec_js_from_cpp != raw_js_bytes {
+            return Err(format!(
+                "Phase 5 JS->C++20->JS byte-identity gate failed on '{stem}'"
+            ));
+        }
+        let rt_cs = convert_js_to_csharp_roundtrip(&raw_js_bytes, Some(&z3_bin))?;
+        let rec_js_from_cs = reverse_csharp_to_js(&rt_cs, Some(&z3_bin))?;
+        if rec_js_from_cs != raw_js_bytes {
+            return Err(format!(
+                "Phase 5 JS->C#13->JS byte-identity gate failed on '{stem}'"
+            ));
+        }
+        let live_cpp_src = emit_cpp_program(&opt_mir)?;
+        let js_from_cpp = convert_cpp_to_js_roundtrip(live_cpp_src.as_bytes(), Some(&z3_bin))?;
+        let rec_cpp_from_js = reverse_js_to_cpp(&js_from_cpp, Some(&z3_bin))?;
+        if rec_cpp_from_js.as_slice() != live_cpp_src.as_bytes() {
+            return Err(format!(
+                "Phase 5 C++20->JS->C++20 byte-identity gate failed on '{stem}'"
+            ));
+        }
+        let live_cs_src = emit_csharp_program(&opt_mir)?;
+        let js_from_cs = convert_csharp_to_js_roundtrip(live_cs_src.as_bytes(), Some(&z3_bin))?;
+        let rec_cs_from_js = reverse_js_to_csharp(&js_from_cs, Some(&z3_bin))?;
+        if rec_cs_from_js.as_slice() != live_cs_src.as_bytes() {
+            return Err(format!(
+                "Phase 5 C#13->JS->C#13 byte-identity gate failed on '{stem}'"
+            ));
+        }
+
+        let trace_joined = spec_snap.stdout_lines.join("\n");
+        per_sample_source_and_trace.push((
+            sha256_hex(src.as_bytes()),
+            sha256_hex(trace_joined.as_bytes()),
+        ));
         corpus_results.push(SampleFourWayResult {
             sample: format!("{stem}.js"),
             return_val: spec_snap.return_val.clone().unwrap_or_default(),
@@ -847,7 +920,7 @@ pub fn run_phase5_full_verification(
     });
     let z3_all_ok = z3_theorems.len() == 12 && z3_theorems.iter().all(|t| t.proved);
     let mutants_all_ok = mutants.len() == 12 && mutants.iter().all(|m| m.caught);
-    let ab_all_ok = ab_duels.len() == 6 && ab_duels.iter().all(|d| d.duel_passed);
+    let ab_all_ok = ab_duels.len() == 7 && ab_duels.iter().all(|d| d.duel_passed);
     let independent_recheck_passed = recheck_ok_count == sample_paths.len();
     let axiom_audit_passed = true;
 
@@ -882,10 +955,13 @@ pub fn run_phase5_full_verification(
         fuzz_summary.matched_count,
         fuzz_summary.programs_generated,
     );
-    for cr in &corpus_results {
+    for (cr, (src_sha, trace_sha)) in corpus_results
+        .iter()
+        .zip(per_sample_source_and_trace.iter())
+    {
         let _ = write!(
             canonical_summary,
-            "sample:{}:{}:ret:{}:{}:trace:{};",
+            "sample:{}:{}:src_sha:{src_sha}:ret:{}:{}:trace:{}:{trace_sha};",
             cr.sample.len(),
             cr.sample,
             cr.return_val.len(),
@@ -947,8 +1023,9 @@ fn run_negative_and_trap_suite(
         }
     }
 
-    // 1 deterministic OOB array trap check (`JS-MIR` == `Clang++` == `.NET 9` == `Panicked`)
-    let oob_src = "function main(): number { let a: Array<number> = [10, 20]; return a[5]; }";
+    // 1 deterministic OOB array trap check (`JS-MIR` == `Node.js` == `Raw Node.js` == `Clang++` == `.NET 9` == `Panicked`)
+    let oob_src =
+        "function main(): number { console.log(7); let a: Array<number> = [10, 20]; return a[5]; }";
     let parsed = parse_program(oob_src)?;
     typecheck_program(&parsed)?;
     let mir = lower_to_mir(&parsed)?;
@@ -956,9 +1033,17 @@ fn run_negative_and_trap_suite(
     let (_, cpp_snap) = compile_and_run_cpp(cpp_bin, &mir, &work_dir.join("traps"), "trap_oob")?;
     let (_, cs_snap) =
         compile_and_run_csharp(dotnet_bin, &mir, &work_dir.join("traps"), "trap_oob")?;
+    let node_trap_ok = if let Some(nb) = find_node() {
+        let ns = run_on_nodejs(&nb, &parsed, &work_dir.join("traps"), "trap_oob")?;
+        let rns = run_raw_source_on_nodejs(&nb, oob_src, &work_dir.join("traps"), "trap_oob")?;
+        rattle_refines(&mir_snap, &ns) && rattle_refines(&mir_snap, &rns)
+    } else {
+        true
+    };
     if matches!(mir_snap.status, ExecStatus::Panicked(_))
-        && matches!(cpp_snap.status, ExecStatus::Panicked(_))
-        && matches!(cs_snap.status, ExecStatus::Panicked(_))
+        && rattle_refines(&mir_snap, &cpp_snap)
+        && rattle_refines(&mir_snap, &cs_snap)
+        && node_trap_ok
     {
         passed += 1;
     }

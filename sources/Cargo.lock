@@ -30,6 +30,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "babel_js_roundtrip_verify"
+version = "0.2.0"
+
+[[package]]
 name = "bit-set"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -795,6 +799,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "verified_js_compiler"
 version = "0.2.0"
 dependencies = [
+ "babel_js_roundtrip_verify",
  "criterion",
  "pretty_assertions",
  "proptest",

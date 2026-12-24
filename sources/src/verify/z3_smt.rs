@@ -431,10 +431,16 @@ const JS_FMOD_PREAMBLE: &str = r#"(define-fun z3_js_fmod ((x F64) (y F64)) F64
                         r))))))"#;
 
 fn smt_ident_seg(s: &str) -> String {
-    let clean: String = s
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect();
+    let mut clean = String::with_capacity(s.len() + 4);
+    for b in s.bytes() {
+        match b {
+            b'Z' => clean.push_str("ZZ"),
+            b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Y' => clean.push(b as char),
+            other => {
+                let _ = write!(clean, "Z{other:02x}");
+            }
+        }
+    }
     format!("{}_{clean}", s.len())
 }
 
@@ -483,6 +489,19 @@ impl<'a> SymEncoder<'a> {
         self.uf_axioms.entry(ax_key).or_insert_with(|| {
             format!("(assert (= (uf_strlen {sym}) ((_ to_fp 11 53) #x{len_bits:016x})))")
         });
+        if self.str_lits.len() >= 2 {
+            let mut all_syms: Vec<(usize, String)> = self
+                .str_lits
+                .values()
+                .map(|&idx| (idx, format!("str_const_{idx}")))
+                .collect();
+            all_syms.sort_by_key(|(idx, _)| *idx);
+            let names: Vec<String> = all_syms.into_iter().map(|(_, n)| n).collect();
+            self.uf_axioms.insert(
+                "ax_str_distinct".to_string(),
+                format!("(assert (distinct {}))", names.join(" ")),
+            );
+        }
         sym
     }
 
@@ -1187,8 +1206,12 @@ fn verify_mir_local_decls(func: &MirFunction) -> Result<(), String> {
                 let mut db = decls.clone();
                 check_stmt(body, &mut db, all_seen, loop_depth + 1)?;
                 if let Some(st) = step {
+                    if crate::backend::cpp_emitter::mir_step_has_forbidden_ctrl(st, false) {
+                        return Err("Return/Break/Continue forbidden inside MirStmt::While.step"
+                            .to_string());
+                    }
                     let mut ds = decls.clone();
-                    check_stmt(st, &mut ds, all_seen, loop_depth + 1)?;
+                    check_stmt(st, &mut ds, all_seen, 0)?;
                 }
                 Ok(())
             }
@@ -1696,6 +1719,7 @@ fn match_single_stmt<'a>(
             let step_ok = match (s1, s2) {
                 (None, None) => true,
                 (Some(sa), Some(sb)) => align_stmt_exprs(sa, sb, referenced_vars, pairs),
+                (Some(sa), None) => align_stmt_exprs(sa, &MirStmt::Skip, referenced_vars, pairs),
                 _ => false,
             };
             step_ok && align_stmt_exprs(b1, b2, referenced_vars, pairs)

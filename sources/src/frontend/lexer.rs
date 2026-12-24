@@ -85,6 +85,94 @@ pub struct Token {
 
 /// Tokenize Typed JavaScript source text into a vector of `Token`s ending in `TokenKind::Eof`.
 pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
+    Ok(tokenize_with_spans(src)?
+        .into_iter()
+        .map(|(t, _, _)| t)
+        .collect())
+}
+
+/// Parse an unsigned ECMA-262 decimal literal into an exact IEEE-754 `binary64` (`f64`),
+/// normalizing arbitrary-length mantissas/exponents (`> 10^6` zeros) before `dec2flt`.
+pub(crate) fn parse_ecma262_decimal_f64(lex: &str) -> Result<f64, String> {
+    if lex.len() <= 64 {
+        return lex.parse::<f64>().map_err(|e| e.to_string());
+    }
+    let (mant, exp10): (&str, i128) = match lex.find(['e', 'E']) {
+        None => (lex, 0),
+        Some(ep) => {
+            let m = &lex[..ep];
+            let eraw = &lex[ep + 1..];
+            let (eneg, edigits) = if let Some(r) = eraw.strip_prefix('-') {
+                (true, r)
+            } else if let Some(r) = eraw.strip_prefix('+') {
+                (false, r)
+            } else {
+                (false, eraw)
+            };
+            if edigits.is_empty() || !edigits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err("Invalid exponent".to_string());
+            }
+            let etrim = edigits.trim_start_matches('0');
+            let ev: i128 = if etrim.is_empty() {
+                0
+            } else if etrim.len() > 18 {
+                1_000_000_000_000
+            } else {
+                etrim.parse::<i128>().map_err(|e| e.to_string())?
+            };
+            (m, if eneg { -ev } else { ev })
+        }
+    };
+    let (ipart, fpart) = match mant.split_once('.') {
+        None => (mant, ""),
+        Some((ip, fp)) => {
+            if fp.contains('.') {
+                return Err("Multiple decimal points".to_string());
+            }
+            (ip, fp)
+        }
+    };
+    if (ipart.is_empty() && fpart.is_empty())
+        || !ipart.bytes().all(|b| b.is_ascii_digit())
+        || !fpart.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err("Invalid mantissa digits".to_string());
+    }
+    let mut sig: Vec<u8> = Vec::new();
+    for &b in ipart.as_bytes().iter().chain(fpart.as_bytes().iter()) {
+        if sig.is_empty() && b == b'0' {
+            continue;
+        }
+        sig.push(b);
+    }
+    if sig.is_empty() {
+        return Ok(0.0);
+    }
+    let sci_exp10: i128 = exp10 - (fpart.len() as i128) + (sig.len() as i128) - 1;
+    if sci_exp10 > 309 {
+        return Ok(f64::INFINITY);
+    }
+    if sci_exp10 < -325 {
+        return Ok(0.0);
+    }
+    let mut norm = String::with_capacity(sig.len().min(1105) + 16);
+    norm.push(sig[0] as char);
+    if sig.len() > 1 {
+        norm.push('.');
+        let limit = sig.len().min(1100);
+        for &b in &sig[1..limit] {
+            norm.push(b as char);
+        }
+        if sig.len() > 1100 && sig[1100..].iter().any(|&b| b != b'0') {
+            norm.push('1');
+        }
+    }
+    norm.push('e');
+    norm.push_str(&sci_exp10.to_string());
+    norm.parse::<f64>().map_err(|e| e.to_string())
+}
+
+fn tokenize_with_spans(src: &str) -> Result<Vec<(Token, usize, usize)>, String> {
     let bytes = src.as_bytes();
     let len = bytes.len();
     let mut i = 0;
@@ -98,14 +186,39 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             i += 1;
             continue;
         }
+        if b == b'\r' {
+            line += 1;
+            i += 1;
+            if i < len && bytes[i] == b'\n' {
+                i += 1;
+            }
+            continue;
+        }
         if b.is_ascii_whitespace() {
             i += 1;
             continue;
         }
-        // Line comment `// ...`
+        // ECMA-262 §12.3 `<LS>` (`U+2028`) and `<PS>` (`U+2029`) `LineTerminator`s (`[R21-A-CRIT-06]`)
+        if b == 0xE2
+            && i + 2 < len
+            && bytes[i + 1] == 0x80
+            && (bytes[i + 2] == 0xA8 || bytes[i + 2] == 0xA9)
+        {
+            line += 1;
+            i += 3;
+            continue;
+        }
+        // Line comment `// ...` (terminates at `<LF>`, `<CR>`, `<LS>` `U+2028`, or `<PS>` `U+2029`!)
         if b == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
             i += 2;
-            while i < len && bytes[i] != b'\n' {
+            while i < len && bytes[i] != b'\n' && bytes[i] != b'\r' {
+                if bytes[i] == 0xE2
+                    && i + 2 < len
+                    && bytes[i + 1] == 0x80
+                    && (bytes[i + 2] == 0xA8 || bytes[i + 2] == 0xA9)
+                {
+                    break;
+                }
                 i += 1;
             }
             continue;
@@ -116,6 +229,19 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
                 if bytes[i] == b'\n' {
                     line += 1;
+                } else if bytes[i] == b'\r' {
+                    line += 1;
+                    if i + 1 < len && bytes[i + 1] == b'\n' {
+                        i += 1;
+                    }
+                } else if bytes[i] == 0xE2
+                    && i + 2 < len
+                    && bytes[i + 1] == 0x80
+                    && (bytes[i + 2] == 0xA8 || bytes[i + 2] == 0xA9)
+                {
+                    line += 1;
+                    i += 3;
+                    continue;
                 }
                 i += 1;
             }
@@ -138,18 +264,157 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
                         return Err(format!("Line {line}: Unterminated string escape"));
                     }
                     match bytes[i] {
-                        b'n' => val.push('\n'),
-                        b't' => val.push('\t'),
-                        b'r' => val.push('\r'),
-                        b'\\' => val.push('\\'),
-                        b'"' => val.push('"'),
-                        b'\'' => val.push('\''),
-                        other => val.push(other as char),
+                        b'n' => {
+                            val.push('\n');
+                            i += 1;
+                        }
+                        b't' => {
+                            val.push('\t');
+                            i += 1;
+                        }
+                        b'r' => {
+                            val.push('\r');
+                            i += 1;
+                        }
+                        b'b' => {
+                            val.push('\u{0008}');
+                            i += 1;
+                        }
+                        b'f' => {
+                            val.push('\u{000C}');
+                            i += 1;
+                        }
+                        b'v' => {
+                            val.push('\u{000B}');
+                            i += 1;
+                        }
+                        b'0' => {
+                            if i + 1 < len && bytes[i + 1].is_ascii_digit() {
+                                return Err(format!(
+                                    "Line {line}: Legacy octal escape '\\0{}' forbidden in strict mode",
+                                    bytes[i + 1] as char
+                                ));
+                            }
+                            val.push('\0');
+                            i += 1;
+                        }
+                        b'1'..=b'9' => {
+                            return Err(format!(
+                                "Line {line}: Legacy octal/decimal escape '\\{}' forbidden in strict mode",
+                                bytes[i] as char
+                            ));
+                        }
+                        b'x' => {
+                            if i + 2 >= len
+                                || !bytes[i + 1..i + 3].iter().all(u8::is_ascii_hexdigit)
+                            {
+                                return Err(format!(
+                                    "Line {line}: Invalid or truncated \\xHH hex escape"
+                                ));
+                            }
+                            let hex = &src[i + 1..i + 3];
+                            let code = u8::from_str_radix(hex, 16).unwrap();
+                            val.push(code as char);
+                            i += 3;
+                        }
+                        b'u' => {
+                            if i + 1 < len && bytes[i + 1] == b'{' {
+                                let close_rel = src[i + 2..].find('}').ok_or_else(|| {
+                                    format!("Line {line}: Unterminated \\u{{...}} escape")
+                                })?;
+                                let hex = &src[i + 2..i + 2 + close_rel];
+                                if hex.is_empty()
+                                    || hex.len() > 6
+                                    || !hex.bytes().all(|hb| hb.is_ascii_hexdigit())
+                                {
+                                    return Err(format!(
+                                        "Line {line}: Invalid \\u{{{hex}}} code-point escape"
+                                    ));
+                                }
+                                let cp = u32::from_str_radix(hex, 16).unwrap();
+                                let ch = char::from_u32(cp).ok_or_else(|| {
+                                    format!("Line {line}: Out-of-range Unicode scalar \\u{{{hex}}}")
+                                })?;
+                                val.push(ch);
+                                i += 3 + close_rel;
+                            } else {
+                                if i + 4 >= len
+                                    || !bytes[i + 1..i + 5].iter().all(u8::is_ascii_hexdigit)
+                                {
+                                    return Err(format!(
+                                        "Line {line}: Invalid 4-digit \\uXXXX escape"
+                                    ));
+                                }
+                                let hi = u16::from_str_radix(&src[i + 1..i + 5], 16).unwrap();
+                                i += 5;
+                                if (0xD800..=0xDBFF).contains(&hi) {
+                                    if i + 5 < len
+                                        && bytes[i] == b'\\'
+                                        && bytes[i + 1] == b'u'
+                                        && bytes[i + 2..i + 6].iter().all(u8::is_ascii_hexdigit)
+                                    {
+                                        let lo =
+                                            u16::from_str_radix(&src[i + 2..i + 6], 16).unwrap();
+                                        if (0xDC00..=0xDFFF).contains(&lo) {
+                                            let combined = 0x10000
+                                                + ((u32::from(hi - 0xD800)) << 10)
+                                                + u32::from(lo - 0xDC00);
+                                            val.push(char::from_u32(combined).unwrap());
+                                            i += 6;
+                                            continue;
+                                        }
+                                    }
+                                    return Err(format!(
+                                        "Line {line}: Lone high UTF-16 surrogate \\u{hi:04x}"
+                                    ));
+                                }
+                                if (0xDC00..=0xDFFF).contains(&hi) {
+                                    return Err(format!(
+                                        "Line {line}: Lone low UTF-16 surrogate \\u{hi:04x}"
+                                    ));
+                                }
+                                val.push(char::from_u32(u32::from(hi)).unwrap());
+                            }
+                        }
+                        b'\\' => {
+                            val.push('\\');
+                            i += 1;
+                        }
+                        b'"' => {
+                            val.push('"');
+                            i += 1;
+                        }
+                        b'\'' => {
+                            val.push('\'');
+                            i += 1;
+                        }
+                        b'\n' => {
+                            line += 1;
+                            i += 1;
+                        }
+                        b'\r' => {
+                            line += 1;
+                            if i + 1 < len && bytes[i + 1] == b'\n' {
+                                i += 2;
+                            } else {
+                                i += 1;
+                            }
+                        }
+                        _ => {
+                            let ch = src[i..].chars().next().unwrap();
+                            if ch == '\u{2028}' || ch == '\u{2029}' {
+                                line += 1;
+                            } else {
+                                val.push(ch);
+                            }
+                            i += ch.len_utf8();
+                        }
                     }
-                    i += 1;
                 } else {
-                    if bytes[i] == b'\n' {
-                        return Err(format!("Line {line}: Newline inside string literal"));
+                    if bytes[i] == b'\n' || bytes[i] == b'\r' {
+                        return Err(format!(
+                            "Line {line}: Unescaped line terminator inside string literal"
+                        ));
                     }
                     let ch = src[i..].chars().next().unwrap();
                     val.push(ch);
@@ -160,16 +425,29 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
                 return Err(format!("Line {line}: Unterminated string literal"));
             }
             i += 1;
-            tokens.push(Token {
-                kind: TokenKind::Str(val),
-                lexeme: src[start..i].to_string(),
-                line,
-            });
+            tokens.push((
+                Token {
+                    kind: TokenKind::Str(val),
+                    lexeme: src[start..i].to_string(),
+                    line,
+                },
+                start,
+                i,
+            ));
             continue;
         }
         // Numeric literal
         if b.is_ascii_digit() {
             let start = i;
+            if b == b'0' && i + 1 < len && bytes[i + 1].is_ascii_digit() {
+                while i < len && bytes[i].is_ascii_digit() {
+                    i += 1;
+                }
+                let bad_lex = &src[start..i];
+                return Err(format!(
+                    "Line {line}: StrictModeLeadingZeroNumericLiteralForbidden: '{bad_lex}'"
+                ));
+            }
             while i < len && bytes[i].is_ascii_digit() {
                 i += 1;
             }
@@ -189,14 +467,17 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
                 }
             }
             let lex = &src[start..i];
-            let num: f64 = lex
-                .parse()
+            let num: f64 = parse_ecma262_decimal_f64(lex)
                 .map_err(|e| format!("Line {line}: Invalid number '{lex}': {e}"))?;
-            tokens.push(Token {
-                kind: TokenKind::Num(num),
-                lexeme: lex.to_string(),
-                line,
-            });
+            tokens.push((
+                Token {
+                    kind: TokenKind::Num(num),
+                    lexeme: lex.to_string(),
+                    line,
+                },
+                start,
+                i,
+            ));
             continue;
         }
         // Identifier or keyword
@@ -233,56 +514,111 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
                 "class" => TokenKind::Class,
                 _ => TokenKind::Ident(lex.to_string()),
             };
-            tokens.push(Token {
-                kind,
-                lexeme: lex.to_string(),
-                line,
-            });
+            tokens.push((
+                Token {
+                    kind,
+                    lexeme: lex.to_string(),
+                    line,
+                },
+                start,
+                i,
+            ));
             continue;
         }
 
-        // Multi-char operators first
+        // Multi-char operators first (checked on `bytes` under ECMAScript maximal-munch rules!)
+        if i + 3 < len && &bytes[i..i + 4] == b">>>=" {
+            return Err(format!(
+                "Line {line}: Compound assignment operator '>>>=' is not in Typed JS subset"
+            ));
+        }
         if i + 2 < len {
-            let tri = &src[i..i + 3];
+            let tri = &bytes[i..i + 3];
+            if matches!(
+                tri,
+                b"<<=" | b">>=" | b"**=" | b"&&=" | b"||=" | b"??=" | b"..."
+            ) {
+                let s = std::str::from_utf8(tri).unwrap_or("...");
+                return Err(format!(
+                    "Line {line}: Operator '{s}' is not in the verified Typed JS subset"
+                ));
+            }
             let tri_kind = match tri {
-                "===" => Some(TokenKind::StrictEq),
-                "!==" => Some(TokenKind::StrictNe),
-                ">>>" => Some(TokenKind::UShr),
+                b"===" => Some((TokenKind::StrictEq, "===")),
+                b"!==" => Some((TokenKind::StrictNe, "!==")),
+                b">>>" => Some((TokenKind::UShr, ">>>")),
                 _ => None,
             };
-            if let Some(kind) = tri_kind {
-                tokens.push(Token {
-                    kind,
-                    lexeme: tri.to_string(),
-                    line,
-                });
+            if let Some((kind, lex)) = tri_kind {
+                tokens.push((
+                    Token {
+                        kind,
+                        lexeme: lex.to_string(),
+                        line,
+                    },
+                    i,
+                    i + 3,
+                ));
                 i += 3;
                 continue;
             }
         }
         if i + 1 < len {
-            let duo = &src[i..i + 2];
+            let duo = &bytes[i..i + 2];
+            if matches!(
+                duo,
+                b"++"
+                    | b"--"
+                    | b"**"
+                    | b"+="
+                    | b"-="
+                    | b"*="
+                    | b"/="
+                    | b"%="
+                    | b"&="
+                    | b"|="
+                    | b"^="
+                    | b"??"
+                    | b"?."
+            ) {
+                let s = std::str::from_utf8(duo).unwrap_or("op");
+                return Err(format!(
+                    "Line {line}: Operator '{s}' is not in the verified Typed JS subset (use explicit assignment / binary expressions)"
+                ));
+            }
             let duo_kind = match duo {
-                "=>" => Some(TokenKind::Arrow),
-                "==" => Some(TokenKind::LooseEq),
-                "!=" => Some(TokenKind::LooseNe),
-                "<=" => Some(TokenKind::Le),
-                ">=" => Some(TokenKind::Ge),
-                "&&" => Some(TokenKind::AndAnd),
-                "||" => Some(TokenKind::OrOr),
-                "<<" => Some(TokenKind::Shl),
-                ">>" => Some(TokenKind::Shr),
+                b"=>" => Some((TokenKind::Arrow, "=>")),
+                b"==" => Some((TokenKind::LooseEq, "==")),
+                b"!=" => Some((TokenKind::LooseNe, "!=")),
+                b"<=" => Some((TokenKind::Le, "<=")),
+                b">=" => Some((TokenKind::Ge, ">=")),
+                b"&&" => Some((TokenKind::AndAnd, "&&")),
+                b"||" => Some((TokenKind::OrOr, "||")),
+                b"<<" => Some((TokenKind::Shl, "<<")),
+                b">>" => Some((TokenKind::Shr, ">>")),
                 _ => None,
             };
-            if let Some(kind) = duo_kind {
-                tokens.push(Token {
-                    kind,
-                    lexeme: duo.to_string(),
-                    line,
-                });
+            if let Some((kind, lex)) = duo_kind {
+                tokens.push((
+                    Token {
+                        kind,
+                        lexeme: lex.to_string(),
+                        line,
+                    },
+                    i,
+                    i + 2,
+                ));
                 i += 2;
                 continue;
             }
+        }
+
+        if !b.is_ascii() {
+            let ch = src[i..].chars().next().unwrap_or('\u{FFFD}');
+            return Err(format!(
+                "Line {line}: Non-ASCII character U+{:04X} in live code",
+                ch as u32
+            ));
         }
 
         let single_kind = match b {
@@ -317,19 +653,27 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
                 ));
             }
         };
-        tokens.push(Token {
-            kind: single_kind,
-            lexeme: (b as char).to_string(),
-            line,
-        });
+        tokens.push((
+            Token {
+                kind: single_kind,
+                lexeme: (b as char).to_string(),
+                line,
+            },
+            i,
+            i + 1,
+        ));
         i += 1;
     }
 
-    tokens.push(Token {
-        kind: TokenKind::Eof,
-        lexeme: String::new(),
-        line,
-    });
+    tokens.push((
+        Token {
+            kind: TokenKind::Eof,
+            lexeme: String::new(),
+            line,
+        },
+        len,
+        len,
+    ));
     Ok(tokens)
 }
 
@@ -344,16 +688,45 @@ pub fn strip_types_for_node(prog: &crate::frontend::JsProgram) -> String {
     fn emit_expr(e: &JsExpr) -> String {
         match e {
             JsExpr::Num(n) => {
-                if *n == 0.0 && n.is_sign_negative() {
+                if n.is_nan() {
+                    "NaN".to_string()
+                } else if n.is_infinite() {
+                    if n.is_sign_positive() {
+                        "Infinity".to_string()
+                    } else {
+                        "(-Infinity)".to_string()
+                    }
+                } else if *n == 0.0 && n.is_sign_negative() {
                     "-0.0".to_string()
-                } else if n.fract() == 0.0 && n.is_finite() && n.abs() < 1e15 {
-                    format!("{n:.0}")
+                } else if *n < 0.0 {
+                    format!("(-{})", crate::ir::fmt_js_num(-*n))
                 } else {
-                    format!("{n}")
+                    crate::ir::fmt_js_num(*n)
                 }
             }
             JsExpr::Bool(b) => b.to_string(),
-            JsExpr::Str(s) => format!("{s:?}"),
+            JsExpr::Str(s) => {
+                let mut lit = String::with_capacity(s.len() + 2);
+                lit.push('"');
+                for ch in s.chars() {
+                    match ch {
+                        '"' => lit.push_str("\\\""),
+                        '\\' => lit.push_str("\\\\"),
+                        '\n' => lit.push_str("\\n"),
+                        '\r' => lit.push_str("\\r"),
+                        '\t' => lit.push_str("\\t"),
+                        c if (c as u32) < 0x20
+                            || matches!(c, '\u{007F}' | '\u{0085}' | '\u{2028}' | '\u{2029}') =>
+                        {
+                            use std::fmt::Write as _;
+                            let _ = write!(lit, "\\u{:04x}", c as u32);
+                        }
+                        c => lit.push(c),
+                    }
+                }
+                lit.push('"');
+                lit
+            }
             JsExpr::Ident(id) => id.clone(),
             JsExpr::Unary { op, expr } => {
                 let sym = match op {
@@ -512,19 +885,12 @@ pub fn strip_types_for_node(prog: &crate::frontend::JsProgram) -> String {
                 body,
             } => {
                 let init_s = match init.as_deref() {
-                    Some(JsStmt::VarDecl { name, init, .. }) => {
-                        format!("let {name} = {}", emit_expr(init))
-                    }
-                    Some(JsStmt::Assign { name, value }) => {
-                        format!("{name} = {}", emit_expr(value))
-                    }
-                    _ => String::new(),
+                    Some(st) => emit_stmt(st, 0).trim().trim_end_matches(';').to_string(),
+                    None => String::new(),
                 };
                 let step_s = match step.as_deref() {
-                    Some(JsStmt::Assign { name, value }) => {
-                        format!("{name} = {}", emit_expr(value))
-                    }
-                    _ => String::new(),
+                    Some(st) => emit_stmt(st, 0).trim().trim_end_matches(';').to_string(),
+                    None => String::new(),
                 };
                 let mut out = format!("{pad}for ({init_s}; {}; {step_s}) {{\n", emit_expr(cond));
                 for st in body {
@@ -542,21 +908,32 @@ pub fn strip_types_for_node(prog: &crate::frontend::JsProgram) -> String {
 
     let mut script = String::from(
         r#""use strict";
-const __babel_log = (v) => process.stdout.write(String(v) + "\n");
+const __babel_write_out = process.stdout.write.bind(process.stdout);
+const __babel_write_err = process.stderr.write.bind(process.stderr);
+const __babel_exit = process.exit.bind(process);
+const __babel_String = String;
+const __babel_Object_is = Object.is;
+const __babel_Array_isArray = Array.isArray;
+const __babel_Number_isFinite = Number.isFinite;
+const __babel_Math_trunc = Math.trunc;
+const __babel_RangeError = RangeError;
+const __babel_log = (v) => __babel_write_out(__babel_String(v) + "\n");
 const __babel_arr_get = (arr, idx) => {
-  if (!Array.isArray(arr) || !Number.isFinite(idx) || idx < 0 || Math.trunc(idx) !== idx || idx >= arr.length) {
-    process.stderr.write("Deterministic trap: array index out of bounds\n");
-    process.exit(101);
+  if (!__babel_Array_isArray(arr) || !__babel_Number_isFinite(idx) || idx < 0 || __babel_Math_trunc(idx) !== idx || idx >= arr.length) {
+    __babel_write_err("Deterministic trap: array index out of bounds\n");
+    __babel_exit(101);
   }
   return arr[idx];
 };
 const __babel_arr_set = (arr, idx, val) => {
-  if (!Array.isArray(arr) || !Number.isFinite(idx) || idx < 0 || Math.trunc(idx) !== idx || idx >= arr.length) {
-    process.stderr.write("Deterministic trap: array index out of bounds\n");
-    process.exit(101);
+  if (!__babel_Array_isArray(arr) || !__babel_Number_isFinite(idx) || idx < 0 || __babel_Math_trunc(idx) !== idx || idx >= arr.length) {
+    __babel_write_err("Deterministic trap: array index out of bounds\n");
+    __babel_exit(101);
   }
   arr[idx] = val;
 };
+try {
+  const __ret = (() => {
 "#,
     );
     for func in &prog.functions {
@@ -568,18 +945,73 @@ const __babel_arr_set = (arr, idx, val) => {
         script.push_str("}\n");
     }
     script.push_str(
-        r#"try {
-  const __ret = main();
-  const __ret_str = Object.is(__ret, -0) ? "-0" : String(__ret);
-  process.stdout.write("__RETURN__:" + __ret_str + "\n");
+        r#"    return main();
+  })();
+  const __ret_str = __babel_Object_is(__ret, -0) ? "-0" : __babel_String(__ret);
+  __babel_write_out("__RETURN__:" + __ret_str + "\n");
 } catch (__err) {
-  if (__err instanceof RangeError) {
-    process.stderr.write(String(__err.message || __err) + "\n");
-    process.exit(102);
+  if (__err instanceof __babel_RangeError) {
+    __babel_write_err(__babel_String(__err.message || __err) + "\n");
+    __babel_exit(102);
   }
   throw __err;
 }
 "#,
     );
     script
+}
+
+/// Zero-AST-reprint raw-source TypeScript type-annotation stripper for direct Node.js differential
+/// execution: uses the exact parser-recorded type-token mask so every runtime token's raw lexeme
+/// (string escapes, numeric literals, property ordering, ternaries, and arrows) is emitted verbatim!
+pub fn strip_types_raw_source(raw_src: &str) -> Result<String, String> {
+    let clean_src = raw_src.strip_prefix('\u{FEFF}').unwrap_or(raw_src);
+    let spanned = tokenize_with_spans(clean_src)?;
+    let toks: Vec<Token> = spanned.iter().map(|(t, _, _)| t.clone()).collect();
+    let erased = crate::frontend::parser::parse_type_erasure_mask(&toks)?;
+
+    // Blank ONLY erased type-annotation byte ranges `[start..end]` in `clean_src` to `' '`
+    // (preserving exact raw whitespace, comments, newlines, and punctuator adjacency!).
+    let mut erased_bytes = clean_src.as_bytes().to_vec();
+    for (idx, (_, start, end)) in spanned.iter().enumerate() {
+        if erased.get(idx).copied().unwrap_or(false) {
+            for b in &mut erased_bytes[*start..*end] {
+                if *b != b'\n' && *b != b'\r' {
+                    *b = b' ';
+                }
+            }
+        }
+    }
+    // ECMA-262 §15.3 `[no LineTerminator here]` before `=>`: if a return-type annotation was erased
+    // immediately before `TokenKind::Arrow` (`=>`), collapse all whitespace/newlines/comments in
+    // `(param_close.end .. arrow.start)` to `' '` so multiline `(...):\n number =>` never triggers ASI!
+    for idx in 1..spanned.len() {
+        if spanned[idx].0.kind == TokenKind::Arrow
+            && !erased.get(idx).copied().unwrap_or(false)
+            && erased.get(idx - 1).copied().unwrap_or(false)
+        {
+            let mut prev = idx - 1;
+            while prev > 0 && erased.get(prev).copied().unwrap_or(false) {
+                prev -= 1;
+            }
+            if !erased.get(prev).copied().unwrap_or(false) {
+                let fill_start = spanned[prev].2;
+                let fill_end = spanned[idx].1;
+                if fill_start <= fill_end && fill_end <= erased_bytes.len() {
+                    erased_bytes[fill_start..fill_end].fill(b' ');
+                }
+            }
+        }
+    }
+    let body_exact =
+        String::from_utf8(erased_bytes).map_err(|e| format!("UTF-8 span erasure failed: {e}"))?;
+
+    let mut out = String::from(
+        "\"use strict\";\nconst __babel_write_out = process.stdout.write.bind(process.stdout);\nconst __babel_write_err = process.stderr.write.bind(process.stderr);\nconst __babel_exit = process.exit.bind(process);\nconst __babel_String = String;\nconst __babel_Number = Number;\nconst __babel_Object_is = Object.is;\nconst __babel_Array_isArray = Array.isArray;\nconst __babel_RangeError = RangeError;\nconst __babel_orig_push = Array.prototype.push;\nlet __babel_in_push = 0;\nArray.prototype.push = function(...args) {\n  __babel_in_push++;\n  try { return __babel_orig_push.apply(this, args); } finally { __babel_in_push--; }\n};\nObject.setPrototypeOf(Array.prototype, new Proxy(Object.prototype, {\n  get(target, prop, receiver) {\n    if (__babel_Array_isArray(receiver) && typeof prop === \"string\") {\n      const n = __babel_Number(prop);\n      if (prop.trim() !== \"\" && (prop === \"NaN\" || prop === \"Infinity\" || prop === \"-Infinity\" || !__babel_Object_is(n, NaN))) {\n        __babel_write_err(\"Deterministic trap: array index out of bounds\\n\");\n        __babel_exit(101);\n      }\n    }\n    return Reflect.get(target, prop, receiver);\n  },\n  set(target, prop, val, receiver) {\n    if (__babel_in_push === 0 && __babel_Array_isArray(receiver) && typeof prop === \"string\") {\n      const n = __babel_Number(prop);\n      if (prop.trim() !== \"\" && (prop === \"NaN\" || prop === \"Infinity\" || prop === \"-Infinity\" || !__babel_Object_is(n, NaN))) {\n        __babel_write_err(\"Deterministic trap: array index out of bounds\\n\");\n        __babel_exit(101);\n      }\n    }\n    return Reflect.set(target, prop, val, receiver);\n  }\n}));\nconsole.log = (v) => __babel_write_out(__babel_String(v) + \"\\n\");\ntry {\n  const __ret = (() => {\n",
+    );
+    out.push_str(&body_exact);
+    out.push_str(
+        "\n    return main();\n  })();\n  const __ret_str = __babel_Object_is(__ret, -0) ? \"-0\" : __babel_String(__ret);\n  __babel_write_out(\"__RETURN__:\" + __ret_str + \"\\n\");\n} catch (__err) {\n  if (__err instanceof __babel_RangeError) {\n    __babel_write_err(__babel_String(__err.message || __err) + \"\\n\");\n    __babel_exit(102);\n  }\n  throw __err;\n}\n",
+    );
+    Ok(out)
 }

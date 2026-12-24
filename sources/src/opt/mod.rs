@@ -62,12 +62,13 @@ pub fn optimize_with_z3_gate(
         .map(|f| (f.name.clone(), f))
         .collect();
 
+    let mut accepted_prog = baseline.clone();
     let mut final_fns = Vec::with_capacity(baseline.functions.len());
     let mut records = Vec::with_capacity(baseline.functions.len());
     let mut accepted_count = 0usize;
     let mut fallback_count = 0usize;
 
-    for orig_fn in &baseline.functions {
+    for (fn_idx, orig_fn) in baseline.functions.iter().enumerate() {
         let Some(&cand_fn) = cand_map.get(&orig_fn.name) else {
             final_fns.push(orig_fn.clone());
             fallback_count += 1;
@@ -114,8 +115,9 @@ pub fn optimize_with_z3_gate(
         }
 
         match z3_path {
-            Some(z3) => match validate_function_opt_z3(z3, baseline, orig_fn, cand_fn) {
+            Some(z3) => match validate_function_opt_z3(z3, &accepted_prog, orig_fn, cand_fn) {
                 Ok(detail) => {
+                    accepted_prog.functions[fn_idx] = cand_fn.clone();
                     final_fns.push(cand_fn.clone());
                     accepted_count += 1;
                     records.push(FunctionOptRecord {
@@ -153,10 +155,20 @@ pub fn optimize_with_z3_gate(
         }
     }
 
+    let mut final_axioms = Vec::new();
+    if final_fns.iter().any(|f| stmt_uses_print(&f.body)) {
+        final_axioms.push("host.console.log".to_string());
+    }
+    for ax in &baseline.required_axioms {
+        if ax != "host.console.log" && !final_axioms.contains(ax) {
+            final_axioms.push(ax.clone());
+        }
+    }
+
     let out_prog = MirProgram {
         records: baseline.records.clone(),
         functions: final_fns,
-        required_axioms: baseline.required_axioms.clone(),
+        required_axioms: final_axioms,
     };
     (
         out_prog,
@@ -1357,33 +1369,55 @@ fn stmt_definitely_exits(s: &MirStmt) -> bool {
 }
 
 fn clean_skips(s: &MirStmt) -> MirStmt {
-    match s {
-        MirStmt::Seq(a, b) => {
-            let ca = clean_skips(a);
-            if stmt_definitely_exits(&ca) {
-                return ca;
+    fn collect_cleaned(stmt: &MirStmt, out: &mut Vec<MirStmt>) -> bool {
+        match stmt {
+            MirStmt::Skip => false,
+            MirStmt::Seq(a, b) => {
+                if collect_cleaned(a, out) {
+                    true
+                } else {
+                    collect_cleaned(b, out)
+                }
             }
-            let cb = clean_skips(b);
-            match (ca, cb) {
-                (MirStmt::Skip, right) => right,
-                (left, MirStmt::Skip) => left,
-                (left, right) => MirStmt::Seq(Box::new(left), Box::new(right)),
+            MirStmt::If {
+                cond,
+                then_s,
+                else_s,
+            } => {
+                let ct = clean_skips(then_s);
+                let ce = clean_skips(else_s);
+                let exits = stmt_definitely_exits(&ct) && stmt_definitely_exits(&ce);
+                out.push(MirStmt::If {
+                    cond: cond.clone(),
+                    then_s: Box::new(ct),
+                    else_s: Box::new(ce),
+                });
+                exits
+            }
+            MirStmt::While { cond, step, body } => {
+                let cleaned_step = step.as_ref().and_then(|st| {
+                    let cs = clean_skips(st);
+                    if cs == MirStmt::Skip {
+                        None
+                    } else {
+                        Some(Box::new(cs))
+                    }
+                });
+                out.push(MirStmt::While {
+                    cond: cond.clone(),
+                    step: cleaned_step,
+                    body: Box::new(clean_skips(body)),
+                });
+                false
+            }
+            other => {
+                let exits = stmt_definitely_exits(other);
+                out.push(other.clone());
+                exits
             }
         }
-        MirStmt::If {
-            cond,
-            then_s,
-            else_s,
-        } => MirStmt::If {
-            cond: cond.clone(),
-            then_s: Box::new(clean_skips(then_s)),
-            else_s: Box::new(clean_skips(else_s)),
-        },
-        MirStmt::While { cond, step, body } => MirStmt::While {
-            cond: cond.clone(),
-            step: step.as_ref().map(|st| Box::new(clean_skips(st))),
-            body: Box::new(clean_skips(body)),
-        },
-        other => other.clone(),
     }
+    let mut flat = Vec::new();
+    let _ = collect_cleaned(s, &mut flat);
+    crate::ir::lower::seq_from_vec(flat)
 }

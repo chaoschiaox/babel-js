@@ -1,0 +1,15 @@
+[package]
+name = "babel_js_roundtrip_verify"
+version = "0.2.0"
+edition = "2021"
+authors = ["Matthew"]
+description = "Zero-shared-code Rattle/AnTT Door::exchange verifier kernel for byte-identical JS <-> C++20/C#13 round-trip conversion"
+license = "MIT"
+
+[lib]
+name = "babel_js_roundtrip_verify"
+path = "src/lib.rs"
+
+[dependencies]
+# Zero dependencies: enforces AnTT Door::exchange & Rattle lemmas_test DAG firewall
+# so this verifier crate cannot share ASTs, lexers, or helpers with verified_js_compiler.

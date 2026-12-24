@@ -9,14 +9,20 @@ import Std.Tactic.BVDecide
        distinct `letDecl` vs mutable `assign`, `seq`, `ifStmt`, and early `ret`.
     2. Universal soundness of bottom-up Constant Folding (`constFoldStmt_sound`) and
        static-type monotonicity (`constFoldStmt_preserves_checkStmt`).
-    3. Universal operational soundness (`dceFull_sound`, `optimizePhase0_sound`) AND
-       syntactic `verify_mir_local_decls` scope preservation (`dceFull_preserves_scoped`)
-       for `assigned_after`-aware backward-liveness pure DCE:
+    3. Universal operational soundness (`dceOpt_sound`, `dceHardened_sound`,
+       `optimizeMirPhase0_sound`) AND syntactic `verify_mir_local_decls` scope preservation
+       (`dceFull_preserves_scoped`, `dceHardened_preserves_scoped`) for `assigned_after`-aware
+       backward-liveness pure DCE:
          - `letDecl` bindings needed by surviving `assign` mutations are never orphaned;
          - dead pure `letDecl` and `assign` nodes are eliminated across left-nested `seq`s;
          - fallible `divChecked` traps are never erased.
-    4. Bit-precise 32-bit `BitVec` ECMA-262 / `Z3_T03` / `Z3_T04` theorems via `bv_decide`.
-    5. Explicit `∃` Non-Vacuity witness theorems + `#print axioms` verification.
+    4. Universal operational soundness (`seqFromVec_sound`, `cleanSkips_sound`,
+       `cleanSkips_float_sound`) and canonical normal-form proofs (`cleanSkips_isCanonicalLeftSpine`,
+       `dceHardened_isCanonicalLeftSpine`) for `opt::clean_skips` + `lower::seq_from_vec`
+       (flattening/left-associating `Seq`, removing `Skip`, and pruning statements after a
+       definite exit such as `ret` or two-branch exiting `ifStmt`).
+    5. Bit-precise 32-bit `BitVec` ECMA-262 / `Z3_T03` / `Z3_T04` theorems via `bv_decide`.
+    6. Explicit `∃` Non-Vacuity witness theorems + `#print axioms` verification.
 -/
 
 namespace FableP0TeamA
@@ -1907,6 +1913,901 @@ theorem dceFull_preserves_scoped (s : Stmt α) (decls d' : VarSet)
     setEmpty setEmpty hScP hNP ⟨fun _ h => h, fun _ _ h => h⟩
   exact ⟨d1, simplifySkips_scoped _ decls d1 hScD⟩
 
+/-! ### Part 2D: Left-Spine `cleanSkips` + `seqFromVec` Canonicalization & Hardened DCE -/
+
+/-- Exact functional mirror of `ir::lower::flatten_seq_non_skip` (`sources/src/ir/lower.rs:905-914`). -/
+def flattenSeqNonSkip : Stmt α → List (Stmt α)
+  | .skip => []
+  | .seq a b => flattenSeqNonSkip a ++ flattenSeqNonSkip b
+  | other => [other]
+
+/-- Flatten a list of statements in execution order removing all top-level `Skip`s and `Seq`s. -/
+def flattenStmtList : List (Stmt α) → List (Stmt α)
+  | [] => []
+  | s :: rest => flattenSeqNonSkip s ++ flattenStmtList rest
+
+/-- Build a canonical left-associated `Seq` spine (`iter.fold(first, |acc, next| Seq(acc, next))`). -/
+def foldLeftSeq : List (Stmt α) → Stmt α
+  | [] => .skip
+  | first :: rest => rest.foldl .seq first
+
+/-- Exact functional mirror of `ir::lower::seq_from_vec` (`sources/src/ir/lower.rs:917-929`):
+    flattens `Seq` trees, strips `Skip` statements, and constructs a left-associated `Seq` spine. -/
+def seqFromVec (stmts : List (Stmt α)) : Stmt α :=
+  foldLeftSeq (flattenStmtList stmts)
+
+/-- Exact functional mirror of `opt::clean_skips::collect_cleaned` (`sources/src/opt/mod.rs:1370-1409`):
+    traverses `Seq` spines left-to-right, removes `Skip`s, recursively canonicalizes `ifStmt`
+    branches, and short-circuits immediately upon encountering any statement that definitely exits
+    (`ret` or a two-branch exiting `ifStmt`). -/
+def collectCleaned : Stmt α → List (Stmt α) × Bool
+  | .skip => ([], false)
+  | .letDecl x init => ([.letDecl x init], false)
+  | .assign x rhs => ([.assign x rhs], false)
+  | .ret e => ([.ret e], true)
+  | .seq a b =>
+    let resA := collectCleaned a
+    if resA.2 then
+      (resA.1, true)
+    else
+      let resB := collectCleaned b
+      (resA.1 ++ resB.1, resB.2)
+  | .ifStmt c ts es =>
+    let ct := seqFromVec (collectCleaned ts).1
+    let ce := seqFromVec (collectCleaned es).1
+    let exits := definitelyReturns ct && definitelyReturns ce
+    ([.ifStmt c ct ce], exits)
+
+/-- Exact functional mirror of hardened `opt::clean_skips` (`sources/src/opt/mod.rs:1369-1413`). -/
+def cleanSkips (s : Stmt α) : Stmt α :=
+  seqFromVec (collectCleaned s).1
+
+/-- Exact mirror of hardened `opt::dce_program` (`sources/src/opt/mod.rs:1089-1096`):
+    canonicalizes via `cleanSkips`, applies backward-liveness `dceStmt`, and re-canonicalizes. -/
+def dceHardened (s : Stmt α) : Stmt α :=
+  cleanSkips (dceStmt (cleanSkips s) setEmpty setEmpty).1
+
+/-- Sequential execution of a statement list `stmts`, short-circuiting on `.trap` or early `some rv`. -/
+def execList (ops : NumOps α) (env : Env α) : List (Stmt α) → Outcome (Env α × Option (Val α))
+  | [] => .ok (env, none)
+  | s :: rest =>
+    Outcome.bind (exec ops env s) (fun (env1, r1) =>
+      match r1 with
+      | some rv => .ok (env1, some rv)
+      | none => execList ops env1 rest)
+
+/-- Associativity of `Stmt.seq` under exact `exec` (`Outcome`) semantics. -/
+theorem exec_seq_assoc (ops : NumOps α) (env : Env α) (s1 s2 s3 : Stmt α) :
+    exec ops env (.seq (.seq s1 s2) s3) = exec ops env (.seq s1 (.seq s2 s3)) := by
+  simp only [exec]
+  cases exec ops env s1 with
+  | trap => rfl
+  | ok p1 =>
+    rcases p1 with ⟨env1, r1⟩
+    cases r1 <;> rfl
+
+theorem execList_singleton (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    execList ops env [s] = exec ops env s := by
+  simp only [execList]
+  cases exec ops env s with
+  | trap => rfl
+  | ok p =>
+    rcases p with ⟨env1, r1⟩
+    cases r1 <;> rfl
+
+theorem execList_append (ops : NumOps α) (env : Env α) (xs ys : List (Stmt α)) :
+    execList ops env (xs ++ ys) =
+    Outcome.bind (execList ops env xs) (fun (env1, r1) =>
+      match r1 with
+      | some rv => .ok (env1, some rv)
+      | none => execList ops env1 ys) := by
+  induction xs generalizing env with
+  | nil => rfl
+  | cons x rest ih =>
+    simp only [List.cons_append, execList]
+    cases exec ops env x with
+    | trap => rfl
+    | ok p =>
+      rcases p with ⟨env1, r1⟩
+      cases r1 with
+      | some _ => rfl
+      | none => exact ih env1
+
+theorem exec_foldl_seq (ops : NumOps α) (env : Env α) (acc : Stmt α) (rest : List (Stmt α)) :
+    exec ops env (rest.foldl .seq acc) =
+    Outcome.bind (exec ops env acc) (fun (env1, r1) =>
+      match r1 with
+      | some rv => .ok (env1, some rv)
+      | none => execList ops env1 rest) := by
+  induction rest generalizing env acc with
+  | nil =>
+    simp only [List.foldl, execList]
+    cases exec ops env acc with
+    | trap => rfl
+    | ok p =>
+      rcases p with ⟨env1, r1⟩
+      cases r1 <;> rfl
+  | cons next tail ih =>
+    simp only [List.foldl]
+    rw [ih env (.seq acc next)]
+    simp only [exec]
+    cases exec ops env acc with
+    | trap => rfl
+    | ok p =>
+      rcases p with ⟨env1, r1⟩
+      cases r1 <;> rfl
+
+theorem exec_foldLeftSeq (ops : NumOps α) (env : Env α) (stmts : List (Stmt α)) :
+    exec ops env (foldLeftSeq stmts) = execList ops env stmts := by
+  cases stmts with
+  | nil => rfl
+  | cons first rest =>
+    simp only [foldLeftSeq, execList]
+    exact exec_foldl_seq ops env first rest
+
+theorem execList_flattenSeqNonSkip (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    execList ops env (flattenSeqNonSkip s) = exec ops env s := by
+  induction s generalizing env with
+  | skip => rfl
+  | seq a b iha ihb =>
+    simp only [flattenSeqNonSkip, execList_append, iha env, exec]
+    cases exec ops env a with
+    | trap => rfl
+    | ok p =>
+      rcases p with ⟨env1, r1⟩
+      cases r1 with
+      | some _ => rfl
+      | none => exact ihb env1
+  | letDecl _ _ | assign _ _ | ifStmt _ _ _ | ret _ =>
+    exact execList_singleton ops env _
+
+theorem execList_flattenStmtList (ops : NumOps α) (env : Env α) (stmts : List (Stmt α)) :
+    execList ops env (flattenStmtList stmts) = execList ops env stmts := by
+  induction stmts generalizing env with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [flattenStmtList, execList_append, execList_flattenSeqNonSkip, execList]
+    cases exec ops env s with
+    | trap => rfl
+    | ok p =>
+      rcases p with ⟨env1, r1⟩
+      cases r1 with
+      | some _ => rfl
+      | none => exact ih env1
+
+/-- Universal Operational Soundness of `seqFromVec` (`ir::lower::seq_from_vec`):
+    Flattening `Seq` trees, removing `Skip`s, and left-associating into a `Seq` spine
+    preserves exact `execList` / `exec` semantics for ALL `ops`, `env`, and statement lists. -/
+theorem seqFromVec_sound (ops : NumOps α) (env : Env α) (stmts : List (Stmt α)) :
+    exec ops env (seqFromVec stmts) = execList ops env stmts := by
+  unfold seqFromVec
+  rw [exec_foldLeftSeq, execList_flattenStmtList]
+
+theorem seqFromVec_singleton_sound (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    exec ops env (seqFromVec [s]) = exec ops env s := by
+  rw [seqFromVec_sound, execList_singleton]
+
+theorem collectCleaned_exits_no_fallthrough (ops : NumOps α) (s : Stmt α) (env env' : Env α)
+    (hExit : (collectCleaned s).2 = true) :
+    execList ops env (collectCleaned s).1 ≠ .ok (env', none) := by
+  induction s generalizing env env' with
+  | skip | letDecl _ _ | assign _ _ =>
+    simp [collectCleaned] at hExit
+  | ret e =>
+    simp only [collectCleaned, execList_singleton, exec]
+    cases eval ops env e <;> simp
+  | seq a b iha ihb =>
+    simp only [collectCleaned] at hExit ⊢
+    by_cases ha : (collectCleaned a).2 = true
+    · simp only [ha, ↓reduceIte]
+      exact iha env env' ha
+    · simp only [ha, Bool.false_eq_true, ↓reduceIte] at hExit ⊢
+      rw [execList_append]
+      cases hExecA : execList ops env (collectCleaned a).1 with
+      | trap => simp
+      | ok p =>
+        rcases p with ⟨midEnv, r1⟩
+        cases r1 with
+        | some _ => simp
+        | none => exact ihb midEnv env' hExit
+  | ifStmt c ts es _ _ =>
+    simp only [collectCleaned] at hExit ⊢
+    rw [execList_singleton]
+    apply definitelyReturns_no_fallthrough ops _ env env'
+    simpa [definitelyReturns] using hExit
+
+theorem execList_collectCleaned_eq (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    execList ops env (collectCleaned s).1 = exec ops env s := by
+  induction s generalizing env with
+  | skip => rfl
+  | letDecl _ _ | assign _ _ | ret _ =>
+    simp only [collectCleaned, execList_singleton]
+  | seq a b iha ihb =>
+    simp only [collectCleaned]
+    by_cases ha : (collectCleaned a).2 = true
+    · simp only [ha, ↓reduceIte, exec]
+      cases hExecA : exec ops env a with
+      | trap => rw [iha env, hExecA]; rfl
+      | ok p =>
+        rcases p with ⟨env1, r1⟩
+        cases r1 with
+        | some rv => rw [iha env, hExecA]; rfl
+        | none =>
+          have hFall : execList ops env (collectCleaned a).1 = .ok (env1, none) := by
+            rw [iha env, hExecA]
+          exact False.elim (collectCleaned_exits_no_fallthrough ops a env env1 ha hFall)
+    · simp only [ha, Bool.false_eq_true, ↓reduceIte, execList_append, iha env, exec]
+      cases exec ops env a with
+      | trap => rfl
+      | ok p =>
+        rcases p with ⟨env1, r1⟩
+        cases r1 with
+        | some _ => rfl
+        | none => exact ihb env1
+  | ifStmt c ts es iht ihe =>
+    simp only [collectCleaned, execList_singleton, exec]
+    cases eval ops env c with
+    | trap => rfl
+    | ok vc =>
+      cases vc with
+      | num _ => rfl
+      | bool b =>
+        cases b
+        · simp only [Outcome.bind, seqFromVec_sound, ihe env]
+        · simp only [Outcome.bind, seqFromVec_sound, iht env]
+
+/-- Main True-Positive Theorem (`cleanSkips_sound`):
+    Flattening and left-associating `Seq` via `seqFromVec` while removing `Skip` statements and
+    pruning unreachable statements after a definite exit (`ret` or two-branch exiting `ifStmt`)
+    preserves exact `Outcome (Env α × Option (Val α))` statement execution semantics across ALL
+    numeric domains `α` (both `Int` and IEEE-754 `Float`), ALL `ops`, ALL `env`, and ALL `s`! -/
+theorem cleanSkips_sound (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    exec ops env (cleanSkips s) = exec ops env s := by
+  unfold cleanSkips
+  rw [seqFromVec_sound, execList_collectCleaned_eq]
+
+/-- IEEE-754 `Float` instantiation of `cleanSkips_sound` (zero `DecidableEq Float` use). -/
+theorem cleanSkips_float_sound (env : Env Float) (s : Stmt Float) :
+    exec floatOps env (cleanSkips s) = exec floatOps env s :=
+  cleanSkips_sound floatOps env s
+
+theorem cleanSkips_runStmtIn_sound (ops : NumOps α) (env : Env α) (s : Stmt α) :
+    runStmtIn ops env (cleanSkips s) = runStmtIn ops env s := by
+  simp only [runStmtIn, cleanSkips_sound]
+
+/-! #### Structural Normal-Form Proofs (`IsCanonicalLeftSpine`) -/
+
+def isSeqOrSkip : Stmt α → Bool
+  | .skip | .seq _ _ => true
+  | _ => false
+
+/-- Canonical left-spine normal-form checker:
+    - `.skip` is permitted only at block root (`allowTopSkip = true`), never inside `.seq`;
+    - every `.seq lhs rhs` is strictly left-associated (`!isSeqOrSkip rhs`), `Skip`-free,
+      and contains no post-exit statements (`!definitelyReturns lhs`);
+    - every `.ifStmt` recursively has canonical `thenS` and `elseS` blocks. -/
+def checkCanonicalSpine (allowTopSkip : Bool) : Stmt α → Bool
+  | .skip => allowTopSkip
+  | .letDecl _ _ | .assign _ _ | .ret _ => true
+  | .ifStmt _ ts es => checkCanonicalSpine true ts && checkCanonicalSpine true es
+  | .seq lhs rhs =>
+    !definitelyReturns lhs &&
+    checkCanonicalSpine false lhs &&
+    !isSeqOrSkip rhs &&
+    checkCanonicalSpine false rhs
+
+def IsCanonicalLeftSpine (s : Stmt α) : Bool :=
+  checkCanonicalSpine true s
+
+theorem checkCanonicalSpine_true_of_false {s : Stmt α}
+    (h : checkCanonicalSpine false s = true) :
+    checkCanonicalSpine true s = true := by
+  cases s with
+  | skip => contradiction
+  | _ => exact h
+
+theorem noPostRet_of_checkCanonicalSpine (allowSkip : Bool) (s : Stmt α)
+    (h : checkCanonicalSpine allowSkip s = true) :
+    NoPostRet s = true := by
+  induction s generalizing allowSkip with
+  | skip | letDecl _ _ | assign _ _ | ret _ => rfl
+  | ifStmt _ ts es iht ihe =>
+    simp only [checkCanonicalSpine, Bool.and_eq_true] at h
+    simp only [NoPostRet, iht true h.1, ihe true h.2, Bool.and_self]
+  | seq lhs rhs ihl ihr =>
+    simp only [checkCanonicalSpine, Bool.and_eq_true] at h
+    simp only [NoPostRet, h.1.1.1, ihl false h.1.1.2, ihr false h.2, Bool.and_self]
+
+def AllCanonicalNonExiting : List (Stmt α) → Prop
+  | [] => True
+  | x :: xs =>
+    isSeqOrSkip x = false ∧
+    checkCanonicalSpine false x = true ∧
+    definitelyReturns x = false ∧
+    AllCanonicalNonExiting xs
+
+theorem allCanonicalNonExiting_append {xs ys : List (Stmt α)}
+    (hx : AllCanonicalNonExiting xs) (hy : AllCanonicalNonExiting ys) :
+    AllCanonicalNonExiting (xs ++ ys) := by
+  induction xs with
+  | nil => exact hy
+  | cons x rest ih =>
+    exact ⟨hx.1, hx.2.1, hx.2.2.1, ih hx.2.2.2⟩
+
+theorem flattenSeqNonSkip_of_not_seqOrSkip {s : Stmt α} (h : isSeqOrSkip s = false) :
+    flattenSeqNonSkip s = [s] := by
+  cases s <;> simp [isSeqOrSkip, flattenSeqNonSkip] at h ⊢
+
+theorem flattenStmtList_of_nonExiting {xs : List (Stmt α)} (h : AllCanonicalNonExiting xs) :
+    flattenStmtList xs = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x rest ih =>
+    simp only [flattenStmtList, flattenSeqNonSkip_of_not_seqOrSkip h.1, List.singleton_append,
+      ih h.2.2.2]
+
+theorem flattenStmtList_append (xs ys : List (Stmt α)) :
+    flattenStmtList (xs ++ ys) = flattenStmtList xs ++ flattenStmtList ys := by
+  induction xs with
+  | nil => rfl
+  | cons x rest ih =>
+    simp only [List.cons_append, flattenStmtList, ih, List.append_assoc]
+
+theorem foldl_seq_nonExiting {acc : Stmt α} {xs : List (Stmt α)}
+    (hAccCanon : checkCanonicalSpine false acc = true)
+    (hAccNoRet : definitelyReturns acc = false)
+    (hXs : AllCanonicalNonExiting xs) :
+    checkCanonicalSpine false (xs.foldl .seq acc) = true ∧
+    definitelyReturns (xs.foldl .seq acc) = false := by
+  induction xs generalizing acc with
+  | nil => exact ⟨hAccCanon, hAccNoRet⟩
+  | cons x rest ih =>
+    apply ih _ _ hXs.2.2.2
+    · simp [checkCanonicalSpine, hAccNoRet, hAccCanon, hXs.1, hXs.2.1]
+    · simp [definitelyReturns, hAccNoRet, hXs.2.2.1]
+
+def CleanListInv (exits : Bool) (items : List (Stmt α)) : Prop :=
+  if exits then
+    ∃ pref last,
+      items = pref ++ [last] ∧
+      AllCanonicalNonExiting pref ∧
+      isSeqOrSkip last = false ∧
+      checkCanonicalSpine false last = true ∧
+      definitelyReturns last = true
+  else
+    AllCanonicalNonExiting items
+
+theorem seqFromVec_canonical_of_cleanListInv {exits : Bool} {items : List (Stmt α)}
+    (hInv : CleanListInv exits items) :
+    checkCanonicalSpine true (seqFromVec items) = true := by
+  cases exits with
+  | false =>
+    simp only [CleanListInv, Bool.false_eq_true, ↓reduceIte] at hInv
+    unfold seqFromVec
+    rw [flattenStmtList_of_nonExiting hInv]
+    cases items with
+    | nil => rfl
+    | cons first rest =>
+      apply checkCanonicalSpine_true_of_false
+      exact (foldl_seq_nonExiting hInv.2.1 hInv.2.2.1 hInv.2.2.2).1
+  | true =>
+    simp only [CleanListInv, ↓reduceIte] at hInv
+    rcases hInv with ⟨pref, last, rfl, hPref, hNotSS, hCanonL, _⟩
+    unfold seqFromVec
+    rw [flattenStmtList_append, flattenStmtList_of_nonExiting hPref]
+    simp only [flattenStmtList, flattenSeqNonSkip_of_not_seqOrSkip hNotSS, List.append_nil]
+    cases pref with
+    | nil =>
+      simp only [List.nil_append, foldLeftSeq, List.foldl]
+      exact checkCanonicalSpine_true_of_false hCanonL
+    | cons first mid =>
+      simp only [List.cons_append, foldLeftSeq, List.foldl_append, List.foldl]
+      obtain ⟨hMidCanon, hMidNoRet⟩ :=
+        foldl_seq_nonExiting hPref.2.1 hPref.2.2.1 hPref.2.2.2
+      apply checkCanonicalSpine_true_of_false
+      simp [checkCanonicalSpine, hMidNoRet, hMidCanon, hNotSS, hCanonL]
+
+theorem collectCleaned_inv (s : Stmt α) :
+    CleanListInv (collectCleaned s).2 (collectCleaned s).1 := by
+  induction s with
+  | skip => trivial
+  | letDecl _ _ | assign _ _ =>
+    exact ⟨rfl, rfl, rfl, trivial⟩
+  | ret e =>
+    exact ⟨[], .ret e, rfl, trivial, rfl, rfl, rfl⟩
+  | seq a b iha ihb =>
+    simp only [collectCleaned]
+    by_cases ha : (collectCleaned a).2 = true
+    · simp only [ha, ↓reduceIte]
+      simpa [CleanListInv, ha] using iha
+    · simp only [ha, Bool.false_eq_true, ↓reduceIte] at iha ⊢
+      simp only [CleanListInv, Bool.false_eq_true, ↓reduceIte] at iha
+      cases hb : (collectCleaned b).2 with
+      | false =>
+        simp only [hb, CleanListInv, Bool.false_eq_true, ↓reduceIte] at ihb ⊢
+        exact allCanonicalNonExiting_append iha ihb
+      | true =>
+        simp only [hb, CleanListInv, ↓reduceIte] at ihb ⊢
+        rcases ihb with ⟨prefB, lastB, hEqB, hPrefB, hSS, hCanL, hRetL⟩
+        refine ⟨(collectCleaned a).1 ++ prefB, lastB, ?_,
+          allCanonicalNonExiting_append iha hPrefB, hSS, hCanL, hRetL⟩
+        rw [hEqB, List.append_assoc]
+  | ifStmt c ts es iht ihe =>
+    simp only [collectCleaned]
+    have hCt := seqFromVec_canonical_of_cleanListInv iht
+    have hCe := seqFromVec_canonical_of_cleanListInv ihe
+    have hIfCanon :
+        checkCanonicalSpine false
+          (.ifStmt c (seqFromVec (collectCleaned ts).1) (seqFromVec (collectCleaned es).1)) = true := by
+      simp [checkCanonicalSpine, hCt, hCe]
+    cases hEx :
+        (definitelyReturns (seqFromVec (collectCleaned ts).1) &&
+         definitelyReturns (seqFromVec (collectCleaned es).1)) with
+    | false =>
+      simp only [CleanListInv, Bool.false_eq_true, ↓reduceIte]
+      exact ⟨rfl, hIfCanon, hEx, trivial⟩
+    | true =>
+      simp only [CleanListInv, ↓reduceIte]
+      exact ⟨[], _, rfl, trivial, rfl, hIfCanon, hEx⟩
+
+/-- Universal Structural Normal-Form Theorem (`cleanSkips_isCanonicalLeftSpine`):
+    For EVERY statement `s`, `cleanSkips s` is guaranteed to be in canonical `Skip`-free,
+    strictly left-associated, `NoPostRet` normal form! -/
+theorem cleanSkips_isCanonicalLeftSpine (s : Stmt α) :
+    IsCanonicalLeftSpine (cleanSkips s) = true :=
+  seqFromVec_canonical_of_cleanListInv (collectCleaned_inv s)
+
+theorem cleanSkips_noPostRet (s : Stmt α) :
+    NoPostRet (cleanSkips s) = true :=
+  noPostRet_of_checkCanonicalSpine true (cleanSkips s) (cleanSkips_isCanonicalLeftSpine s)
+
+theorem dceHardened_isCanonicalLeftSpine (s : Stmt α) :
+    IsCanonicalLeftSpine (dceHardened s) = true :=
+  cleanSkips_isCanonicalLeftSpine _
+
+/-! #### Scope & Static-Type Preservation Through `cleanSkips` and `dceHardened` -/
+
+def ScopedStmtList (decls : VarSet) : List (Stmt α) → Option VarSet
+  | [] => some decls
+  | s :: rest =>
+    match ScopedStmt decls s with
+    | some d1 => ScopedStmtList d1 rest
+    | none => none
+
+def CheckStmtList (γ : TyEnv) : List (Stmt α) → Option TyEnv
+  | [] => some γ
+  | s :: rest =>
+    match CheckStmt γ s with
+    | some γ1 => CheckStmtList γ1 rest
+    | none => none
+
+theorem scopedStmtList_append (d0 : VarSet) (xs ys : List (Stmt α)) :
+    ScopedStmtList d0 (xs ++ ys) =
+    match ScopedStmtList d0 xs with
+    | some d1 => ScopedStmtList d1 ys
+    | none => none := by
+  induction xs generalizing d0 with
+  | nil => rfl
+  | cons x rest ih =>
+    simp only [List.cons_append, ScopedStmtList]
+    cases ScopedStmt d0 x with
+    | none => rfl
+    | some d1 => exact ih d1
+
+theorem scopedStmt_foldl_seq (d0 : VarSet) (acc : Stmt α) (rest : List (Stmt α)) :
+    ScopedStmt d0 (rest.foldl .seq acc) =
+    match ScopedStmt d0 acc with
+    | some d1 => ScopedStmtList d1 rest
+    | none => none := by
+  induction rest generalizing d0 acc with
+  | nil =>
+    simp only [List.foldl, ScopedStmtList]
+    cases ScopedStmt d0 acc <;> rfl
+  | cons next tail ih =>
+    simp only [List.foldl, ih d0 (.seq acc next), ScopedStmt]
+    cases ScopedStmt d0 acc <;> rfl
+
+theorem scopedStmt_seqFromVec (decls : VarSet) (stmts : List (Stmt α)) :
+    ScopedStmt decls (seqFromVec stmts) = ScopedStmtList decls stmts := by
+  have hFlatOne : ∀ (d : VarSet) (s : Stmt α),
+      ScopedStmtList d (flattenSeqNonSkip s) = ScopedStmt d s := by
+    intro d s
+    induction s generalizing d with
+    | skip => rfl
+    | seq a b iha ihb =>
+      simp only [flattenSeqNonSkip, scopedStmtList_append, iha d, ScopedStmt]
+      cases ScopedStmt d a with
+      | none => rfl
+      | some d1 => exact ihb d1
+    | letDecl _ _ | assign _ _ | ifStmt _ _ _ | ret _ =>
+      simp only [flattenSeqNonSkip, ScopedStmtList]
+      cases ScopedStmt d _ <;> rfl
+  have hFlatList : ∀ (d : VarSet) (xs : List (Stmt α)),
+      ScopedStmtList d (flattenStmtList xs) = ScopedStmtList d xs := by
+    intro d xs
+    induction xs generalizing d with
+    | nil => rfl
+    | cons x rest ih =>
+      simp only [flattenStmtList, scopedStmtList_append, hFlatOne d x, ScopedStmtList]
+      cases ScopedStmt d x with
+      | none => rfl
+      | some d1 => exact ih d1
+  unfold seqFromVec
+  cases hFl : flattenStmtList stmts with
+  | nil =>
+    rw [← hFlatList decls stmts, hFl]
+    rfl
+  | cons first rest =>
+    rw [← hFlatList decls stmts, hFl]
+    simp only [foldLeftSeq, ScopedStmtList]
+    exact scopedStmt_foldl_seq decls first rest
+
+theorem checkStmtList_append (γ0 : TyEnv) (xs ys : List (Stmt α)) :
+    CheckStmtList γ0 (xs ++ ys) =
+    match CheckStmtList γ0 xs with
+    | some γ1 => CheckStmtList γ1 ys
+    | none => none := by
+  induction xs generalizing γ0 with
+  | nil => rfl
+  | cons x rest ih =>
+    simp only [List.cons_append, CheckStmtList]
+    cases CheckStmt γ0 x with
+    | none => rfl
+    | some γ1 => exact ih γ1
+
+theorem checkStmt_foldl_seq (γ0 : TyEnv) (acc : Stmt α) (rest : List (Stmt α)) :
+    CheckStmt γ0 (rest.foldl .seq acc) =
+    match CheckStmt γ0 acc with
+    | some γ1 => CheckStmtList γ1 rest
+    | none => none := by
+  induction rest generalizing γ0 acc with
+  | nil =>
+    simp only [List.foldl, CheckStmtList]
+    cases CheckStmt γ0 acc <;> rfl
+  | cons next tail ih =>
+    simp only [List.foldl, ih γ0 (.seq acc next), CheckStmt]
+    cases CheckStmt γ0 acc <;> rfl
+
+theorem checkStmt_seqFromVec (γ : TyEnv) (stmts : List (Stmt α)) :
+    CheckStmt γ (seqFromVec stmts) = CheckStmtList γ stmts := by
+  have hFlatOne : ∀ (g : TyEnv) (s : Stmt α),
+      CheckStmtList g (flattenSeqNonSkip s) = CheckStmt g s := by
+    intro g s
+    induction s generalizing g with
+    | skip => rfl
+    | seq a b iha ihb =>
+      simp only [flattenSeqNonSkip, checkStmtList_append, iha g, CheckStmt]
+      cases CheckStmt g a with
+      | none => rfl
+      | some g1 => exact ihb g1
+    | letDecl _ _ | assign _ _ | ifStmt _ _ _ | ret _ =>
+      simp only [flattenSeqNonSkip, CheckStmtList]
+      cases CheckStmt g _ <;> rfl
+  have hFlatList : ∀ (g : TyEnv) (xs : List (Stmt α)),
+      CheckStmtList g (flattenStmtList xs) = CheckStmtList g xs := by
+    intro g xs
+    induction xs generalizing g with
+    | nil => rfl
+    | cons x rest ih =>
+      simp only [flattenStmtList, checkStmtList_append, hFlatOne g x, CheckStmtList]
+      cases CheckStmt g x with
+      | none => rfl
+      | some g1 => exact ih g1
+  unfold seqFromVec
+  cases hFl : flattenStmtList stmts with
+  | nil =>
+    rw [← hFlatList γ stmts, hFl]
+    rfl
+  | cons first rest =>
+    rw [← hFlatList γ stmts, hFl]
+    simp only [foldLeftSeq, CheckStmtList]
+    exact checkStmt_foldl_seq γ first rest
+
+theorem collectCleaned_scoped (s : Stmt α) (decls d' : VarSet)
+    (hSc : ScopedStmt decls s = some d') :
+    ∃ dc, ScopedStmtList decls (collectCleaned s).1 = some dc ∧
+      ((collectCleaned s).2 = false → dc = d') := by
+  induction s generalizing decls d' with
+  | skip =>
+    simp only [ScopedStmt, Option.some.injEq] at hSc; subst hSc
+    exact ⟨decls, rfl, fun _ => rfl⟩
+  | letDecl _ _ | assign _ _ =>
+    exact ⟨d', by simp [collectCleaned, ScopedStmtList, hSc], fun _ => rfl⟩
+  | ret _ =>
+    exact ⟨d', by simp [collectCleaned, ScopedStmtList, hSc], fun h => by simp [collectCleaned] at h⟩
+  | seq a b iha ihb =>
+    simp only [ScopedStmt] at hSc
+    cases haSc : ScopedStmt decls a <;> simp [haSc] at hSc
+    rename_i dMid
+    obtain ⟨dcA, hListA, hEqA⟩ := iha decls dMid haSc
+    simp only [collectCleaned]
+    by_cases haEx : (collectCleaned a).2 = true
+    · simp only [haEx, ↓reduceIte]
+      exact ⟨dcA, hListA, fun h => by simp at h⟩
+    · simp only [haEx, Bool.false_eq_true, ↓reduceIte]
+      have hMidEq : dcA = dMid := hEqA (Bool.eq_false_iff.mpr haEx)
+      subst hMidEq
+      obtain ⟨dcB, hListB, hEqB⟩ := ihb dcA d' hSc
+      exact ⟨dcB, by simp [scopedStmtList_append, hListA, hListB], hEqB⟩
+  | ifStmt c ts es iht ihe =>
+    simp only [ScopedStmt] at hSc
+    by_cases hc : exprVarsDeclared decls c = true
+    · simp only [hc, ↓reduceIte] at hSc
+      cases ht : ScopedStmt decls ts <;> simp [ht] at hSc
+      rename_i dt
+      cases he : ScopedStmt decls es <;> simp [he] at hSc
+      rename_i de
+      subst hSc
+      obtain ⟨dct, hSct, _⟩ := iht decls dt ht
+      obtain ⟨dce, hSce, _⟩ := ihe decls de he
+      refine ⟨decls, ?_, fun _ => rfl⟩
+      simp [collectCleaned, ScopedStmtList, ScopedStmt, hc, scopedStmt_seqFromVec, hSct, hSce]
+    · simp [hc] at hSc
+
+/-- `cleanSkips` preserves `ScopedStmt` (`verify_mir_local_decls`) for EVERY well-scoped `s`. -/
+theorem cleanSkips_preserves_scoped (s : Stmt α) (decls d' : VarSet)
+    (hSc : ScopedStmt decls s = some d') :
+    ∃ dc, ScopedStmt decls (cleanSkips s) = some dc := by
+  obtain ⟨dc, hList, _⟩ := collectCleaned_scoped s decls d' hSc
+  exact ⟨dc, by rw [cleanSkips, scopedStmt_seqFromVec]; exact hList⟩
+
+/-- Hardened `opt::dce_program` (`dceHardened`) preserves `ScopedStmt` on ALL well-scoped statements. -/
+theorem dceHardened_preserves_scoped (s : Stmt α) (decls d' : VarSet)
+    (hSc : ScopedStmt decls s = some d') :
+    ∃ dOpt, ScopedStmt decls (dceHardened s) = some dOpt := by
+  unfold dceHardened
+  obtain ⟨dc, hScClean⟩ := cleanSkips_preserves_scoped s decls d' hSc
+  obtain ⟨d1, hScDce, _⟩ := dceStmt_preserves_scoped (cleanSkips s) decls decls dc
+    setEmpty setEmpty hScClean (cleanSkips_noPostRet s) ⟨fun _ h => h, fun _ _ h => h⟩
+  exact cleanSkips_preserves_scoped _ decls d1 hScDce
+
+def TyAgreesOn (decls : VarSet) (γ1 γ2 : TyEnv) : Prop :=
+  ∀ x, decls x = true → γ1 x = γ2 x
+
+theorem inferTy_of_tyAgreesOn {decls : VarSet} {γ1 γ2 : TyEnv} (e : Expr α)
+    (hDecl : exprVarsDeclared decls e = true)
+    (hAg : TyAgreesOn decls γ1 γ2) :
+    inferTy γ1 e = inferTy γ2 e := by
+  induction e with
+  | numLit _ | boolLit _ => rfl
+  | var x =>
+    simp only [exprVarsDeclared] at hDecl
+    exact hAg x hDecl
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb
+  | divChecked a b iha ihb | eq a b iha ihb =>
+    simp only [exprVarsDeclared, Bool.and_eq_true] at hDecl
+    simp only [inferTy, iha hDecl.1, ihb hDecl.2]
+  | ite c t e ihc iht ihe =>
+    simp only [exprVarsDeclared, Bool.and_eq_true] at hDecl
+    simp only [inferTy, ihc hDecl.1.1, iht hDecl.1.2, ihe hDecl.2]
+
+theorem scoped_checkStmt_preserves_declared (s : Stmt α) (decls d' : VarSet) (γ γ' : TyEnv)
+    (hSc : ScopedStmt decls s = some d')
+    (hChk : CheckStmt γ s = some γ') :
+    ∀ x, decls x = true → d' x = true ∧ γ' x = γ x := by
+  induction s generalizing decls d' γ γ' with
+  | skip =>
+    simp only [ScopedStmt, Option.some.injEq] at hSc; subst hSc
+    simp only [CheckStmt, Option.some.injEq] at hChk; subst hChk
+    exact fun _ hx => ⟨hx, rfl⟩
+  | letDecl z init =>
+    simp only [ScopedStmt] at hSc
+    by_cases hCond : (!decls z && exprVarsDeclared decls init) = true
+    · simp only [hCond, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hCond
+      simp only [CheckStmt] at hChk
+      cases hTy : inferTy γ init <;> simp [hTy] at hChk
+      subst hChk
+      intro x hx
+      have hne : x ≠ z := by intro hEq; subst hEq; rw [hCond.1] at hx; contradiction
+      exact ⟨by simp [setInsert, hx], by simp [TyEnv.insert, hne]⟩
+    · simp [hCond] at hSc
+  | assign z rhs =>
+    simp only [ScopedStmt] at hSc
+    by_cases hCond : (decls z && exprVarsDeclared decls rhs) = true
+    · simp only [hCond, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [CheckStmt] at hChk
+      cases hz : γ z <;> simp [hz] at hChk
+      cases hr : inferTy γ rhs <;> simp [hr] at hChk
+      rename_i ty rty
+      by_cases hEq : ty = rty
+      · subst hEq; simp at hChk; subst hChk
+        exact fun _ hx => ⟨hx, rfl⟩
+      · simp [hEq] at hChk
+    · simp [hCond] at hSc
+  | seq s1 s2 ih1 ih2 =>
+    simp only [ScopedStmt] at hSc
+    cases hs1 : ScopedStmt decls s1 <;> simp [hs1] at hSc
+    rename_i dMid
+    simp only [CheckStmt] at hChk
+    cases hc1 : CheckStmt γ s1 <;> simp [hc1] at hChk
+    rename_i γMid
+    intro x hx
+    obtain ⟨hdMid, hγMid⟩ := ih1 decls dMid γ γMid hs1 hc1 x hx
+    obtain ⟨hd', hγ'⟩ := ih2 dMid d' γMid γ' hSc hChk x hdMid
+    exact ⟨hd', hγ'.trans hγMid⟩
+  | ifStmt c ts es iht ihe =>
+    simp only [ScopedStmt] at hSc
+    by_cases hc : exprVarsDeclared decls c = true
+    · simp only [hc, ↓reduceIte] at hSc
+      cases ht : ScopedStmt decls ts <;> simp [ht] at hSc
+      rename_i dt
+      cases he : ScopedStmt decls es <;> simp [he] at hSc
+      rename_i de
+      subst hSc
+      simp only [CheckStmt] at hChk
+      cases hcTy : inferTy γ c with
+      | none => simp [hcTy] at hChk
+      | some tc =>
+        cases tc with
+        | num => simp [hcTy] at hChk
+        | bool =>
+          cases hct : CheckStmt γ ts <;> cases hce : CheckStmt γ es <;>
+            simp [hcTy, hct, hce] at hChk
+          rename_i γt γe
+          subst hChk
+          intro x hx
+          have hγt := (iht decls dt γ γt ht hct x hx).2
+          have hγe := (ihe decls de γ γe he hce x hx).2
+          refine ⟨hx, ?_⟩
+          simp only [tyInter, hγt, hγe]
+          cases γ x <;> simp
+    · simp [hc] at hSc
+  | ret e =>
+    simp only [ScopedStmt] at hSc
+    by_cases he : exprVarsDeclared decls e = true
+    · simp only [he, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [CheckStmt] at hChk
+      cases hEv : inferTy γ e <;> simp [hEv] at hChk
+      subst hChk
+      exact fun _ hx => ⟨hx, rfl⟩
+    · simp [he] at hSc
+
+theorem collectCleaned_checkStmt_of_scoped (s : Stmt α) (decls d' : VarSet) (γ1 γ2 γ2' : TyEnv)
+    (hSc : ScopedStmt decls s = some d')
+    (hChk : CheckStmt γ2 s = some γ2')
+    (hAg : TyAgreesOn decls γ1 γ2) :
+    ∃ γ1', CheckStmtList γ1 (collectCleaned s).1 = some γ1' ∧
+      ((collectCleaned s).2 = false → TyAgreesOn d' γ1' γ2') := by
+  induction s generalizing decls d' γ1 γ2 γ2' with
+  | skip =>
+    simp only [ScopedStmt, Option.some.injEq] at hSc; subst hSc
+    simp only [CheckStmt, Option.some.injEq] at hChk; subst hChk
+    exact ⟨γ1, rfl, fun _ => hAg⟩
+  | letDecl x init =>
+    simp only [ScopedStmt] at hSc
+    by_cases hCond : (!decls x && exprVarsDeclared decls init) = true
+    · simp only [hCond, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hCond
+      simp only [CheckStmt] at hChk
+      cases hTy2 : inferTy γ2 init <;> simp [hTy2] at hChk
+      rename_i ty; subst hChk
+      have hTy1 : inferTy γ1 init = some ty := by
+        rw [inferTy_of_tyAgreesOn init hCond.2 hAg, hTy2]
+      refine ⟨γ1.insert x ty, by simp [collectCleaned, CheckStmtList, CheckStmt, hTy1], ?_⟩
+      intro _ y hy
+      simp only [setInsert, Bool.or_eq_true, beq_iff_eq] at hy
+      by_cases hEq : y = x
+      · simp [TyEnv.insert, hEq]
+      · rcases hy with rfl | hd
+        · exact False.elim (hEq rfl)
+        · simp [TyEnv.insert, hEq, hAg y hd]
+    · simp [hCond] at hSc
+  | assign x rhs =>
+    simp only [ScopedStmt] at hSc
+    by_cases hCond : (decls x && exprVarsDeclared decls rhs) = true
+    · simp only [hCond, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [Bool.and_eq_true] at hCond
+      simp only [CheckStmt] at hChk
+      cases hx2 : γ2 x <;> simp [hx2] at hChk
+      rename_i ty
+      cases hr2 : inferTy γ2 rhs <;> simp [hr2] at hChk
+      rename_i rty
+      by_cases hEq : ty = rty
+      · subst hEq; simp at hChk; subst hChk
+        have hx1 : γ1 x = some ty := by rw [hAg x hCond.1, hx2]
+        have hr1 : inferTy γ1 rhs = some ty := by
+          rw [inferTy_of_tyAgreesOn rhs hCond.2 hAg, hr2]
+        exact ⟨γ1, by simp [collectCleaned, CheckStmtList, CheckStmt, hx1, hr1], fun _ => hAg⟩
+      · simp [hEq] at hChk
+    · simp [hCond] at hSc
+  | ret e =>
+    simp only [ScopedStmt] at hSc
+    by_cases he : exprVarsDeclared decls e = true
+    · simp only [he, ↓reduceIte, Option.some.injEq] at hSc; subst hSc
+      simp only [CheckStmt] at hChk
+      cases he2 : inferTy γ2 e <;> simp [he2] at hChk
+      rename_i ty; subst hChk
+      have he1 : inferTy γ1 e = some ty := by
+        rw [inferTy_of_tyAgreesOn e he hAg, he2]
+      exact ⟨γ1, by simp [collectCleaned, CheckStmtList, CheckStmt, he1],
+        fun h => by simp [collectCleaned] at h⟩
+    · simp [he] at hSc
+  | seq a b iha ihb =>
+    simp only [ScopedStmt] at hSc
+    cases haSc : ScopedStmt decls a <;> simp [haSc] at hSc
+    rename_i dMid
+    simp only [CheckStmt] at hChk
+    cases haChk : CheckStmt γ2 a <;> simp [haChk] at hChk
+    rename_i γ2Mid
+    obtain ⟨γ1Mid, hList1, hAgMidFn⟩ := iha decls dMid γ1 γ2 γ2Mid haSc haChk hAg
+    simp only [collectCleaned]
+    by_cases haEx : (collectCleaned a).2 = true
+    · simp only [haEx, ↓reduceIte]
+      exact ⟨γ1Mid, hList1, fun h => by simp at h⟩
+    · simp only [haEx, Bool.false_eq_true, ↓reduceIte]
+      have hAgMid := hAgMidFn (Bool.eq_false_iff.mpr haEx)
+      obtain ⟨γ1', hList2, hAgOut⟩ := ihb dMid d' γ1Mid γ2Mid γ2' hSc hChk hAgMid
+      exact ⟨γ1', by simp [checkStmtList_append, hList1, hList2], hAgOut⟩
+  | ifStmt c ts es iht ihe =>
+    simp only [ScopedStmt] at hSc
+    by_cases hc : exprVarsDeclared decls c = true
+    · simp only [hc, ↓reduceIte] at hSc
+      cases htSc : ScopedStmt decls ts <;> simp [htSc] at hSc
+      rename_i dt
+      cases heSc : ScopedStmt decls es <;> simp [heSc] at hSc
+      rename_i de
+      subst hSc
+      simp only [CheckStmt] at hChk
+      cases hc2 : inferTy γ2 c with
+      | none => simp [hc2] at hChk
+      | some tc =>
+        cases tc with
+        | num => simp [hc2] at hChk
+        | bool =>
+          cases htChk2 : CheckStmt γ2 ts <;> cases heChk2 : CheckStmt γ2 es <;>
+            simp [hc2, htChk2, heChk2] at hChk
+          rename_i γ2t γ2e
+          subst hChk
+          have hc1 : inferTy γ1 c = some .bool := by
+            rw [inferTy_of_tyAgreesOn c hc hAg, hc2]
+          obtain ⟨γ1t, htList1, _⟩ := iht decls dt γ1 γ2 γ2t htSc htChk2 hAg
+          obtain ⟨γ1e, heList1, _⟩ := ihe decls de γ1 γ2 γ2e heSc heChk2 hAg
+          have htChk1 : CheckStmt γ1 (seqFromVec (collectCleaned ts).1) = some γ1t := by
+            rw [checkStmt_seqFromVec]; exact htList1
+          have heChk1 : CheckStmt γ1 (seqFromVec (collectCleaned es).1) = some γ1e := by
+            rw [checkStmt_seqFromVec]; exact heList1
+          obtain ⟨dct, htScClean⟩ := cleanSkips_preserves_scoped ts decls dt htSc
+          obtain ⟨dce, heScClean⟩ := cleanSkips_preserves_scoped es decls de heSc
+          refine ⟨tyInter γ1t γ1e, ?_, ?_⟩
+          · simp [collectCleaned, CheckStmtList, CheckStmt, hc1, htChk1, heChk1]
+          · intro _ x hx
+            have h1t := (scoped_checkStmt_preserves_declared (cleanSkips ts) decls dct γ1 γ1t
+              htScClean htChk1 x hx).2
+            have h1e := (scoped_checkStmt_preserves_declared (cleanSkips es) decls dce γ1 γ1e
+              heScClean heChk1 x hx).2
+            have h2t := (scoped_checkStmt_preserves_declared ts decls dt γ2 γ2t
+              htSc htChk2 x hx).2
+            have h2e := (scoped_checkStmt_preserves_declared es decls de γ2 γ2e
+              heSc heChk2 x hx).2
+            simp only [tyInter, h1t, h1e, h2t, h2e, hAg x hx]
+    · simp [hc] at hSc
+
+theorem cleanSkips_preserves_checkStmt_of_scoped (s : Stmt α) (decls d' : VarSet) (γ γ' : TyEnv)
+    (hSc : ScopedStmt decls s = some d')
+    (hChk : CheckStmt γ s = some γ') :
+    ∃ γc, CheckStmt γ (cleanSkips s) = some γc := by
+  obtain ⟨γc, hList, _⟩ :=
+    collectCleaned_checkStmt_of_scoped s decls d' γ γ γ' hSc hChk (fun _ _ => rfl)
+  exact ⟨γc, by rw [cleanSkips, checkStmt_seqFromVec]; exact hList⟩
+
+/-- Universal Operational Soundness of hardened `opt::dce_program` (`dceHardened` =
+    `cleanSkips` -> `dceStmt` -> `cleanSkips`) across ALL numeric domains `α` (`Int`, `Float`),
+    ALL `ops`, ALL `env`, and ALL well-scoped, well-typed statements `s`! -/
+theorem dceHardened_sound (ops : NumOps α) (decls d' : VarSet) (γ γ' : TyEnv)
+    (env : Env α) (s : Stmt α)
+    (hSc : ScopedStmt decls s = some d')
+    (hChk : CheckStmt γ s = some γ')
+    (hTyped : TypedEnv γ env) :
+    runStmtIn ops env (dceHardened s) = runStmtIn ops env s := by
+  unfold dceHardened
+  obtain ⟨γc, hChkC⟩ := cleanSkips_preserves_checkStmt_of_scoped s decls d' γ γ' hSc hChk
+  have hSim := dceStmt_sim ops (cleanSkips s) γ γc setEmpty setEmpty env env hChkC hTyped
+    (fun _ _ => rfl) (fun _ _ => rfl)
+  rw [← cleanSkips_sound ops env (dceStmt (cleanSkips s) setEmpty setEmpty).1] at hSim
+  rw [execSim_empty_to_runStmtIn ops env env _ (cleanSkips s) hSim]
+  simp only [runStmtIn, cleanSkips_sound]
+
 /-! ## Part 3: Bit-Precise 32-Bit `BVDecide` Theorems (`Z3_T03` / `Z3_T04` Kernel Parity) -/
 
 /-- `BVDecide` Proof 1 (`Z3_T03` / `alg_expr` `BitOr` idempotence): `(a ||| b) ||| 0 = a ||| b`. -/
@@ -2038,6 +2939,55 @@ theorem nonvacuous_postRet_orphan_vs_dceFull_witness :
       runClosed intOps (dceFull s) = .ok (some (.num 0)) := by
   exact ⟨witnessPostRetImpureAssign, _, _, rfl, rfl, rfl, rfl⟩
 
+/-- Non-Vacuity Witness 6 (`cleanSkips` + `seqFromVec` Left-Spine Canonicalization & Post-`ret` Pruning):
+    Right-associated `s1; (Skip; (s2; (Skip; (return (x0 + x1); x0 = 1 / 0))))`
+    Proves simultaneously:
+      1. Input satisfies `CheckStmt` and `ScopedStmt`, and is NOT in canonical left-spine form
+         (`IsCanonicalLeftSpine s = false`);
+      2. `cleanSkips s` flattens and left-associates the `Seq` tree into
+         `.seq (.seq s1 s2) (.ret (.add (.var 0) (.var 1)))`, strips both `Skip`s, AND prunes
+         the unreachable trapping `.assign 0 (.divChecked 1 0)` after `ret`;
+      3. `IsCanonicalLeftSpine (cleanSkips s) = true` and `ScopedStmt` is preserved;
+      4. Full `exec` outcome (both post-`Env` at live bindings and `.ok (some (.num 42))`) matches! -/
+def witnessRightNestedDirtyProg : Stmt Int :=
+  .seq (.letDecl 0 (.numLit 19))
+       (.seq .skip
+             (.seq (.letDecl 1 (.numLit 23))
+                   (.seq .skip
+                         (.seq (.ret (.add (.var 0) (.var 1)))
+                               (.assign 0 (.divChecked (.numLit 1) (.numLit 0)))))))
+
+theorem nonvacuous_cleanSkips_left_spine_and_prune_witness :
+    ∃ (s : Stmt Int) (γ' : TyEnv) (d' dClean : VarSet),
+      CheckStmt TyEnv.empty s = some γ' ∧
+      ScopedStmt setEmpty s = some d' ∧
+      IsCanonicalLeftSpine s = false ∧
+      IsCanonicalLeftSpine (cleanSkips s) = true ∧
+      ScopedStmt setEmpty (cleanSkips s) = some dClean ∧
+      cleanSkips s =
+        .seq (.seq (.letDecl 0 (.numLit 19)) (.letDecl 1 (.numLit 23)))
+             (.ret (.add (.var 0) (.var 1))) ∧
+      runClosed intOps (cleanSkips s) = .ok (some (.num 42)) ∧
+      runClosed intOps s = .ok (some (.num 42)) := by
+  refine ⟨witnessRightNestedDirtyProg, _, _, _, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl⟩
+  decide
+
+/-- Non-Vacuity Witness 7 (Hardened `dceHardened` = `cleanSkips` -> `dceStmt` -> `cleanSkips`):
+    On `let x0 = 1; (return 0; x0 = 4 / 2)`, hardened `opt::dce_program` (`sources/src/opt/mod.rs:1089-1096`)
+    canonicalizes to `.ret (.numLit 0)`, satisfies `IsCanonicalLeftSpine`, preserves `ScopedStmt`,
+    and preserves exact runtime outcome `.ok (some (.num 0))`! -/
+theorem nonvacuous_dceHardened_canonical_witness :
+    ∃ (s : Stmt Int) (γ' : TyEnv) (d' dHard : VarSet),
+      CheckStmt TyEnv.empty s = some γ' ∧
+      ScopedStmt setEmpty s = some d' ∧
+      dceHardened s = .ret (.numLit 0) ∧
+      IsCanonicalLeftSpine (dceHardened s) = true ∧
+      ScopedStmt setEmpty (dceHardened s) = some dHard ∧
+      runClosed intOps (dceHardened s) = .ok (some (.num 0)) ∧
+      runClosed intOps s = .ok (some (.num 0)) := by
+  refine ⟨witnessPostRetImpureAssign, _, _, _, rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩
+  decide
+
 end FableP0TeamA
 
 /-! ## Part 5: Kernel Axiom Audit (`#print axioms`) -/
@@ -2049,6 +2999,15 @@ end FableP0TeamA
 #print axioms FableP0TeamA.optimizeMirPhase0_sound
 #print axioms FableP0TeamA.optimizeMirPhase0_float_closed_sound
 #print axioms FableP0TeamA.dceFull_preserves_scoped
+#print axioms FableP0TeamA.exec_seq_assoc
+#print axioms FableP0TeamA.seqFromVec_sound
+#print axioms FableP0TeamA.cleanSkips_sound
+#print axioms FableP0TeamA.cleanSkips_float_sound
+#print axioms FableP0TeamA.cleanSkips_isCanonicalLeftSpine
+#print axioms FableP0TeamA.cleanSkips_preserves_scoped
+#print axioms FableP0TeamA.dceHardened_isCanonicalLeftSpine
+#print axioms FableP0TeamA.dceHardened_preserves_scoped
+#print axioms FableP0TeamA.dceHardened_sound
 #print axioms FableP0TeamA.bv32_bitor_zero_idempotent
 #print axioms FableP0TeamA.bv32_shl_mask5_in_bounds
 #print axioms FableP0TeamA.bv32_dce_left_nested_eq
@@ -2057,4 +3016,6 @@ end FableP0TeamA
 #print axioms FableP0TeamA.nonvacuous_assigned_after_preserves_let_witness
 #print axioms FableP0TeamA.nonvacuous_dead_trap_preserved_witness
 #print axioms FableP0TeamA.nonvacuous_postRet_orphan_vs_dceFull_witness
+#print axioms FableP0TeamA.nonvacuous_cleanSkips_left_spine_and_prune_witness
+#print axioms FableP0TeamA.nonvacuous_dceHardened_canonical_witness
 

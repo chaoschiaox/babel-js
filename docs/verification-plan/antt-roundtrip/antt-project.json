@@ -1,0 +1,9 @@
+{
+  "name": "roundtrip",
+  "src": ".",
+  "mounts": {
+    "std": "/Users/matthew/Documents/GitHub/rattle/antt/lib",
+    "native": "/Users/matthew/Documents/GitHub/rattle/antt/lib/native"
+  },
+  "native-extensions": ["nat"]
+}

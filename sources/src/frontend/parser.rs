@@ -12,18 +12,35 @@ use crate::frontend::lexer::{tokenize, Token, TokenKind};
 /// with line-accurate error messages.
 pub fn parse_program(src: &str) -> Result<JsProgram, String> {
     let tokens = tokenize(src)?;
+    let erased = vec![false; tokens.len()];
     let mut parser = Parser {
         tokens,
         pos: 0,
         aliases: HashMap::new(),
+        erased,
     };
     parser.parse_file()
+}
+
+/// Run the full Typed JavaScript recursive-descent parser on `tokens` and return a boolean mask
+/// marking the exact token spans belonging to static type declarations and `: <Type>` annotations.
+pub fn parse_type_erasure_mask(tokens: &[Token]) -> Result<Vec<bool>, String> {
+    let erased = vec![false; tokens.len()];
+    let mut parser = Parser {
+        tokens: tokens.to_vec(),
+        pos: 0,
+        aliases: HashMap::new(),
+        erased,
+    };
+    let _ = parser.parse_file()?;
+    Ok(parser.erased)
 }
 
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
     aliases: HashMap<String, JsType>,
+    erased: Vec<bool>,
 }
 
 impl Parser {
@@ -144,16 +161,53 @@ impl Parser {
         })
     }
 
+    fn mark_erased(&mut self, start: usize, end: usize) {
+        let cap = end.min(self.erased.len());
+        for slot in &mut self.erased[start..cap] {
+            *slot = true;
+        }
+    }
+
     fn parse_type_alias(&mut self) -> Result<TypeAlias, String> {
+        let start = self.pos;
         self.expect(&TokenKind::Type)?;
         let name = self.expect_ident()?;
         self.expect(&TokenKind::Assign)?;
         let mut ty = self.parse_type()?;
         if let JsType::Record { name: rec_name, .. } = &mut ty {
-            *rec_name = Some(name.clone());
+            if rec_name.is_none() {
+                *rec_name = Some(name.clone());
+            }
         }
         self.expect(&TokenKind::Semi)?;
+        self.mark_erased(start, self.pos);
         Ok(TypeAlias { name, ty })
+    }
+
+    fn expect_type_gt(&mut self) -> Result<(), String> {
+        let tok = self.peek().clone();
+        match tok.kind {
+            TokenKind::Gt => {
+                self.advance();
+                Ok(())
+            }
+            TokenKind::Shr => {
+                // Split `>>` in nested `Array<Array<T>>` without changing `self.tokens.len()`!
+                self.tokens[self.pos].kind = TokenKind::Gt;
+                self.tokens[self.pos].lexeme = ">".to_string();
+                Ok(())
+            }
+            TokenKind::UShr => {
+                // Split `>>>` in triple-nested `Array<Array<Array<T>>>` without changing `self.tokens.len()`!
+                self.tokens[self.pos].kind = TokenKind::Shr;
+                self.tokens[self.pos].lexeme = ">>".to_string();
+                Ok(())
+            }
+            _ => Err(format!(
+                "Line {}: Expected Gt, found '{}' ({:?})",
+                tok.line, tok.lexeme, tok.kind
+            )),
+        }
     }
 
     fn parse_type(&mut self) -> Result<JsType, String> {
@@ -169,7 +223,7 @@ impl Parser {
                     "Array" => {
                         self.expect(&TokenKind::Lt)?;
                         let elem = self.parse_type()?;
-                        self.expect(&TokenKind::Gt)?;
+                        self.expect_type_gt()?;
                         JsType::Array(Box::new(elem))
                     }
                     other => self
@@ -187,9 +241,17 @@ impl Parser {
                     self.expect(&TokenKind::Colon)?;
                     let fty = self.parse_type()?;
                     fields.push((fname, fty));
+                    let prev_line = self.tokens[self.pos - 1].line;
                     if self.peek_kind() == &TokenKind::Comma || self.peek_kind() == &TokenKind::Semi
                     {
                         self.advance();
+                    } else if self.peek_kind() != &TokenKind::RBrace
+                        && self.peek().line == prev_line
+                    {
+                        return Err(format!(
+                            "Line {}: Expected ',', ';', or line terminator between record type fields",
+                            self.peek().line
+                        ));
                     }
                 }
                 self.expect(&TokenKind::RBrace)?;
@@ -245,8 +307,10 @@ impl Parser {
         let mut params = Vec::new();
         while self.peek_kind() != &TokenKind::RParen {
             let pname = self.expect_ident()?;
+            let colon_pos = self.pos;
             self.expect(&TokenKind::Colon)?;
             let pty = self.parse_type()?;
+            self.mark_erased(colon_pos, self.pos);
             params.push((pname, pty));
             if self.peek_kind() == &TokenKind::Comma {
                 self.advance();
@@ -267,8 +331,11 @@ impl Parser {
         let name = self.expect_ident()?;
         let params = self.parse_param_list()?;
         let ret_ty = if self.peek_kind() == &TokenKind::Colon {
+            let colon_pos = self.pos;
             self.advance();
-            self.parse_type()?
+            let ty = self.parse_type()?;
+            self.mark_erased(colon_pos, self.pos);
+            ty
         } else {
             JsType::Void
         };
@@ -298,8 +365,11 @@ impl Parser {
                 let mutable = self.advance().kind == TokenKind::Let;
                 let name = self.expect_ident()?;
                 let ty = if self.peek_kind() == &TokenKind::Colon {
+                    let colon_pos = self.pos;
                     self.advance();
-                    Some(self.parse_type()?)
+                    let parsed_ty = self.parse_type()?;
+                    self.mark_erased(colon_pos, self.pos);
+                    Some(parsed_ty)
                 } else {
                     None
                 };
@@ -330,6 +400,11 @@ impl Parser {
                 self.expect(&TokenKind::RParen)?;
                 let then_branch = if self.peek_kind() == &TokenKind::LBrace {
                     self.parse_block_stmts()?
+                } else if matches!(self.peek_kind(), TokenKind::Let | TokenKind::Const) {
+                    let dl = self.peek().line;
+                    return Err(format!(
+                        "Line {dl}: Lexical declaration ('let'/'const') is forbidden in a single-statement 'if' branch without '{{ ... }}' (ECMA-262 §14.6)"
+                    ));
                 } else {
                     vec![self.parse_stmt()?]
                 };
@@ -337,6 +412,11 @@ impl Parser {
                     self.advance();
                     if self.peek_kind() == &TokenKind::LBrace {
                         self.parse_block_stmts()?
+                    } else if matches!(self.peek_kind(), TokenKind::Let | TokenKind::Const) {
+                        let dl = self.peek().line;
+                        return Err(format!(
+                            "Line {dl}: Lexical declaration ('let'/'const') is forbidden in a single-statement 'else' branch without '{{ ... }}' (ECMA-262 §14.6)"
+                        ));
                     } else {
                         vec![self.parse_stmt()?]
                     }
@@ -403,11 +483,16 @@ impl Parser {
                 Ok(JsStmt::Continue)
             }
             TokenKind::Return => {
-                self.advance();
+                let ret_line = self.advance().line;
                 if self.peek_kind() == &TokenKind::Semi {
                     self.advance();
                     Ok(JsStmt::Return(None))
                 } else {
+                    if self.peek().line > ret_line {
+                        return Err(format!(
+                            "Line {ret_line}: Line terminator after 'return' is forbidden (ECMA-262 §14.10 [no LineTerminator here] ASI hazard)"
+                        ));
+                    }
                     let e = self.parse_expr()?;
                     self.expect(&TokenKind::Semi)?;
                     Ok(JsStmt::Return(Some(e)))
@@ -465,10 +550,7 @@ impl Parser {
                         return Ok(JsStmt::ConsoleLog(args.remove(0)));
                     }
                 }
-                if field == "push" {
-                    if args.len() != 1 {
-                        return Err(format!("Line {line}: Array.push expects exactly 1 element"));
-                    }
+                if field == "push" && args.len() == 1 {
                     return Ok(JsStmt::ArrayPush {
                         array: *object,
                         value: args.remove(0),
@@ -788,18 +870,31 @@ impl Parser {
     fn parse_primary(&mut self) -> Result<JsExpr, String> {
         if self.is_arrow_closure_ahead() {
             let params = self.parse_param_list()?;
-            let ret_ty = if self.peek_kind() == &TokenKind::Colon {
+            let rparen_line = self.tokens[self.pos - 1].line;
+            let (ret_ty, header_end_line) = if self.peek_kind() == &TokenKind::Colon {
+                let colon_pos = self.pos;
                 self.advance();
-                self.parse_type()?
+                let ty = self.parse_type()?;
+                self.mark_erased(colon_pos, self.pos);
+                (ty, self.tokens[self.pos - 1].line)
             } else {
-                JsType::Number
+                (JsType::Number, rparen_line)
             };
+            if self.peek().line > header_end_line {
+                return Err(format!(
+                    "Line {header_end_line}: Line terminator before '=>' is forbidden (ECMA-262 §15.3 [no LineTerminator here])"
+                ));
+            }
             self.expect(&TokenKind::Arrow)?;
             let body = if self.peek_kind() == &TokenKind::LBrace {
                 self.parse_block_stmts()?
             } else {
                 let expr = self.parse_expr()?;
-                vec![JsStmt::Return(Some(expr))]
+                if ret_ty == JsType::Void {
+                    vec![JsStmt::ExprStmt(expr)]
+                } else {
+                    vec![JsStmt::Return(Some(expr))]
+                }
             };
             return Ok(JsExpr::ArrowFn {
                 params,

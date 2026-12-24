@@ -13,7 +13,7 @@ babel-js/
 ├── CONTRIBUTING.md           # Setup, quality gates, and git workflow
 ├── PROJECT-STRUCTURE.md      # This file
 ├── LICENSE                   # MIT License
-├── Makefile                  # Build, test, verify, phase0..phase5, dist, and deploy automation
+├── Makefile                  # Build, test, verify, phase0..phase6, dist, and deploy automation
 ├── .gitignore                # Ignores target/, build/, tmp/, .lake/, *.tar.gz
 └── .github/workflows/
     ├── ci.yml                # Rust + Proptest + Z3 + Lean 4 (0 sorry) + Docs CI
@@ -62,16 +62,20 @@ sources/
     ├── backend/
     │   ├── mod.rs
     │   ├── cpp_emitter.rs    # Freestanding C++20 code generator + `clang++` native builder
-    │   └── csharp_emitter.rs # Self-contained C# 13 / .NET 9 code generator + `dotnet` builder
+    │   ├── csharp_emitter.rs # Self-contained C# 13 / .NET 9 code generator + `dotnet` builder
+    │   └── roundtrip.rs      # Live C++20/C# 13 `JS-MIR` decompilers + `BJR1` `compact.rt` round-trip lens
     ├── verify/
     │   ├── mod.rs            # Phase 5 4-way runner, `ids.rt` table, `.verdict.axioms`, `recheck`, fuzzer, mutants
+    │   ├── ab_duel.rs        # Programmatic Phase 0..6 Team A vs. Team B adversarial duels
+    │   ├── rattle_roundtrip.rs # Phase 6 8-stage `Door::exchange`, 4-gate Z3, `12x12` `statement-faults`, AnTT runner
     │   └── z3_smt.rs         # Live Z3 5.5.0 `QF_FPBV`/`QF_BV`/Hoare theorem prover & per-function TV
     └── bin/
         ├── phase1.rs         # Phase 1 demo (Frontend + Functions + Closures + Inlining)
         ├── phase2.rs         # Phase 2 demo (Monotonic Heap + Arrays + Records + GC Isomorphism)
         ├── phase3.rs         # Phase 3 demo (Structured Loops + `ToInt32` Bitwise + Floyd-Hoare Z3)
         ├── phase4.rs         # Phase 4 demo (C++20 Native & C# 13 Codegen + Z3 TV Fallback)
-        └── phase5.rs         # Phase 5 demo (Full End-to-End 4-Way + Rattle 7-Stage Verification)
+        ├── phase5.rs         # Phase 5 demo (Full End-to-End 4-Way + Rattle 7-Stage Verification)
+        └── phase6.rs         # Phase 6 demo (Byte-Identical JS <-> C++20/C#13 Round-Trip + Rattle 8-Stage Gate)
 ```
 
 ---
@@ -90,6 +94,10 @@ docs/
 │   ├── 03-verification-strategy.md
 │   ├── 04-syntax-semantic-conversion.md
 │   ├── 05-execution-plan.md
+│   ├── 06-roundtrip-bijective-design.md
+│   ├── ab-duel/              # 14 `fable` Team A / Team B Lean 4 proof modules (`Phase0`..`Phase6`, 0 sorry)
+│   ├── antt-roundtrip/       # `AnTT` cubical proof (`RoundtripProof.antt`, 0 holes)
+│   ├── babel-js-lean/        # Rattle-methodology `BabelJs` Lean 4.16.0 package (`28` theorems, `Proved.lean`, `248`-poison `Recheck.lean`, `634`-vector `Main.lean`)
 │   ├── demo/
 │   │   ├── ConstFold.lean    # Parametric constant-folding proof (0 sorry)
 │   │   ├── BugDemo.lean      # Refutation proofs for 3 classic compiler bugs (0 sorry)
@@ -98,8 +106,10 @@ docs/
 │   │   ├── Complete.lean     # Phase 0 Core IR & constant folding (0 sorry)
 │   │   ├── DCE-Complete.lean # Backward-liveness Dead Code Elimination proof (0 sorry)
 │   │   └── VERIFICATION-REPORT.md
-│   └── phase5-verification/
-│       └── JsMirRefinement.lean # Closures, heap, `ToInt32` `bv_decide`, Rattle `IsCompiledFrom` (0 sorry)
+│   ├── phase5-verification/
+│   │   └── JsMirRefinement.lean # Closures, heap, `ToInt32` `bv_decide`, Rattle `IsCompiledFrom` (0 sorry)
+│   └── phase6-roundtrip/
+│       └── RoundtripBijection.lean # `compact.rt`, lossless CST, pool-coupled `JS <-> C++20/C#13` bijection (0 sorry)
 ├── wiki/                     # 50 cross-linked synthesis pages (`analyses/`, `concepts/`, `entities/`, `sources/`)
 └── raw/                      # 30 audited raw research documents (`converters/`, `formal-verification/`)
 ```

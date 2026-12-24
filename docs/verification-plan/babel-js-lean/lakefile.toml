@@ -1,0 +1,16 @@
+name = "babel-js-lean"
+defaultTargets = ["BabelJs", "babel-js-recheck", "babel-js-live"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
+
+[[lean_lib]]
+name = "BabelJs"
+globs = ["BabelJs", "BabelJs.+"]
+
+[[lean_exe]]
+name = "babel-js-recheck"
+root = "Recheck"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "babel-js-live"
+root = "Main"

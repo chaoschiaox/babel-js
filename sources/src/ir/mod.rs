@@ -474,22 +474,69 @@ pub fn js_to_int32(x: f64) -> i32 {
     js_to_uint32(x) as i32
 }
 
-/// Exact ECMA-262 `Number::toString` formatting for values produced by supported numeric ops
-/// (`+0.0` and `-0.0` both format to `"0"`, `NaN` to `"NaN"`, `±Inf` to `"±Infinity"`).
+/// Exact ECMA-262 §6.1.6.1.20 `Number::toString(x, 10)` formatting across the entire IEEE-754
+/// `f64` domain (`+0.0` and `-0.0` -> `"0"`, `NaN` -> `"NaN"`, `±Inf` -> `"±Infinity"`, fixed
+/// decimal for `-6 < n <= 21`, and lowercase `'e±'` scientific notation without leading exponent
+/// zeros for `n <= -6` or `n > 21`).
 pub fn fmt_js_num(n: f64) -> String {
     if n.is_nan() {
-        "NaN".to_string()
-    } else if n.is_infinite() {
-        if n.is_sign_positive() {
+        return "NaN".to_string();
+    }
+    if n.is_infinite() {
+        return if n.is_sign_positive() {
             "Infinity".to_string()
         } else {
             "-Infinity".to_string()
-        }
-    } else if n == 0.0 {
-        "0".to_string()
-    } else if n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
-        format!("{n:.0}")
+        };
+    }
+    if n == 0.0 {
+        return "0".to_string();
+    }
+    let neg = n.is_sign_negative();
+    let abs_n = n.abs();
+    let sci = format!("{abs_n:e}");
+    let (mant, exp_s) = sci.split_once('e').unwrap_or((sci.as_str(), "0"));
+    let exp: i32 = exp_s.parse().unwrap_or(0);
+    let (mut digits, mut dec_exp): (String, i32) =
+        if let Some((int_p, frac_p)) = mant.split_once('.') {
+            (
+                format!("{int_p}{frac_p}"),
+                exp - i32::try_from(frac_p.len()).unwrap_or(0),
+            )
+        } else {
+            (mant.to_string(), exp)
+        };
+    while digits.len() > 1 && digits.starts_with('0') {
+        digits.remove(0);
+    }
+    while digits.len() > 1 && digits.ends_with('0') {
+        digits.pop();
+        dec_exp += 1;
+    }
+    let k = i32::try_from(digits.len()).unwrap_or(1);
+    let n_pos = dec_exp + k;
+    let body = if k <= n_pos && n_pos <= 21 {
+        let zeros = "0".repeat(usize::try_from(n_pos - k).unwrap_or(0));
+        format!("{digits}{zeros}")
+    } else if 0 < n_pos && n_pos <= 21 {
+        let split_at = usize::try_from(n_pos).unwrap_or(1);
+        format!("{}.{}", &digits[..split_at], &digits[split_at..])
+    } else if -6 < n_pos && n_pos <= 0 {
+        let zeros = "0".repeat(usize::try_from(-n_pos).unwrap_or(0));
+        format!("0.{zeros}{digits}")
     } else {
-        format!("{n}")
+        let sci_e = n_pos - 1;
+        let sign_ch = if sci_e >= 0 { '+' } else { '-' };
+        let abs_e = sci_e.unsigned_abs();
+        if digits.len() == 1 {
+            format!("{digits}e{sign_ch}{abs_e}")
+        } else {
+            format!("{}.{}e{sign_ch}{abs_e}", &digits[..1], &digits[1..])
+        }
+    };
+    if neg {
+        format!("-{body}")
+    } else {
+        body
     }
 }
