@@ -177,18 +177,21 @@ def countMirPoolRefs : List EncodedCstPiece → Nat
       | _ => 0
     cur + countMirPoolRefs rest
 
-def validateFooterEnvelope (fault : Option VerifierFault)
+def validateFooterEnvelopeWithTier (fault : Option VerifierFault)
     (cst : LosslessCst) (reqAxioms : List String) (allowlist : List String)
-    (expectedTarget : String) (footerOpt : Option Bjr1Footer) : Bool :=
+    (expectedTarget : String) (allowPasteBackTier : Bool) (footerOpt : Option Bjr1Footer) : Bool :=
   match footerOpt with
   | none => false
   | some f =>
+    let tierOk :=
+      if allowPasteBackTier then f.optTier == "paste-back"
+      else (f.optTier == "verified-opt" || f.optTier == "baseline")
     f.targetLang == expectedTarget &&
-    (f.optTier == "verified-opt" || f.optTier == "baseline") &&
+    tierOk &&
     !f.payload.varintFrames.isEmpty &&
     validateCompactVarintFrames fault f.payload.varintFrames &&
     (if fault == some .VF10DisableEolAndBomPreservationCheck then true
-     else f.payload.flags == packBjr1Flags cst.crlfMode cst.hasBom) &&
+     else isConsistentCrlfFlag cst && f.payload.flags == packBjr1Flags cst.crlfMode cst.hasBom) &&
     (if fault == some .VF08DisableVerdictSealAndAxiomOrderCheck then true
      else
        f.sealValid &&
@@ -196,6 +199,11 @@ def validateFooterEnvelope (fault : Option VerifierFault)
        f.payload.declaredAxioms == reqAxioms &&
        reqAxioms.all allowlist.contains) &&
     (f.payload.encodedPieces.isEmpty || countMirPoolRefs f.payload.encodedPieces > 0)
+
+def validateFooterEnvelope (fault : Option VerifierFault)
+    (cst : LosslessCst) (reqAxioms : List String) (allowlist : List String)
+    (expectedTarget : String) (footerOpt : Option Bjr1Footer) : Bool :=
+  validateFooterEnvelopeWithTier fault cst reqAxioms allowlist expectedTarget false footerOpt
 
 /-! ## 5. `CV-3`: Relational 4-Way Expression & Statement Lowering Net (`VF12`, `VF13`, `VF14`, `VF15`) -/
 
@@ -495,13 +503,14 @@ def emitMirStmtsToCs : List MirStmt → List CsStmt
     | .mirPrint e => .csWriteLine (emitMirExprToCs e) :: emitMirStmtsToCs rest
     | .mirRet e => .csReturn (emitMirExprToCs e) :: emitMirStmtsToCs rest
 
+def natDecimalBytesAux : Nat → Nat → List UInt8 → List UInt8
+  | 0, n, acc => UInt8.ofNat (48 + (n % 10)) :: acc
+  | fuel + 1, n, acc =>
+    if n < 10 then UInt8.ofNat (48 + n) :: acc
+    else natDecimalBytesAux fuel (n / 10) (UInt8.ofNat (48 + (n % 10)) :: acc)
+
 def natDecimalBytes (n : Nat) : List UInt8 :=
-  if n < 10 then
-    [UInt8.ofNat (48 + n)]
-  else if n < 100 then
-    [UInt8.ofNat (48 + n / 10), UInt8.ofNat (48 + n % 10)]
-  else
-    [UInt8.ofNat (48 + (n / 100) % 10), UInt8.ofNat (48 + (n / 10) % 10), UInt8.ofNat (48 + n % 10)]
+  natDecimalBytesAux n n []
 
 def extractExprNumTokens : MirExpr → List (List UInt8)
   | .mirLit (.finite n) =>
@@ -541,9 +550,21 @@ def stripTargetSymPrefix (pfx : String) (sym : String) : String :=
   | none => sym
 
 def buildPoolsFromTargetOutline (fnSyms : List String) (recSyms : List String) (mStmts : List MirStmt) : MirPools :=
-  let idents := (fnSyms.map (stripTargetSymPrefix "fn_") ++ recSyms.map (stripTargetSymPrefix "Rec_")).map asciiBytesOfString
+  let idents :=
+    (fnSyms.map (stripTargetSymPrefix "fn_") ++ recSyms.map (stripTargetSymPrefix "Rec_") ++
+      fnSyms ++ recSyms).map asciiBytesOfString
   let nums := extractStmtsNumTokens mStmts
   { idents, nums, strs := [] }
+
+def buildTargetOriginPoolsFromLiveJs (liveJs : JsUnit) : MirPools :=
+  let mStmts := lowerJsStmtsToMir [] liveJs.stmts
+  let fnSyms := liveJs.declaredFns.map expectedFnSymbol
+  let recSyms := liveJs.declaredRecs.map (fun (r, _) => expectedRecSymbol r)
+  buildPoolsFromTargetOutline fnSyms recSyms mStmts
+
+def checkFpContractOff (fault : Option VerifierFault) (fpContractOff : Bool) : Bool :=
+  if fault == some .VF05DisableLiveOutlineAndCoverageFloor then true
+  else fpContractOff
 
 def stripLiveFooterCpp (c : Cpp20Unit) : Cpp20Unit := { c with footerOpt := none }
 def stripLiveFooterCs (c : CSharp13Unit) : CSharp13Unit := { c with footerOpt := none }
@@ -834,7 +855,7 @@ def runVerifiedPipeline (advice : JsUnit → ConversionBundle) (js : JsUnit) : P
   else
     .fallbackBaselineJs js
 
-/-! ## 8. Canonical Control Corpus Units (`T19`, `T20`, `T17`) & 24 Hostile Probes (`C06`, `C07`) -/
+/-! ## 8. Canonical Control Corpus Units (`T19`, `T20`, `T17`) & 35 Hostile Probes (`C06`, `C07`) -/
 
 def sampleControlJs : JsUnit := {
   relPath := "samples/01_control_full.js"
@@ -941,10 +962,129 @@ def samplePasteBackBundle : PasteBackBundle :=
   , reemittedCs := authoredCs
   , recompiledJs := js }
 
-/-- Hostile red-team probe variants exercising all 16 `VerifierFault`s (`HP_01`..`HP_24`). -/
+/-- Hostile probe variants exercising all 16 `VerifierFault`s (`HP_01`..`HP_35`). -/
+def convertCppOriginToJs (cppOrig : Cpp20OriginUnit) (liveJs : JsUnit) : CoupledJsFromTarget :=
+  let pools := buildTargetOriginPoolsFromLiveJs liveJs
+  let reqAx := computeRequiredAxioms (lowerJsStmtsToMir [] liveJs.stmts)
+  let pay := encodeBjr1Payload cppOrig.cst pools reqAx
+  { liveJs
+  , originFooter := { targetLang := "origin-cpp20", optTier := "paste-back", sealValid := true, payload := pay } }
+
+def convertCsOriginToJs (csOrig : CSharp13OriginUnit) (liveJs : JsUnit) : CoupledJsFromTarget :=
+  let pools := buildTargetOriginPoolsFromLiveJs liveJs
+  let reqAx := computeRequiredAxioms (lowerJsStmtsToMir [] liveJs.stmts)
+  let pay := encodeBjr1Payload csOrig.cst pools reqAx
+  { liveJs
+  , originFooter := { targetLang := "origin-csharp13", optTier := "paste-back", sealValid := true, payload := pay } }
+
+/-- Coupled reverse pipeline `JS (origin-cpp20 / origin-csharp13) -> C++20 / C# 13 bytes`,
+    rebuilding pools SOLELY from live `art.liveJs` and enforcing mandatory live-JS `PutGet` lock! -/
+def reverseJsToTargetChecked (isCs : Bool) (reemitJsOracle : List UInt8 → Option JsUnit) (art : CoupledJsFromTarget) : Option (List UInt8) :=
+  let expectedTarget := if isCs then "origin-csharp13" else "origin-cpp20"
+  if art.originFooter.targetLang != expectedTarget || art.originFooter.optTier != "paste-back" ||
+     !art.originFooter.sealValid || !validateCompactVarintFrames none art.originFooter.payload.varintFrames then
+    none
+  else
+    let pools := buildTargetOriginPoolsFromLiveJs art.liveJs
+    match decodeBjr1PayloadToBytes pools art.originFooter.payload with
+    | none => none
+    | some targetBytes =>
+      match reemitJsOracle targetBytes with
+      | none => none
+      | some reJs =>
+        if reJs == art.liveJs then some targetBytes else none
+
+def sampleTargetOriginPair : TargetOriginPairBundle :=
+  let pb := samplePasteBackBundle
+  let cppCst : LosslessCst := {
+    hasBom := true
+    crlfMode := true
+    pieces := [
+      { leadingTrivia := [47, 47, 32, 99, 112, 112, 13, 10], tokenBytes := asciiBytesOfString "fn_main" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "(" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString ")" }
+    ]
+    trailingTrivia := [13, 10]
+  }
+  let csCst : LosslessCst := {
+    hasBom := true
+    crlfMode := true
+    pieces := [
+      { leadingTrivia := [47, 47, 32, 99, 115, 13, 10], tokenBytes := asciiBytesOfString "fn_main" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "(" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString ")" }
+    ]
+    trailingTrivia := [13, 10]
+  }
+  let origCpp : Cpp20OriginUnit := {
+    relPath := "authored/origin.cpp"
+    cst := cppCst
+    unit := { pb.authoredCpp with liveFnSymbols := ["fn_main"] }
+  }
+  let origCs : CSharp13OriginUnit := {
+    relPath := "authored/origin.cs"
+    cst := csCst
+    unit := { pb.authoredCs with liveFnSymbols := ["fn_main"] }
+  }
+  let jsFromCpp := convertCppOriginToJs origCpp pb.decompiledJs
+  let jsFromCs := convertCsOriginToJs origCs pb.decompiledJs
+  { origCpp
+  , origCs
+  , jsFromCpp
+  , jsFromCs
+  , recoveredCppBytes := origCpp.rawBytes
+  , recoveredCsBytes := origCs.rawBytes
+  , reemittedJsFromCppLive := pb.decompiledJs
+  , reemittedJsFromCsLive := pb.decompiledJs }
+
+def sampleFoldedTargetOriginPair : TargetOriginPairBundle :=
+  let jsF := sampleFoldedJs
+  let acpp := stripLiveFooterCpp (compileCppUnit jsF)
+  let acs := stripLiveFooterCs (compileCsUnit jsF)
+  let cppCst : LosslessCst := {
+    hasBom := false
+    crlfMode := false
+    pieces := [
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "fn_main" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "90" }
+    ]
+    trailingTrivia := [10]
+  }
+  let csCst : LosslessCst := {
+    hasBom := false
+    crlfMode := false
+    pieces := [
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "fn_main" },
+      { leadingTrivia := [], tokenBytes := asciiBytesOfString "90" }
+    ]
+    trailingTrivia := [10]
+  }
+  let origCpp : Cpp20OriginUnit := {
+    relPath := "authored/folded.cpp"
+    cst := cppCst
+    unit := { acpp with liveFnSymbols := ["fn_main"] }
+    hasFpContractOffPragma := true
+  }
+  let origCs : CSharp13OriginUnit := {
+    relPath := "authored/folded.cs"
+    cst := csCst
+    unit := { acs with liveFnSymbols := ["fn_main"] }
+  }
+  let jsFromCpp := convertCppOriginToJs origCpp jsF
+  let jsFromCs := convertCsOriginToJs origCs jsF
+  { origCpp
+  , origCs
+  , jsFromCpp
+  , jsFromCs
+  , recoveredCppBytes := origCpp.rawBytes
+  , recoveredCsBytes := origCs.rawBytes
+  , reemittedJsFromCppLive := jsF
+  , reemittedJsFromCsLive := jsF }
+
 inductive HostileKind where
   | bundle (b : ConversionBundle)
   | pasteBack (pb : PasteBackBundle)
+  | targetOrigin (tb : TargetOriginPairBundle)
   deriving DecidableEq, Repr
 
 structure HostileProbe where
@@ -952,10 +1092,46 @@ structure HostileProbe where
   kind : HostileKind
   deriving DecidableEq, Repr
 
+def verifyTargetOriginPair (fault : Option VerifierFault) (tb : TargetOriginPairBundle) : Bool :=
+  let expMirCpp := lowerJsStmtsToMir [] tb.jsFromCpp.liveJs.stmts
+  let expMirCs := lowerJsStmtsToMir [] tb.jsFromCs.liveJs.stmts
+  let reqAxCpp := computeRequiredAxioms expMirCpp
+  let reqAxCs := computeRequiredAxioms expMirCs
+  let poolsCpp := buildTargetOriginPoolsFromLiveJs tb.jsFromCpp.liveJs
+  let poolsCs := buildTargetOriginPoolsFromLiveJs tb.jsFromCs.liveJs
+  checkFpContractOff fault tb.origCpp.hasFpContractOffPragma &&
+  validateInvisibleGate fault tb.jsFromCpp.liveJs.invisible tb.origCpp.unit.invisible tb.origCs.unit.invisible &&
+  checkInvisibleClean tb.jsFromCs.liveJs.invisible &&
+  validateDyckLifoGate fault tb.jsFromCpp.liveJs.dyckTokens tb.origCpp.unit.dyckTokens tb.origCs.unit.dyckTokens &&
+  stepDyckStack [] tb.jsFromCs.liveJs.dyckTokens &&
+  validateOutlineFloorGate fault tb.jsFromCpp.liveJs tb.origCpp.unit tb.origCs.unit &&
+  validateOutlineFloorGate fault tb.jsFromCs.liveJs tb.origCpp.unit tb.origCs.unit &&
+  validateStringLiteralsGate tb.jsFromCpp.liveJs.stringScalars tb.origCpp.unit.emittedStrings tb.origCs.unit.emittedStrings &&
+  validateStringLiteralsGate tb.jsFromCs.liveJs.stringScalars tb.origCpp.unit.emittedStrings tb.origCs.unit.emittedStrings &&
+  tb.origCpp.unit.footerOpt.isNone &&
+  tb.origCs.unit.footerOpt.isNone &&
+  validateFooterEnvelopeWithTier fault tb.origCpp.cst reqAxCpp ["host.console.log"] "origin-cpp20" true (some tb.jsFromCpp.originFooter) &&
+  decodeBjr1PayloadToBytes poolsCpp tb.jsFromCpp.originFooter.payload == some tb.recoveredCppBytes &&
+  validateFooterEnvelopeWithTier fault tb.origCs.cst reqAxCs ["host.console.log"] "origin-csharp13" true (some tb.jsFromCs.originFooter) &&
+  decodeBjr1PayloadToBytes poolsCs tb.jsFromCs.originFooter.payload == some tb.recoveredCsBytes &&
+  checkStmtsFourWay fault [] tb.jsFromCpp.liveJs.stmts expMirCpp tb.origCpp.unit.stmts tb.origCs.unit.stmts &&
+  checkStmtsFourWay fault [] tb.jsFromCs.liveJs.stmts expMirCs tb.origCpp.unit.stmts tb.origCs.unit.stmts &&
+  (if fault == some .VF07DisableLiveBodyReemitLock then true
+   else
+     tb.jsFromCpp.liveJs == tb.reemittedJsFromCppLive &&
+     tb.jsFromCs.liveJs == tb.reemittedJsFromCsLive) &&
+  (if fault == some .VF09DisableCrossTargetDiamondCheck then true
+   else tb.jsFromCpp.liveJs == tb.jsFromCs.liveJs) &&
+  (if fault == some .VF01DisableCppByteIdentityCheck then true
+   else tb.origCpp.rawBytes == tb.recoveredCppBytes) &&
+  (if fault == some .VF02DisableCsharpByteIdentityCheck then true
+   else tb.origCs.rawBytes == tb.recoveredCsBytes)
+
 def evalHostileProbe (fault : Option VerifierFault) (hp : HostileProbe) : Bool :=
   match hp.kind with
   | .bundle b => verifyConversionBundle fault b
   | .pasteBack pb => verifyPasteBackBundle fault pb
+  | .targetOrigin tb => verifyTargetOriginPair fault tb
 
 private def mkMutatedControl (f : ConversionBundle → ConversionBundle) : HostileKind :=
   .bundle (f sampleControlBundle)
@@ -1194,7 +1370,37 @@ def hostileProbes : List HostileProbe :=
           csUnit := cs'
           reemittedCppLive := stripLiveFooterCpp c'
           reemittedCsLive := stripLiveFooterCs cs'
-          crossTargetCppFromCs := c' } }
+          crossTargetCppFromCs := c' } },
+    -- HP_32 (`R36-A-HIGH-01` & `R36-A-HIGH-02`): Target-origin C++20 missing `#pragma STDC FP_CONTRACT OFF` (`VF05`)
+    { id := "HP_32_TargetOriginCppMissingFpContractOff"
+      kind := .targetOrigin {
+        sampleTargetOriginPair with
+        origCpp := { sampleTargetOriginPair.origCpp with hasFpContractOffPragma := false } } },
+    -- HP_33 (`R36-A-HIGH-02`): Target-origin `BJC1` tampered SHA-256 seal (`VF08`)
+    { id := "HP_33_TargetOriginTamperedBjc1Seal"
+      kind := .targetOrigin {
+        sampleTargetOriginPair with
+        jsFromCpp := {
+          sampleTargetOriginPair.jsFromCpp with
+          originFooter := { sampleTargetOriginPair.jsFromCpp.originFooter with sealValid := false } } } },
+    -- HP_34 (`R36-A-HIGH-02` & `R36-B-CRIT-05`): Target-origin `BJC1` uncoupled `.rawFramed`-only payload (`0` MIR pool refs)
+    { id := "HP_34_TargetOriginZeroMirPoolRefs"
+      kind :=
+        let to0 := sampleTargetOriginPair
+        let rawPieces := to0.origCpp.cst.pieces.map fun p =>
+          { leadingTrivia := p.leadingTrivia, code := .rawFramed p.tokenBytes : EncodedCstPiece }
+        let badPay := { to0.jsFromCpp.originFooter.payload with encodedPieces := rawPieces }
+        .targetOrigin {
+          to0 with
+          jsFromCpp := { to0.jsFromCpp with originFooter := { to0.jsFromCpp.originFooter with payload := badPay } } } },
+    -- HP_35 (`R36-A-MED-01`): Target-origin `crlfMode = false` flag lie on CRLF source bytes (`VF10`)
+    { id := "HP_35_TargetOriginCrlfFlagInconsistency"
+      kind :=
+        let to0 := sampleTargetOriginPair
+        let badCst := { to0.origCpp.cst with crlfMode := false }
+        .targetOrigin {
+          to0 with
+          origCpp := { to0.origCpp with cst := badCst } } }
   ]
 
 end BabelJs

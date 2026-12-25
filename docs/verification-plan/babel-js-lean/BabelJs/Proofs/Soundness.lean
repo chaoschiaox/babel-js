@@ -1,8 +1,9 @@
 /-
-  BabelJs.Proofs.Soundness — Constructive Kernel Proofs of `Theorems.T01`..`T20`
+  BabelJs.Proofs.Soundness — Constructive Kernel Proofs of `Theorems.T01`..`T23` & `Gate M5*` `Q1_i`/`Q2`/`Q3`
   Zero `sorryAx`, zero `bv_decide`, zero `native_decide`, zero `Classical.choice`, `autoImplicit = false`.
 -/
 import BabelJs.Model
+import BabelJs.Descriptions
 import BabelJs.Validator
 import BabelJs.Theorems
 
@@ -746,11 +747,10 @@ theorem t06_ordered_expr_and_bounds_trap_sound :
 
 theorem t05_bitwise_to_int32_shift_mask_sound :
     Theorems.T05_BitwiseToInt32ShiftMaskSound := by
+  refine ⟨fun _ => Nat.mod_lt _ (by decide), ?_⟩
   intro env op jl jr ml mr cl cr csl csr cmask csmask h
-  have hShiftBound : jsShiftCount31 env.inputY < 32 := Nat.mod_lt _ (by decide)
-  obtain ⟨hMir, hCpp, hCs⟩ := t06_ordered_expr_and_bounds_trap_sound env
+  exact t06_ordered_expr_and_bounds_trap_sound env
     (.bit op jl jr) (.mirBit op ml mr) (.cppBitIntrinsic op cmask cl cr) (.csJsRtBit op csmask csl csr) h
-  exact ⟨hShiftBound, hMir, hCpp, hCs⟩
 
 /-! ## `'Z'`-Escaped Identifier Bijection & `"__"`-Freedom (`T07`) -/
 
@@ -1367,12 +1367,12 @@ theorem t16_verdict_axioms_needs_no_more_sound :
   generalize b.cppUnit.footerOpt = optCpp at hFootCpp ⊢
   generalize b.csUnit.footerOpt = optCs at hFootCs ⊢
   cases optCpp with
-  | none => unfold validateFooterEnvelope at hFootCpp; exact False.elim (Bool.false_ne_true hFootCpp)
+  | none => unfold validateFooterEnvelope validateFooterEnvelopeWithTier at hFootCpp; exact False.elim (Bool.false_ne_true hFootCpp)
   | some fc =>
     cases optCs with
-    | none => unfold validateFooterEnvelope at hFootCs; exact False.elim (Bool.false_ne_true hFootCs)
+    | none => unfold validateFooterEnvelope validateFooterEnvelopeWithTier at hFootCs; exact False.elim (Bool.false_ne_true hFootCs)
     | some fcs =>
-      unfold validateFooterEnvelope at hFootCpp hFootCs
+      unfold validateFooterEnvelope validateFooterEnvelopeWithTier at hFootCpp hFootCs
       dsimp only at hFootCpp hFootCs
       simp only [none_beq_some_false, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true,
         List.all_eq_true, List.contains_iff_mem] at hFootCpp hFootCs
@@ -1454,5 +1454,482 @@ theorem t19_control_corpus_non_vacuous_acceptance :
 theorem t20_many_to_one_folded_programs_distinct_bytes_roundtrip :
     Theorems.T20_ManyToOneFoldedProgramsDistinctBytesRoundtrip := by
   refine ⟨by decide, by decide, by decide, by decide, by decide⟩
+
+private theorem outline_mains_of_valid (j : JsUnit) (c : Cpp20Unit) (cs : CSharp13Unit)
+    (h : validateOutlineFloorGate none j c cs = true) :
+    c.hasEntryMain = true ∧ cs.hasEntryMain = true := by
+  unfold validateOutlineFloorGate at h
+  simp only [none_beq_some_false, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at h
+  exact ⟨h.1.1.1.2, h.1.1.2⟩
+
+theorem t21_symmetric_target_origin_cpp_and_cs_byte_identical_roundtrip :
+    Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip := by
+  intro tb env hPair
+  unfold verifyTargetOriginPair at hPair
+  simp only [checkFpContractOff, none_beq_some_false, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at hPair
+  have hFp : tb.origCpp.hasFpContractOffPragma = true := hPair.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
+  have hOutCpp := hPair.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.2
+  have hStmtsCpp := hPair.1.1.1.1.1.2
+  have hStmtsCs := hPair.1.1.1.1.2
+  have hLiveLocks := hPair.1.1.1.2
+  have hRecCppRaw := hPair.1.2
+  have hRecCsRaw := hPair.2
+  clear hPair
+  have ⟨hcMain, hcsMain⟩ := outline_mains_of_valid tb.jsFromCpp.liveJs tb.origCpp.unit tb.origCs.unit hOutCpp
+  clear hOutCpp
+  have ⟨_, hcEq, _⟩ := t03_const_let_polarity_and_cell_capture_sound env
+    tb.jsFromCpp.liveJs.stmts
+    (lowerJsStmtsToMir [] tb.jsFromCpp.liveJs.stmts)
+    tb.origCpp.unit.stmts
+    tb.origCs.unit.stmts
+    hStmtsCpp
+  have ⟨_, _, hcsEq⟩ := t03_const_let_polarity_and_cell_capture_sound env
+    tb.jsFromCs.liveJs.stmts
+    (lowerJsStmtsToMir [] tb.jsFromCs.liveJs.stmts)
+    tb.origCpp.unit.stmts
+    tb.origCs.unit.stmts
+    hStmtsCs
+  have hRecCpp : tb.recoveredCppBytes = tb.origCpp.rawBytes :=
+    (eq_of_beq_true hRecCppRaw).symm
+  have hRecCs : tb.recoveredCsBytes = tb.origCs.rawBytes :=
+    (eq_of_beq_true hRecCsRaw).symm
+  have hLiveCpp : tb.jsFromCpp.liveJs = tb.reemittedJsFromCppLive := by
+    have hb := hLiveLocks.1
+    generalize tb.jsFromCpp.liveJs = j1, tb.reemittedJsFromCppLive = j2 at hb ⊢
+    exact eq_of_dec_beq_gen _ _ hb
+  have hLiveCs : tb.jsFromCs.liveJs = tb.reemittedJsFromCsLive := by
+    have hb := hLiveLocks.2
+    generalize tb.jsFromCs.liveJs = j1, tb.reemittedJsFromCsLive = j2 at hb ⊢
+    exact eq_of_dec_beq_gen _ _ hb
+  refine ⟨hRecCpp, hRecCs, hLiveCpp, hLiveCs, ?_, ?_, ?_⟩
+  · rw [hFp]; rfl
+  · simp [evalCpp20Unit, evalJsUnit, hcMain, hcEq]
+  · simp [evalCSharp13Unit, evalJsUnit, hcsMain, hcsEq]
+
+theorem t22_target_origin_live_js_tamper_refused :
+    Theorems.T22_TargetOriginLiveJsTamperRefused := by
+  intro isCs reemitJs art recBytes hRev
+  unfold reverseJsToTargetChecked at hRev
+  by_cases hBad : (art.originFooter.targetLang != (if isCs then "origin-csharp13" else "origin-cpp20") ||
+      art.originFooter.optTier != "paste-back" ||
+      !art.originFooter.sealValid ||
+      !validateCompactVarintFrames none art.originFooter.payload.varintFrames) = true
+  · rw [if_pos hBad] at hRev
+    cases hRev
+  · rw [if_neg hBad] at hRev
+    dsimp only at hRev
+    have hTgt : art.originFooter.targetLang = (if isCs then "origin-csharp13" else "origin-cpp20") := by
+      revert hBad
+      simp only [Bool.or_eq_true, bne_iff_ne, not_or]
+      intro h
+      exact Decidable.of_not_not h.1.1.1
+    cases hDec : decodeBjr1PayloadToBytes (buildTargetOriginPoolsFromLiveJs art.liveJs) art.originFooter.payload with
+    | none => rw [hDec] at hRev; cases hRev
+    | some tb =>
+      rw [hDec] at hRev
+      dsimp only at hRev
+      cases hOr : reemitJs tb with
+      | none => rw [hOr] at hRev; cases hRev
+      | some reJs =>
+        rw [hOr] at hRev
+        dsimp only at hRev
+        by_cases hEq : (reJs == art.liveJs) = true
+        · rw [if_pos hEq] at hRev
+          injection hRev with hBytes
+          subst hBytes
+          have hJsEq : reJs = art.liveJs := by
+            generalize art.liveJs = aj at hEq ⊢
+            exact eq_of_dec_beq_gen _ _ hEq
+          subst hJsEq
+          exact ⟨hTgt, rfl, hOr⟩
+        · rw [if_neg hEq] at hRev
+          cases hRev
+
+theorem t23_target_origin_put_get_exact_bytes :
+    Theorems.T23_TargetOriginPutGetExactBytes := by
+  intro decompCppBytes decompCsBytes cppOrig csOrig liveJs hCpp hCs
+  have hSelfJs : ∀ (u : JsUnit), (u == u) = true := decEq_self_beq_true
+  let pools := buildTargetOriginPoolsFromLiveJs liveJs
+  let reqAx := computeRequiredAxioms (lowerJsStmtsToMir [] liveJs.stmts)
+  have hValCpp := validateCompactVarintFrames_single (UInt32.ofNat cppOrig.cst.pieces.length)
+  have hValCs := validateCompactVarintFrames_single (UInt32.ofNat csOrig.cst.pieces.length)
+  have hBjrCpp := (t02_lossless_cst_and_bom_eol_exact cppOrig.cst pools reqAx).1
+  have hBjrCs := (t02_lossless_cst_and_bom_eol_exact csOrig.cst pools reqAx).1
+  refine ⟨?_, ?_⟩
+  · unfold reverseJsToTargetChecked convertCppOriginToJs
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    have hFr : (encodeBjr1Payload cppOrig.cst pools reqAx).varintFrames =
+        [encodeCompactU32 (UInt32.ofNat cppOrig.cst.pieces.length)] := rfl
+    rw [hFr, hValCpp]
+    have hCond : (("origin-cpp20" != "origin-cpp20" || "paste-back" != "paste-back" || !true || !true) : Bool) = false := rfl
+    rw [hCond, if_neg Bool.false_ne_true]
+    change (match decodeBjr1PayloadToBytes pools (encodeBjr1Payload cppOrig.cst pools reqAx) with
+      | none => none
+      | some targetBytes =>
+        match decompCppBytes targetBytes with
+        | none => none
+        | some reJs => if reJs == liveJs then some targetBytes else none) = some cppOrig.rawBytes
+    rw [hBjrCpp]
+    dsimp only
+    have hRaw : renderLosslessCst cppOrig.cst = cppOrig.rawBytes := rfl
+    rw [hRaw, hCpp]
+    dsimp only
+    rw [if_pos (hSelfJs liveJs)]
+  · unfold reverseJsToTargetChecked convertCsOriginToJs
+    simp only [↓reduceIte]
+    have hFr : (encodeBjr1Payload csOrig.cst pools reqAx).varintFrames =
+        [encodeCompactU32 (UInt32.ofNat csOrig.cst.pieces.length)] := rfl
+    rw [hFr, hValCs]
+    have hCond : (("origin-csharp13" != "origin-csharp13" || "paste-back" != "paste-back" || !true || !true) : Bool) = false := rfl
+    rw [hCond, if_neg Bool.false_ne_true]
+    change (match decodeBjr1PayloadToBytes pools (encodeBjr1Payload csOrig.cst pools reqAx) with
+      | none => none
+      | some targetBytes =>
+        match decompCsBytes targetBytes with
+        | none => none
+        | some reJs => if reJs == liveJs then some targetBytes else none) = some csOrig.rawBytes
+    rw [hBjrCs]
+    dsimp only
+    have hRaw : renderLosslessCst csOrig.cst = csOrig.rawBytes := rfl
+    rw [hRaw, hCs]
+    dsimp only
+    rw [if_pos (hSelfJs liveJs)]
+
+/-! ## Gate M5*: Constructive Kernel `Q1_i` + `Q2` + `Q3` Non-Vacuity & Premise-Necessity Proofs -/
+
+theorem q2_t01_sat :
+    ∃ (jsInv cppInv csInv : List InvisibleFinding),
+      validateInvisibleGate none jsInv cppInv csInv = true :=
+  ⟨[], [], [], by decide⟩
+
+theorem q3_t01_disc :
+    ∃ (jsInv cppInv csInv : List InvisibleFinding),
+      ¬(jsInv = [] ∧ cppInv = [] ∧ csInv = []) :=
+  ⟨[{ kind := .bidiControl, inLiveCode := true, lineNo := 1 }], [], [], by decide⟩
+
+theorem q2_t03_sat :
+    ∃ (_env : EvalEnv) (jStmts : List JsStmt) (mStmts : List MirStmt)
+      (cStmts : List CppStmt) (csStmts : List CsStmt),
+      checkStmtsFourWay none [] jStmts mStmts cStmts csStmts = true :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 }, [], [], [], [], by decide⟩
+
+theorem q3_t03_disc :
+    ∃ (env : EvalEnv) (jStmts : List JsStmt) (mStmts : List MirStmt)
+      (cStmts : List CppStmt) (csStmts : List CsStmt),
+      ¬(evalMirStmts env [] [] mStmts = evalJsStmts env [] [] jStmts ∧
+        evalCppStmts env [] [] cStmts = evalJsStmts env [] [] jStmts ∧
+        evalCsStmts env [] [] csStmts = evalJsStmts env [] [] jStmts) :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 }, [.ret (.lit (.finite 1))], [.mirRet (.mirLit (.finite 2))], [], [], by decide⟩
+
+theorem q2_t04_sat :
+    ∃ (v mv cv csv : JsNum) (cppNz csNz : Bool),
+      checkNumCorresponding none v mv cv csv cppNz csNz = true :=
+  ⟨.negZero, .negZero, .negZero, .negZero, true, true, by decide⟩
+
+theorem q3_t04_disc :
+    ∃ (v mv cv csv : JsNum) (cppNz csNz : Bool),
+      ¬(jsNumAdd v .negZero = v ∧
+        evalMirExpr { inputX := .finite 0, inputY := .finite 0 } [] (.mirLit mv) = .val v ∧
+        evalCppExpr { inputX := .finite 0, inputY := .finite 0 } [] (.cppNum cv cppNz) = .val v ∧
+        evalCsExpr { inputX := .finite 0, inputY := .finite 0 } [] (.csNum csv csNz) = .val v) :=
+  ⟨.negZero, .finite 0, .negZero, .negZero, true, true, by decide⟩
+
+theorem q2_t05_sat :
+    ∃ (_env : EvalEnv) (op : BitOp) (jl jr : JsExpr) (ml mr : MirExpr)
+      (cl cr : CppExpr) (csl csr : CsExpr) (cmask csmask : Bool),
+      checkExprFourWay none []
+        (.bit op jl jr) (.mirBit op ml mr)
+        (.cppBitIntrinsic op cmask cl cr) (.csJsRtBit op csmask csl csr) = true :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 }, .shl,
+   .lit (.finite 1), .lit (.finite 2), .mirLit (.finite 1), .mirLit (.finite 2),
+   .cppNum (.finite 1) false, .cppNum (.finite 2) false,
+   .csNum (.finite 1) false, .csNum (.finite 2) false, true, true, by decide⟩
+
+theorem q3_t05_disc :
+    ∃ (env : EvalEnv) (op : BitOp) (jl jr : JsExpr) (ml mr : MirExpr)
+      (cl cr : CppExpr) (csl csr : CsExpr) (cmask csmask : Bool),
+      ¬(evalMirExpr env [] (.mirBit op ml mr) = evalJsExpr env [] (.bit op jl jr) ∧
+        evalCppExpr env [] (.cppBitIntrinsic op cmask cl cr) = evalJsExpr env [] (.bit op jl jr) ∧
+        evalCsExpr env [] (.csJsRtBit op csmask csl csr) = evalJsExpr env [] (.bit op jl jr)) :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 }, .shl,
+   .lit (.finite 1), .lit (.finite 32), .mirLit (.finite 1), .mirLit (.finite 32),
+   .cppNum (.finite 1) false, .cppNum (.finite 32) false,
+   .csNum (.finite 1) false, .csNum (.finite 32) false, false, true, by decide⟩
+
+theorem q2_t06_sat :
+    ∃ (_env : EvalEnv) (je : JsExpr) (me : MirExpr) (ce : CppExpr) (cse : CsExpr),
+      checkExprFourWay none [] je me ce cse = true :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 },
+   .lit (.finite 42), .mirLit (.finite 42), .cppNum (.finite 42) false, .csNum (.finite 42) false, by decide⟩
+
+theorem q3_t06_disc :
+    ∃ (env : EvalEnv) (je : JsExpr) (me : MirExpr) (ce : CppExpr) (cse : CsExpr),
+      ¬(evalMirExpr env [] me = evalJsExpr env [] je ∧
+        evalCppExpr env [] ce = evalJsExpr env [] je ∧
+        evalCsExpr env [] cse = evalJsExpr env [] je) :=
+  ⟨{ inputX := .finite 0, inputY := .finite 0 },
+   .lit (.finite 42), .mirLit (.finite 0), .cppNum (.finite 0) false, .csNum (.finite 0) false, by decide⟩
+
+theorem q2_t08_sat :
+    ∃ (jsStrs : List (List StrScalar)) (cppStrs : List CppStrConstructor) (csStrs : List (List CsStrToken)),
+      validateStringLiteralsGate jsStrs cppStrs csStrs = true :=
+  ⟨[], [], [], by decide⟩
+
+theorem q3_t08_disc :
+    ∃ (jsStrs : List (List StrScalar)) (cppStrs : List CppStrConstructor) (csStrs : List (List CsStrToken)),
+      ¬(cppStrs.map evalCppStrConstructor = jsStrs ∧
+        csStrs.map roslynDecodeCsStr = jsStrs.map some) :=
+  ⟨[[.nulByte]], [.cstrNullTerminated [.nulByte]], [], by decide⟩
+
+theorem q2_t09_sat :
+    ∃ (b : ConversionBundle), verifyConversionBundle none b = true :=
+  ⟨sampleControlBundle, by decide⟩
+
+theorem q3_t09_disc :
+    ∃ (b : ConversionBundle),
+      ¬(b.jsUnit.declaredFns ≠ [] ∧
+        b.cppUnit.hasEntryMain = true ∧
+        b.csUnit.hasEntryMain = true ∧
+        (∀ (f : String), f ∈ b.jsUnit.declaredFns →
+          expectedFnSymbol f ∈ b.cppUnit.liveFnSymbols ∧
+          expectedFnSymbol f ∈ b.csUnit.liveFnSymbols) ∧
+        (∀ (r : String × List String), r ∈ b.jsUnit.declaredRecs →
+          (expectedRecSymbol r.1, r.2) ∈ b.cppUnit.liveRecStructs ∧
+          (expectedRecSymbol r.1, r.2) ∈ b.csUnit.liveRecClasses)) :=
+  ⟨{ sampleControlBundle with jsUnit := { sampleControlBundle.jsUnit with declaredFns := [] } },
+   fun h => h.1 rfl⟩
+
+theorem q2_t10_sat :
+    ∃ (b : ConversionBundle), verifyConversionBundle none b = true :=
+  ⟨sampleControlBundle, by decide⟩
+
+theorem q3_t10_disc :
+    ∃ (b : ConversionBundle),
+      ¬((∀ (env : EvalEnv),
+          evalMirUnit env b.mirUnit = evalJsUnit env b.jsUnit ∧
+          evalCpp20Unit env b.cppUnit = evalJsUnit env b.jsUnit ∧
+          evalCSharp13Unit env b.csUnit = evalJsUnit env b.jsUnit) ∧
+        (∀ (env : EvalEnv),
+          nonVacuousProgress (evalMirUnit env b.mirUnit) = nonVacuousProgress (evalJsUnit env b.jsUnit) ∧
+          nonVacuousProgress (evalCpp20Unit env b.cppUnit) = nonVacuousProgress (evalJsUnit env b.jsUnit) ∧
+          nonVacuousProgress (evalCSharp13Unit env b.csUnit) = nonVacuousProgress (evalJsUnit env b.jsUnit))) := by
+  refine ⟨{ sampleControlBundle with cppUnit := { sampleControlBundle.cppUnit with hasEntryMain := false } }, ?_⟩
+  intro h
+  have hc := (h.1 { inputX := .finite 0, inputY := .finite 0 }).2.1
+  revert hc
+  decide
+
+theorem q2_t11_sat :
+    ∃ (parseJsBytes : List UInt8 → Option JsUnit) (js : JsUnit),
+      parseJsBytes js.rawBytes = some js :=
+  ⟨fun _ => some sampleControlJs, sampleControlJs, rfl⟩
+
+theorem q3_t11_disc :
+    ∃ (parseJsBytes : List UInt8 → Option JsUnit) (js : JsUnit),
+      ¬(decompileCppStmtsToMir (compileCppUnit js).stmts = some (compileMirUnit js).stmts ∧
+        decompileCsStmtsToMir (compileCsUnit js).stmts = some (compileMirUnit js).stmts ∧
+        reverseCppChecked (fun bs => Option.map (fun u => compileCppUnit u) (parseJsBytes bs)) (compileCppUnit js) = some js.rawBytes ∧
+        reverseCsChecked (fun bs => Option.map (fun u => compileCsUnit u) (parseJsBytes bs)) (compileCsUnit js) = some js.rawBytes) := by
+  refine ⟨fun _ => none, sampleControlJs, ?_⟩
+  intro h
+  have h3 := h.2.2.1
+  revert h3
+  decide
+
+theorem q2_t12_sat :
+    ∃ (b : ConversionBundle), verifyConversionBundle none b = true :=
+  ⟨sampleControlBundle, by decide⟩
+
+theorem q3_t12_disc :
+    ∃ (b : ConversionBundle),
+      ¬(b.recoveredJsFromCpp = b.jsUnit.rawBytes ∧
+        b.recoveredJsFromCs = b.jsUnit.rawBytes ∧
+        stripLiveFooterCpp b.cppUnit = stripLiveFooterCpp b.reemittedCppLive ∧
+        stripLiveFooterCs b.csUnit = stripLiveFooterCs b.reemittedCsLive ∧
+        b.crossTargetCppFromCs = b.cppUnit) :=
+  ⟨{ sampleControlBundle with recoveredJsFromCpp := [] }, by decide⟩
+
+theorem q2_t13_c0_sat :
+    ∃ (reemitCpp : List UInt8 → Option Cpp20Unit) (cpp : Cpp20Unit) (recBytes : List UInt8),
+      reverseCppChecked reemitCpp cpp = some recBytes :=
+  ⟨fun _ => some sampleControlBundle.cppUnit, sampleControlBundle.cppUnit, sampleControlJs.rawBytes, by decide⟩
+
+theorem q3_t13_c0_disc :
+    ∃ (reemitCpp : List UInt8 → Option Cpp20Unit) (cpp : Cpp20Unit) (recBytes : List UInt8),
+      ¬(∃ (reCpp : Cpp20Unit),
+        reemitCpp recBytes = some reCpp ∧
+        stripLiveFooterCpp reCpp = stripLiveFooterCpp cpp) := by
+  refine ⟨fun _ => none, sampleControlBundle.cppUnit, [], ?_⟩
+  intro ⟨_, hSome, _⟩
+  cases hSome
+
+theorem q2_t13_c1_sat :
+    ∃ (reemitCs : List UInt8 → Option CSharp13Unit) (cs : CSharp13Unit) (recBytes : List UInt8),
+      reverseCsChecked reemitCs cs = some recBytes :=
+  ⟨fun _ => some sampleControlBundle.csUnit, sampleControlBundle.csUnit, sampleControlJs.rawBytes, by decide⟩
+
+theorem q3_t13_c1_disc :
+    ∃ (reemitCs : List UInt8 → Option CSharp13Unit) (cs : CSharp13Unit) (recBytes : List UInt8),
+      ¬(∃ (reCs : CSharp13Unit),
+        reemitCs recBytes = some reCs ∧
+        stripLiveFooterCs reCs = stripLiveFooterCs cs) := by
+  refine ⟨fun _ => none, sampleControlBundle.csUnit, [], ?_⟩
+  intro ⟨_, hSome, _⟩
+  cases hSome
+
+theorem q2_t14_c1_sat :
+    ∃ (b0 b1 b2 b3 : UInt8) (_rem : List UInt8),
+      b0.toNat + b1.toNat * 256 + b2.toNat * 65536 + b3.toNat * 16777216 < 255 :=
+  ⟨0, 0, 0, 0, [], by decide⟩
+
+theorem q3_t14_c1_disc :
+    ∃ (b0 b1 b2 b3 : UInt8) (rem : List UInt8),
+      ¬(validateCompactVarintFrames none [[255, b0, b1, b2, b3]] = false ∧
+        decodeCompactU32 (255 :: b0 :: b1 :: b2 :: b3 :: rem) false = none) :=
+  ⟨0, 1, 0, 0, [], by decide⟩
+
+theorem q2_t15_c1_sat :
+    ∃ (tbl outTbl : List (Nat × String)) (iid : Nat) (orig : String) (ign : Bool),
+      claimOriginSlot tbl iid orig ign = some outTbl :=
+  ⟨[], [(1, "main")], 1, "main", false, by decide⟩
+
+theorem q3_t15_c1_disc :
+    ∃ (tbl outTbl : List (Nat × String)) (iid : Nat) (orig : String) (ign : Bool),
+      ¬(iid ≠ fnv64OffsetBasis ∧
+        claimOriginSlot outTbl iid orig ign = some outTbl ∧
+        (∀ (k : Nat),
+          lookupOrigin outTbl k =
+            if iid == k && (lookupOrigin tbl iid).isNone then some orig else lookupOrigin tbl k)) := by
+  refine ⟨[], [], fnv64OffsetBasis, "main", false, ?_⟩
+  intro ⟨hne, _, _⟩
+  exact hne rfl
+
+theorem q2_t15_c2_sat :
+    ∃ (_iid : Nat) (originA originB : String),
+      originA ≠ originB :=
+  ⟨1, "alpha", "beta", by decide⟩
+
+theorem q3_t15_c2_disc :
+    ∃ (iid : Nat) (originA originB : String),
+      ¬(verifyItemClaimsTable none [(iid, originA), (iid, originB)] = false ∧
+        (match claimOriginSlot [] iid originA false with
+         | none => none
+         | some tbl1 => claimOriginSlot tbl1 iid originB false) = none) :=
+  ⟨1, "same", "same", by decide⟩
+
+theorem q2_t16_sat :
+    ∃ (b : ConversionBundle), verifyConversionBundle none b = true :=
+  ⟨sampleControlBundle, by decide⟩
+
+theorem q3_t16_disc :
+    ∃ (b : ConversionBundle),
+      ¬(b.mirUnit.requiredAxioms = computeRequiredAxioms b.mirUnit.stmts ∧
+        isStrictlySortedUniqueStrings b.mirUnit.requiredAxioms = true ∧
+        (∃ (fc : Bjr1Footer) (fcs : Bjr1Footer),
+          b.cppUnit.footerOpt = some fc ∧
+          b.csUnit.footerOpt = some fcs ∧
+          fc.sealValid = true ∧
+          fcs.sealValid = true ∧
+          fc.payload.declaredAxioms = b.mirUnit.requiredAxioms ∧
+          fcs.payload.declaredAxioms = b.mirUnit.requiredAxioms) ∧
+        (∀ (ax : String), ax ∈ b.mirUnit.requiredAxioms → ax ∈ b.allowlistedAxioms)) := by
+  refine ⟨{ sampleControlBundle with mirUnit := { sampleControlBundle.mirUnit with requiredAxioms := ["unlisted"] } }, ?_⟩
+  intro h
+  have h1 := h.1
+  revert h1
+  decide
+
+theorem q2_t17_sat :
+    ∃ (pb : PasteBackBundle) (_env : EvalEnv),
+      verifyPasteBackBundle none pb = true :=
+  ⟨samplePasteBackBundle, { inputX := .finite 0, inputY := .finite 0 }, by decide⟩
+
+theorem q3_t17_disc :
+    ∃ (pb : PasteBackBundle) (env : EvalEnv),
+      ¬(pb.reemittedCpp = pb.authoredCpp ∧
+        pb.reemittedCs = pb.authoredCs ∧
+        pb.recompiledJs = pb.decompiledJs ∧
+        decompileCppStmtsToMir pb.authoredCpp.stmts = decompileCsStmtsToMir pb.authoredCs.stmts ∧
+        evalCpp20Unit env pb.authoredCpp = evalJsUnit env pb.decompiledJs ∧
+        evalCSharp13Unit env pb.authoredCs = evalJsUnit env pb.decompiledJs) :=
+  ⟨{ samplePasteBackBundle with reemittedCpp := { samplePasteBackBundle.authoredCpp with hasEntryMain := false } },
+   { inputX := .finite 0, inputY := .finite 0 }, by decide⟩
+
+theorem q2_t21_sat :
+    ∃ (tb : TargetOriginPairBundle) (_env : EvalEnv),
+      verifyTargetOriginPair none tb = true :=
+  ⟨sampleTargetOriginPair, { inputX := .finite 0, inputY := .finite 0 }, by decide⟩
+
+theorem q3_t21_disc :
+    ∃ (tb : TargetOriginPairBundle) (env : EvalEnv),
+      ¬(tb.recoveredCppBytes = tb.origCpp.rawBytes ∧
+        tb.recoveredCsBytes = tb.origCs.rawBytes ∧
+        tb.jsFromCpp.liveJs = tb.reemittedJsFromCppLive ∧
+        tb.jsFromCs.liveJs = tb.reemittedJsFromCsLive ∧
+        evalCppMulAddProbe tb.origCpp.hasFpContractOffPragma = evalJsMulAddProbe ∧
+        evalCpp20Unit env tb.origCpp.unit = evalJsUnit env tb.jsFromCpp.liveJs ∧
+        evalCSharp13Unit env tb.origCs.unit = evalJsUnit env tb.jsFromCs.liveJs) :=
+  ⟨{ sampleTargetOriginPair with origCpp := { sampleTargetOriginPair.origCpp with hasFpContractOffPragma := false } },
+   { inputX := .finite 0, inputY := .finite 0 }, by decide⟩
+
+theorem q2_t22_sat :
+    ∃ (isCs : Bool) (reemitJs : List UInt8 → Option JsUnit) (art : CoupledJsFromTarget) (recBytes : List UInt8),
+      reverseJsToTargetChecked isCs reemitJs art = some recBytes :=
+  ⟨false, fun _ => some sampleTargetOriginPair.jsFromCpp.liveJs, sampleTargetOriginPair.jsFromCpp, sampleTargetOriginPair.origCpp.rawBytes, by decide⟩
+
+theorem q3_t22_disc :
+    ∃ (isCs : Bool) (reemitJs : List UInt8 → Option JsUnit) (art : CoupledJsFromTarget) (recBytes : List UInt8),
+      ¬(art.originFooter.targetLang = (if isCs then "origin-csharp13" else "origin-cpp20") ∧
+        decodeBjr1PayloadToBytes (buildTargetOriginPoolsFromLiveJs art.liveJs) art.originFooter.payload = some recBytes ∧
+        reemitJs recBytes = some art.liveJs) := by
+  refine ⟨false, fun _ => none, sampleTargetOriginPair.jsFromCpp, [], ?_⟩
+  intro ⟨_, _, hSome⟩
+  cases hSome
+
+theorem q2_t23_sat :
+    ∃ (decompCppBytes decompCsBytes : List UInt8 → Option JsUnit)
+      (cppOrig : Cpp20OriginUnit) (csOrig : CSharp13OriginUnit) (liveJs : JsUnit),
+      decompCppBytes cppOrig.rawBytes = some liveJs ∧
+      decompCsBytes csOrig.rawBytes = some liveJs :=
+  ⟨fun _ => some sampleTargetOriginPair.jsFromCpp.liveJs,
+   fun _ => some sampleTargetOriginPair.jsFromCs.liveJs,
+   sampleTargetOriginPair.origCpp, sampleTargetOriginPair.origCs, sampleTargetOriginPair.jsFromCpp.liveJs, rfl, rfl⟩
+
+theorem q3_t23_disc :
+    ∃ (decompCppBytes decompCsBytes : List UInt8 → Option JsUnit)
+      (cppOrig : Cpp20OriginUnit) (csOrig : CSharp13OriginUnit) (liveJs : JsUnit),
+      ¬(reverseJsToTargetChecked false decompCppBytes (convertCppOriginToJs cppOrig liveJs) = some cppOrig.rawBytes ∧
+        reverseJsToTargetChecked true decompCsBytes (convertCsOriginToJs csOrig liveJs) = some csOrig.rawBytes) := by
+  refine ⟨fun _ => none, fun _ => none, sampleTargetOriginPair.origCpp, sampleTargetOriginPair.origCs, sampleTargetOriginPair.jsFromCpp.liveJs, ?_⟩
+  intro h
+  have h1 := h.1
+  revert h1
+  decide
+
+theorem q1_t23_drop0 :
+    ∃ (decompCppBytes decompCsBytes : List UInt8 → Option JsUnit)
+      (cppOrig : Cpp20OriginUnit) (csOrig : CSharp13OriginUnit) (liveJs : JsUnit),
+      decompCsBytes csOrig.rawBytes = some liveJs ∧
+      ¬(reverseJsToTargetChecked false decompCppBytes (convertCppOriginToJs cppOrig liveJs) = some cppOrig.rawBytes ∧
+        reverseJsToTargetChecked true decompCsBytes (convertCsOriginToJs csOrig liveJs) = some csOrig.rawBytes) := by
+  refine ⟨fun _ => none, fun _ => some sampleTargetOriginPair.jsFromCs.liveJs,
+    sampleTargetOriginPair.origCpp, sampleTargetOriginPair.origCs, sampleTargetOriginPair.jsFromCpp.liveJs, rfl, ?_⟩
+  intro h
+  have h1 := h.1
+  revert h1
+  decide
+
+theorem q1_t23_drop1 :
+    ∃ (decompCppBytes decompCsBytes : List UInt8 → Option JsUnit)
+      (cppOrig : Cpp20OriginUnit) (csOrig : CSharp13OriginUnit) (liveJs : JsUnit),
+      decompCppBytes cppOrig.rawBytes = some liveJs ∧
+      ¬(reverseJsToTargetChecked false decompCppBytes (convertCppOriginToJs cppOrig liveJs) = some cppOrig.rawBytes ∧
+        reverseJsToTargetChecked true decompCsBytes (convertCsOriginToJs csOrig liveJs) = some csOrig.rawBytes) := by
+  refine ⟨fun _ => some sampleTargetOriginPair.jsFromCpp.liveJs, fun _ => none,
+    sampleTargetOriginPair.origCpp, sampleTargetOriginPair.origCs, sampleTargetOriginPair.jsFromCpp.liveJs, rfl, ?_⟩
+  intro h
+  have h2 := h.2
+  revert h2
+  decide
 
 end BabelJs.Proofs

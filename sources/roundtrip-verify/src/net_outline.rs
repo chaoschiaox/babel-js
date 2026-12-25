@@ -144,9 +144,26 @@ pub fn split_and_parse_footer(src: &str) -> Result<ParsedFooterEnvelope, String>
         ));
     }
     let exact_lang = match target_lang.as_str() {
-        "cpp20" => SourceLang::Cpp20,
-        "csharp13" => SourceLang::CSharp13,
-        "origin-cpp20" | "origin-csharp13" => SourceLang::Js,
+        "cpp20" => {
+            if !matches!(opt_tier.as_str(), "verified-opt" | "baseline") {
+                return Err(format!("UnsupportedFooterOptTier(cpp20): '{opt_tier}'"));
+            }
+            SourceLang::Cpp20
+        }
+        "csharp13" => {
+            if !matches!(opt_tier.as_str(), "verified-opt" | "baseline") {
+                return Err(format!("UnsupportedFooterOptTier(csharp13): '{opt_tier}'"));
+            }
+            SourceLang::CSharp13
+        }
+        "origin-cpp20" | "origin-csharp13" => {
+            if opt_tier != "paste-back" {
+                return Err(format!(
+                    "UnsupportedFooterOptTier({target_lang}): expected 'paste-back', got '{opt_tier}'"
+                ));
+            }
+            SourceLang::Js
+        }
         other => return Err(format!("UnsupportedFooterTargetLang: '{other}'")),
     };
     if find_line_anchored_footer_positions_for_lang(src, exact_lang) != vec![begin_idx] {
@@ -1795,11 +1812,25 @@ pub fn extract_js_top_outline_with_fields(
 
 fn mask_non_live_code_to_spaces(src: &str, lang: SourceLang) -> String {
     let roles = classify_source_bytes_for_lang(src, lang);
+    let raw = src.as_bytes();
+    let bom_len = if raw.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        3usize
+    } else {
+        0usize
+    };
     let mut masked = Vec::with_capacity(src.len());
-    for (idx, &b) in src.as_bytes().iter().enumerate() {
-        if roles.get(idx).copied() == Some(ByteRole::LiveCode) || b == b'\n' {
-            masked.push(b);
-        } else {
+    for (idx, &b) in raw.iter().enumerate() {
+        if idx < bom_len {
+            masked.push(b' ');
+        } else if roles.get(idx).copied() == Some(ByteRole::LiveCode) || b == b'\n' {
+            if matches!(b, b' ' | b'\t' | b'\r') {
+                if masked.last().copied() != Some(b' ') {
+                    masked.push(b' ');
+                }
+            } else {
+                masked.push(b);
+            }
+        } else if masked.last().copied() != Some(b' ') {
             masked.push(b' ');
         }
     }
@@ -1818,22 +1849,29 @@ fn brace_depth_at_offset(code_only: &str, target_idx: usize) -> usize {
     depth
 }
 
-fn extract_live_fn_body_at_depth<'a>(
+fn extract_live_fn_span_and_body_at_depth<'a>(
     code_only: &'a str,
     fn_open: &str,
     expected_depth: usize,
-) -> Option<&'a str> {
+) -> Option<(usize, usize, &'a str)> {
     let bytes = code_only.as_bytes();
     let pat = fn_open.as_bytes();
     let mut pos = 0usize;
     while pos + pat.len() <= bytes.len() {
         let rel = code_only[pos..].find(fn_open)?;
         let idx = pos + rel;
-        let word_start_ok = idx == 0
+        let imm_word_start_ok = idx == 0
             || !(bytes[idx - 1].is_ascii_alphanumeric()
                 || bytes[idx - 1] == b'_'
                 || bytes[idx - 1] == b':'
                 || bytes[idx - 1] == b'.');
+        let mut prev_non_ws = idx;
+        while prev_non_ws > 0 && bytes[prev_non_ws - 1].is_ascii_whitespace() {
+            prev_non_ws -= 1;
+        }
+        let no_qualified_or_member_pfx =
+            prev_non_ws == 0 || !matches!(bytes[prev_non_ws - 1], b':' | b'.');
+        let word_start_ok = imm_word_start_ok && no_qualified_or_member_pfx;
         if word_start_ok && brace_depth_at_offset(code_only, idx) == expected_depth {
             // Scan matching `)` and verify next non-whitespace token is `{` (definition, not `;` prototype!)
             let mut pdepth = usize::from(!fn_open.ends_with(')'));
@@ -1862,13 +1900,21 @@ fn extract_live_fn_body_at_depth<'a>(
                     m += 1;
                 }
                 if bdepth == 0 {
-                    return Some(&code_only[body_start..m - 1]);
+                    return Some((idx, m, &code_only[body_start..m - 1]));
                 }
             }
         }
         pos = idx + pat.len();
     }
     None
+}
+
+fn extract_live_fn_body_at_depth<'a>(
+    code_only: &'a str,
+    fn_open: &str,
+    expected_depth: usize,
+) -> Option<&'a str> {
+    extract_live_fn_span_and_body_at_depth(code_only, fn_open, expected_depth).map(|(_, _, b)| b)
 }
 
 fn contains_live_fn_definition_at_depth(
@@ -1952,17 +1998,25 @@ pub fn verify_no_rogue_preprocessor_or_splice(
 ) -> Result<(), String> {
     let bytes = src.as_bytes();
     for (idx, &b) in bytes.iter().enumerate() {
-        if b == b'\\'
-            && (bytes.get(idx + 1) == Some(&b'\n')
-                || (bytes.get(idx + 1) == Some(&b'\r') && bytes.get(idx + 2) == Some(&b'\n')))
-        {
-            return Err(
-                "TargetLineSplicingForbidden: physical backslash-newline splice refused"
-                    .to_string(),
-            );
+        if b == b'\\' {
+            let mut k = idx + 1;
+            if lang == SourceLang::Cpp20 {
+                while k < bytes.len() && matches!(bytes[k], b' ' | b'\t' | 0x0B | 0x0C) {
+                    k += 1;
+                }
+            }
+            if bytes.get(k) == Some(&b'\n')
+                || (bytes.get(k) == Some(&b'\r') && bytes.get(k + 1) == Some(&b'\n'))
+            {
+                return Err(
+                    "TargetLineSplicingForbidden: physical backslash-newline splice refused"
+                        .to_string(),
+                );
+            }
         }
     }
     let masked = mask_non_live_code_to_spaces(src, lang);
+    let mut saw_non_preproc_live_code = false;
     for (lno, line) in masked.lines().enumerate() {
         let lt = line.trim();
         if lang == SourceLang::Cpp20
@@ -1987,10 +2041,21 @@ pub fn verify_no_rogue_preprocessor_or_splice(
                     ));
                 }
                 SourceLang::Cpp20 => {
-                    let allowed_include = lt.starts_with("#include <")
-                        && lt.ends_with('>')
-                        && !lt["#include <".len()..lt.len() - 1].contains(['#', ';', '"']);
-                    if !allowed_include {
+                    if saw_non_preproc_live_code {
+                        return Err(format!(
+                            "CppLateOrScopedPreprocessorForbidden at line {}: directives must precede all declarations",
+                            lno + 1
+                        ));
+                    }
+                    let allowed_include = lt
+                        .strip_prefix("#include <")
+                        .and_then(|s| s.strip_suffix('>'))
+                        .is_some_and(|hdr| {
+                            !hdr.is_empty()
+                                && hdr.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                        });
+                    let allowed_fp_pragma = lt == "#pragma STDC FP_CONTRACT OFF";
+                    if !allowed_include && !allowed_fp_pragma {
                         return Err(format!(
                             "CppRoguePreprocessorForbidden at line {}: '{lt}'",
                             lno + 1
@@ -1999,6 +2064,8 @@ pub fn verify_no_rogue_preprocessor_or_splice(
                 }
                 SourceLang::Js => {}
             }
+        } else if !lt.is_empty() {
+            saw_non_preproc_live_code = true;
         }
     }
     Ok(())
@@ -2067,6 +2134,15 @@ fn verify_outline_and_coverage_floor_impl(
     verify_no_rogue_preprocessor_or_splice(cs_live_body, &cs_roles, SourceLang::CSharp13)?;
     let cpp_code_only = mask_non_live_code_to_spaces(cpp_live_body, SourceLang::Cpp20);
     let cs_code_only = mask_non_live_code_to_spaces(cs_live_body, SourceLang::CSharp13);
+    if !cpp_code_only
+        .lines()
+        .any(|l| l.trim() == "#pragma STDC FP_CONTRACT OFF")
+    {
+        return Err(
+            "CppMissingFpContractOffPragma: '#pragma STDC FP_CONTRACT OFF' required at file scope before all declarations"
+                .to_string(),
+        );
+    }
     let Some(cpp_entry_body) = extract_live_fn_body_at_depth(&cpp_code_only, "int main()", 0)
     else {
         return Err("CppOutlineMissingEntryMain: top-level 'int main() {' missing".to_string());
@@ -2076,8 +2152,43 @@ fn verify_outline_and_coverage_floor_impl(
             "CppOutlineDisconnectedEntryMain: 'int main()' does not invoke 'fn_main()'".to_string(),
         );
     }
-    // `[R35-B-CRIT-03]`: Locate the unique top-level `public static class <Prog> {` hosting zero-parameter
-    // `public static int Main()`, and require all `fn_*` methods to be `public static` inside THAT class!
+    // `[R35-B-CRIT-03]` & `[R36-B-CRIT-02]`: Locate the unique non-generic top-level
+    // `public static class <Prog> {` hosting zero-parameter `public static int Main()`,
+    // forbid multiple `Main(` definitions across the C# translation unit, and require EVERY
+    // `fn_<sym>(` method inside `<Prog>` to carry `public static ` on its own declaration header!
+    let mut total_cs_main_defs = 0usize;
+    {
+        let mut mpos = 0usize;
+        let mb = cs_code_only.as_bytes();
+        while let Some(rel) = cs_code_only[mpos..].find("Main(") {
+            let idx = mpos + rel;
+            let word_ok = idx == 0 || !(mb[idx - 1].is_ascii_alphanumeric() || mb[idx - 1] == b'_');
+            if word_ok {
+                let mut pdepth = 1usize;
+                let mut k = idx + "Main(".len();
+                while k < mb.len() && pdepth > 0 {
+                    if mb[k] == b'(' {
+                        pdepth += 1;
+                    } else if mb[k] == b')' {
+                        pdepth -= 1;
+                    }
+                    k += 1;
+                }
+                while k < mb.len() && mb[k].is_ascii_whitespace() {
+                    k += 1;
+                }
+                if pdepth == 0 && k < mb.len() && mb[k] == b'{' {
+                    total_cs_main_defs += 1;
+                }
+            }
+            mpos = idx + "Main(".len();
+        }
+    }
+    if total_cs_main_defs != 1 {
+        return Err(format!(
+            "CsharpAmbiguousOrMissingEntryMain: expected exactly 1 'Main(...) {{' definition, found {total_cs_main_defs}"
+        ));
+    }
     let cs_prog_class_body = {
         let mut found_prog: Option<&str> = None;
         let mut scan_pos = 0usize;
@@ -2086,12 +2197,25 @@ fn verify_outline_and_coverage_floor_impl(
             if brace_depth_at_offset(&cs_code_only, abs) == 0 {
                 if let Some(b_rel) = cs_code_only[abs..].find('{') {
                     let header = &cs_code_only[abs..abs + b_rel + 1];
-                    if let Some(cls_body) = extract_record_body_at_depth(&cs_code_only, header, 0) {
-                        if extract_live_fn_body_at_depth(cls_body, "public static int Main()", 0)
-                            .is_some()
+                    let hdr_inner = header["public static class ".len()..header.len() - 1].trim();
+                    let valid_non_generic_cls = !hdr_inner.is_empty()
+                        && hdr_inner
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || c == b'_');
+                    if valid_non_generic_cls {
+                        if let Some(cls_body) =
+                            extract_record_body_at_depth(&cs_code_only, header, 0)
                         {
-                            found_prog = Some(cls_body);
-                            break;
+                            if extract_live_fn_body_at_depth(
+                                cls_body,
+                                "public static int Main()",
+                                0,
+                            )
+                            .is_some()
+                            {
+                                found_prog = Some(cls_body);
+                                break;
+                            }
                         }
                     }
                 }
@@ -2102,7 +2226,7 @@ fn verify_outline_and_coverage_floor_impl(
     };
     let Some(cs_prog_body) = cs_prog_class_body else {
         return Err(
-            "CsharpOutlineMissingEntryMain: 'public static int Main() {' missing in public static class"
+            "CsharpOutlineMissingEntryMain: 'public static int Main() {' missing in non-generic public static class"
                 .to_string(),
         );
     };
@@ -2118,6 +2242,46 @@ fn verify_outline_and_coverage_floor_impl(
             "CsharpOutlineDisconnectedEntryMain: 'Main()' does not invoke 'fn_main()'".to_string(),
         );
     }
+    let has_public_static_cs_method = |cls_body: &str, fn_open: &str| -> bool {
+        let cb = cls_body.as_bytes();
+        let mut pos = 0usize;
+        while let Some(rel) = cls_body[pos..].find(fn_open) {
+            let idx = pos + rel;
+            let word_ok = idx == 0 || !(cb[idx - 1].is_ascii_alphanumeric() || cb[idx - 1] == b'_');
+            if word_ok && brace_depth_at_offset(cls_body, idx) == 0 {
+                let mut decl_start = idx;
+                while decl_start > 0 && !matches!(cb[decl_start - 1], b'}' | b';' | b'{') {
+                    decl_start -= 1;
+                }
+                let prefix = cls_body[decl_start..idx].trim();
+                let mut pdepth = 1usize;
+                let mut k = idx + fn_open.len();
+                while k < cb.len() && pdepth > 0 {
+                    if cb[k] == b'(' {
+                        pdepth += 1;
+                    } else if cb[k] == b')' {
+                        pdepth -= 1;
+                    }
+                    k += 1;
+                }
+                while k < cb.len() && cb[k].is_ascii_whitespace() {
+                    k += 1;
+                }
+                if pdepth == 0
+                    && k < cb.len()
+                    && cb[k] == b'{'
+                    && prefix.starts_with("public static ")
+                    && !prefix.contains("private")
+                    && !prefix.contains("protected")
+                    && !prefix.contains("internal")
+                {
+                    return true;
+                }
+            }
+            pos = idx + fn_open.len();
+        }
+        false
+    };
     for f in &js_fns {
         let sym = format!("fn_{}(", independent_sanitize_ident(f));
         if !contains_live_fn_definition_at_depth(&cpp_code_only, &sym, 0) {
@@ -2125,11 +2289,9 @@ fn verify_outline_and_coverage_floor_impl(
                 "CppOutlineMissingFunction: expected top-level definition '{sym}...) {{' in live C++20 body"
             ));
         }
-        if !contains_live_fn_definition_at_depth(cs_prog_body, &sym, 0)
-            || !cs_prog_body.contains("public static ")
-        {
+        if !has_public_static_cs_method(cs_prog_body, &sym) {
             return Err(format!(
-                "CsharpOutlineMissingFunction: expected class-level definition '{sym}...) {{' in entry C# 13 class"
+                "CsharpOutlineMissingFunction: expected 'public static ... {sym}...) {{' in entry C# 13 class"
             ));
         }
     }
@@ -2372,18 +2534,697 @@ fn verify_outline_and_coverage_floor_impl(
     Ok((js_fns.len(), js_recs.len()))
 }
 
-fn step_trivia_slice(input: &[u8], skip_canonical_varint_fault: bool) -> Result<&[u8], String> {
+const INDEPENDENT_CANONICAL_TOKEN_TABLE: &[&[u8]] = &[
+    b"let",      // 0x01
+    b"const",    // 0x02
+    b"function", // 0x03
+    b"return",   // 0x04
+    b"if",       // 0x05
+    b"else",     // 0x06
+    b"while",    // 0x07
+    b"for",      // 0x08
+    b"break",    // 0x09
+    b"continue", // 0x0A
+    b"true",     // 0x0B
+    b"false",    // 0x0C
+    b"type",     // 0x0D
+    b"(",        // 0x0E
+    b")",        // 0x0F
+    b"{",        // 0x10
+    b"}",        // 0x11
+    b"[",        // 0x12
+    b"]",        // 0x13
+    b":",        // 0x14
+    b";",        // 0x15
+    b",",        // 0x16
+    b".",        // 0x17
+    b"?",        // 0x18
+    b"=>",       // 0x19
+    b"=",        // 0x1A
+    b"===",      // 0x1B
+    b"!==",      // 0x1C
+    b"<",        // 0x1D
+    b"<=",       // 0x1E
+    b">",        // 0x1F
+    b">=",       // 0x20
+    b"+",        // 0x21
+    b"-",        // 0x22
+    b"*",        // 0x23
+    b"/",        // 0x24
+    b"%",        // 0x25
+    b"!",        // 0x26
+    b"~",        // 0x27
+    b"&&",       // 0x28
+    b"||",       // 0x29
+    b"&",        // 0x2A
+    b"|",        // 0x2B
+    b"^",        // 0x2C
+    b"<<",       // 0x2D
+    b">>",       // 0x2E
+    b">>>",      // 0x2F
+];
+
+fn is_pure_whitespace_or_comment_trivia(trivia: &[u8]) -> bool {
+    let n = trivia.len();
+    let mut i = 0usize;
+    while i < n {
+        if trivia[i].is_ascii_whitespace() {
+            i += 1;
+        } else if trivia[i] == b'/' && i + 1 < n && trivia[i + 1] == b'/' {
+            i += 2;
+            while i < n && trivia[i] != b'\n' && trivia[i] != b'\r' {
+                i += 1;
+            }
+        } else if trivia[i] == b'/' && i + 1 < n && trivia[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < n && !(trivia[i] == b'*' && trivia[i + 1] == b'/') {
+                i += 1;
+            }
+            if i + 1 >= n {
+                return false;
+            }
+            i += 2;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+fn step_and_verify_trivia_slice<'a>(
+    input: &'a [u8],
+    skip_canonical_varint_fault: bool,
+    crlf_mode: bool,
+    enforce_source_match: bool,
+    post_bom: &[u8],
+    pos: &mut usize,
+) -> Result<&'a [u8], String> {
     let Some((&tag, r)) = input.split_first() else {
         return Err("TruncatedTriviaTag".to_string());
     };
-    match tag {
-        0x00..=0x04 => Ok(r),
-        0xFF => {
-            let (_, r2) = decode_framed_bytes(r, skip_canonical_varint_fault)?;
-            Ok(r2)
+    let nl: &[u8] = if crlf_mode { b"\r\n" } else { b"\n" };
+    let mut scratch = [0u8; 10];
+    let (exp_slice, rest): (&[u8], &'a [u8]) = match tag {
+        0x00 => (&[], r),
+        0x01 => (b" ", r),
+        0x02 => (nl, r),
+        0x03 => {
+            scratch[..nl.len()].copy_from_slice(nl);
+            scratch[nl.len()..nl.len() + 4].copy_from_slice(b"    ");
+            (&scratch[..nl.len() + 4], r)
         }
-        other => Err(format!("InvalidTriviaTag: 0x{other:02x}")),
+        0x04 => {
+            scratch[..nl.len()].copy_from_slice(nl);
+            scratch[nl.len()..nl.len() + 8].copy_from_slice(b"        ");
+            (&scratch[..nl.len() + 8], r)
+        }
+        0xFF => {
+            let (raw, r2) = decode_framed_bytes(r, skip_canonical_varint_fault)?;
+            if enforce_source_match && !is_pure_whitespace_or_comment_trivia(raw) {
+                return Err("NonTriviaLiveBytesInTriviaFrame".to_string());
+            }
+            (raw, r2)
+        }
+        other => return Err(format!("InvalidTriviaTag: 0x{other:02x}")),
+    };
+    if enforce_source_match {
+        if *pos + exp_slice.len() > post_bom.len()
+            || &post_bom[*pos..*pos + exp_slice.len()] != exp_slice
+        {
+            return Err("Bjr1TriviaMismatchAgainstSource".to_string());
+        }
+        *pos += exp_slice.len();
     }
+    Ok(rest)
+}
+
+fn scan_expected_pool_token_len(
+    rem: &[u8],
+    op: u8,
+    expected_target: &str,
+) -> Result<usize, String> {
+    let Some(&b0) = rem.first() else {
+        return Err("Bjr1PoolTokenAtUnexpectedEof".to_string());
+    };
+    let is_js = matches!(expected_target, "cpp20" | "csharp13");
+    let is_cpp = expected_target == "origin-cpp20";
+    let is_cs = expected_target == "origin-csharp13";
+    match op {
+        0x80 => {
+            if !(b0.is_ascii_alphabetic() || b0 == b'_' || (is_js && b0 == b'$')) {
+                return Err("Bjr1IdentPoolRefNonIdentAtCursor".to_string());
+            }
+            let mut i = 1usize;
+            while i < rem.len()
+                && (rem[i].is_ascii_alphanumeric() || rem[i] == b'_' || (is_js && rem[i] == b'$'))
+            {
+                i += 1;
+            }
+            Ok(i)
+        }
+        0x81 => {
+            if !b0.is_ascii_digit() {
+                return Err("Bjr1NumPoolRefNonDigitAtCursor".to_string());
+            }
+            let mut i = 1usize;
+            if !is_js && b0 == b'0' && i < rem.len() && matches!(rem[i], b'x' | b'X' | b'b' | b'B')
+            {
+                i += 1;
+                while i < rem.len()
+                    && (rem[i].is_ascii_hexdigit()
+                        || (is_cpp
+                            && rem[i] == b'\''
+                            && i + 1 < rem.len()
+                            && rem[i + 1].is_ascii_hexdigit()))
+                {
+                    i += 1;
+                }
+            } else {
+                while i < rem.len()
+                    && (rem[i].is_ascii_digit()
+                        || (is_cpp
+                            && rem[i] == b'\''
+                            && i + 1 < rem.len()
+                            && rem[i + 1].is_ascii_digit()))
+                {
+                    i += 1;
+                }
+                if i + 1 < rem.len() && rem[i] == b'.' && rem[i + 1].is_ascii_digit() {
+                    i += 1;
+                    while i < rem.len()
+                        && (rem[i].is_ascii_digit()
+                            || (is_cpp
+                                && rem[i] == b'\''
+                                && i + 1 < rem.len()
+                                && rem[i + 1].is_ascii_digit()))
+                    {
+                        i += 1;
+                    }
+                }
+                if i < rem.len() && matches!(rem[i], b'e' | b'E') {
+                    i += 1;
+                    if i < rem.len() && matches!(rem[i], b'+' | b'-') {
+                        i += 1;
+                    }
+                    while i < rem.len()
+                        && (rem[i].is_ascii_digit()
+                            || (is_cpp
+                                && rem[i] == b'\''
+                                && i + 1 < rem.len()
+                                && rem[i + 1].is_ascii_digit()))
+                    {
+                        i += 1;
+                    }
+                }
+            }
+            if !is_js {
+                while i < rem.len()
+                    && matches!(
+                        rem[i],
+                        b'u' | b'U' | b'l' | b'L' | b'f' | b'F' | b'd' | b'D' | b'm' | b'M'
+                    )
+                {
+                    i += 1;
+                }
+            }
+            Ok(i)
+        }
+        0x82 => {
+            if is_cs && (rem.starts_with(b"\"\"\"") || rem.starts_with(b"$\"\"\"")) {
+                let mut i = usize::from(rem[0] == b'$');
+                let mut q = 0usize;
+                while i < rem.len() && rem[i] == b'"' {
+                    q += 1;
+                    i += 1;
+                }
+                let closing = vec![b'"'; q];
+                while i + q <= rem.len() {
+                    if &rem[i..i + q] == closing.as_slice() {
+                        return Ok(i + q);
+                    }
+                    i += 1;
+                }
+                Err("UnterminatedCsRawStrAtPoolCursor".to_string())
+            } else if is_cs
+                && (rem.starts_with(b"@\"") || rem.starts_with(b"@$\"") || rem.starts_with(b"$@\""))
+            {
+                let mut i = if rem.starts_with(b"@\"") {
+                    2usize
+                } else {
+                    3usize
+                };
+                loop {
+                    if i >= rem.len() {
+                        return Err("UnterminatedCsVerbatimStrAtPoolCursor".to_string());
+                    }
+                    if rem[i] == b'"' {
+                        if i + 1 < rem.len() && rem[i + 1] == b'"' {
+                            i += 2;
+                        } else {
+                            return Ok(i + 1);
+                        }
+                    } else {
+                        i += 1;
+                    }
+                }
+            } else if is_cpp && rem.starts_with(b"R\"") {
+                let mut i = 2usize;
+                let dstart = i;
+                while i < rem.len() && !matches!(rem[i], b'(' | b'\n' | b'\r' | b' ') {
+                    i += 1;
+                }
+                if i >= rem.len() || rem[i] != b'(' {
+                    return Err("MalformedCppRawStrAtPoolCursor".to_string());
+                }
+                let delim = &rem[dstart..i];
+                i += 1;
+                let mut end_seq = Vec::with_capacity(delim.len() + 2);
+                end_seq.push(b')');
+                end_seq.extend_from_slice(delim);
+                end_seq.push(b'"');
+                while i + end_seq.len() <= rem.len() {
+                    if &rem[i..i + end_seq.len()] == end_seq.as_slice() {
+                        return Ok(i + end_seq.len());
+                    }
+                    i += 1;
+                }
+                Err("UnterminatedCppRawStrAtPoolCursor".to_string())
+            } else if matches!(b0, b'"' | b'\'') || (is_js && b0 == b'`') {
+                let q = b0;
+                let mut i = 1usize;
+                while i < rem.len() && rem[i] != q {
+                    if q != b'`' && (rem[i] == b'\n' || rem[i] == b'\r') {
+                        return Err("UnescapedNewlineInQuotedStrAtPoolCursor".to_string());
+                    }
+                    if rem[i] == b'\\' {
+                        if i + 1 >= rem.len() {
+                            return Err("UnterminatedQuotedStrAtPoolCursor".to_string());
+                        }
+                        if is_js && rem[i + 1] == b'\r' && i + 2 < rem.len() && rem[i + 2] == b'\n'
+                        {
+                            i += 3;
+                        } else {
+                            i += 2;
+                        }
+                    } else {
+                        i += 1;
+                    }
+                }
+                if i >= rem.len() {
+                    return Err("UnterminatedQuotedStrAtPoolCursor".to_string());
+                }
+                Ok(i + 1)
+            } else {
+                Err("Bjr1StrPoolRefNonStringAtCursor".to_string())
+            }
+        }
+        _ => Err("InvalidPoolRefOpcode".to_string()),
+    }
+}
+
+fn scan_maximal_source_token_len(rem: &[u8], expected_target: &str) -> Result<usize, String> {
+    if rem.is_empty()
+        || rem[0].is_ascii_whitespace()
+        || rem.starts_with(b"//")
+        || rem.starts_with(b"/*")
+    {
+        return Err("Bjr1RawFramedContainsTriviaOrEmpty".to_string());
+    }
+    let b0 = rem[0];
+    let is_js = matches!(expected_target, "cpp20" | "csharp13");
+    if let Ok(n) = scan_expected_pool_token_len(rem, 0x82, expected_target) {
+        return Ok(n);
+    }
+    if b0.is_ascii_digit() {
+        return scan_expected_pool_token_len(rem, 0x81, expected_target);
+    }
+    if b0.is_ascii_alphabetic() || b0 == b'_' || (is_js && b0 == b'$') {
+        return scan_expected_pool_token_len(rem, 0x80, expected_target);
+    }
+    if is_js {
+        if rem.len() >= 3 && matches!(&rem[..3], b"===" | b"!==" | b">>>") {
+            return Ok(3);
+        }
+        if rem.len() >= 2
+            && matches!(
+                &rem[..2],
+                b"=>" | b"==" | b"!=" | b"<=" | b">=" | b"&&" | b"||" | b"<<" | b">>"
+            )
+        {
+            return Ok(2);
+        }
+    } else if rem.len() >= 2
+        && matches!(
+            &rem[..2],
+            b"::" | b"->" | b"=>" | b"==" | b"!=" | b"<=" | b">=" | b"&&" | b"||" | b"<<" | b">>"
+        )
+    {
+        return Ok(2);
+    }
+    if b0 < 0x80 {
+        return Ok(1);
+    }
+    let s = std::str::from_utf8(rem).map_err(|_| "Bjr1InvalidUtf8AtTokenCursor".to_string())?;
+    Ok(s.chars().next().map_or(1, char::len_utf8))
+}
+
+fn tokenize_live_code_atoms(code_only: &str) -> Vec<&str> {
+    let bytes = code_only.as_bytes();
+    let n = bytes.len();
+    let mut i = 0usize;
+    let mut toks = Vec::new();
+    while i < n {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$' {
+            let start = i;
+            i += 1;
+            while i < n
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$')
+            {
+                i += 1;
+            }
+            toks.push(&code_only[start..i]);
+        } else if i + 1 < n && matches!(&bytes[i..i + 2], b"::" | b"<<" | b">>" | b"->") {
+            toks.push(&code_only[i..i + 2]);
+            i += 2;
+        } else {
+            let ch_len = code_only[i..].chars().next().map_or(1, char::len_utf8);
+            toks.push(&code_only[i..i + ch_len]);
+            i += ch_len;
+        }
+    }
+    toks
+}
+
+const CPP_HOST_IO_ATOMS: &[&str] = &[
+    "cout", "cerr", "clog", "wcout", "wcerr", "wclog", "printf", "fprintf", "vprintf", "vfprintf",
+    "dprintf", "puts", "fputs", "putchar", "putc", "fputc", "fwrite", "perror", "write", "syscall",
+    "stdout", "stderr", "fopen", "ofstream", "fstream",
+];
+
+fn cpp_tokens_use_host_io(toks: &[&str]) -> Result<bool, String> {
+    for (idx, &t) in toks.iter().enumerate() {
+        if t == "using" && toks.get(idx + 1) == Some(&"namespace") {
+            return Err(
+                "CppUsingNamespaceDirectiveForbidden: `using namespace` refused".to_string(),
+            );
+        }
+        if t == "namespace" && toks.get(idx + 2) == Some(&"=") {
+            return Err("CppNamespaceAliasForbidden: `namespace <alias> =` refused".to_string());
+        }
+        if CPP_HOST_IO_ATOMS.contains(&t) {
+            let prev = if idx > 0 { toks[idx - 1] } else { "" };
+            if prev != "." && prev != "->" {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn cs_tokens_use_host_io(toks: &[&str]) -> Result<bool, String> {
+    for (idx, &t) in toks.iter().enumerate() {
+        if t == "using" && toks.get(idx + 1) == Some(&"static") {
+            return Err("CsharpUsingStaticDirectiveForbidden: `using static` refused".to_string());
+        }
+        if t == "using" && toks.get(idx + 2) == Some(&"=") {
+            return Err("CsharpUsingAliasForbidden: `using <Alias> =` refused".to_string());
+        }
+        let prev = if idx > 0 { toks[idx - 1] } else { "" };
+        // `[R39-B-HIGH-01]`: All emitted C# record fields are `f_<sanitized>`, never `.Console`,
+        // so EVERY `Console` token (including `System.Console` and `global::System.Console`) is host I/O!
+        if t == "Console" {
+            return Ok(true);
+        }
+        if (t == "IO" && prev == ".")
+            || matches!(
+                t,
+                "StreamWriter"
+                    | "FileStream"
+                    | "File"
+                    | "Directory"
+                    | "Environment"
+                    | "Process"
+                    | "Diagnostics"
+            )
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn js_tokens_use_console_log(toks: &[&str]) -> bool {
+    for (idx, &t) in toks.iter().enumerate() {
+        let prev = if idx > 0 { toks[idx - 1] } else { "" };
+        if t == "console"
+            && prev != "."
+            && toks.get(idx + 1) == Some(&".")
+            && toks.get(idx + 2) == Some(&"log")
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn excise_one_span_returning_body<'a>(
+    code_only: &'a str,
+    fn_open: &str,
+    expected_depth: usize,
+) -> (String, Option<&'a str>) {
+    if let Some((start, end, body)) =
+        extract_live_fn_span_and_body_at_depth(code_only, fn_open, expected_depth)
+    {
+        let mut out = String::with_capacity(code_only.len());
+        out.push_str(&code_only[..start]);
+        out.push(' ');
+        out.push_str(&code_only[end..]);
+        (out, Some(body))
+    } else {
+        (code_only.to_string(), None)
+    }
+}
+
+fn excise_cpp_runtime_and_entry_io(code_only: &str) -> Result<String, String> {
+    let (s1, main_body_opt) = excise_one_span_returning_body(code_only, "int main()", 0);
+    if let Some(mb) = main_body_opt {
+        let mtoks = tokenize_live_code_atoms(mb);
+        let mut cout_cnt = 0usize;
+        for (idx, &t) in mtoks.iter().enumerate() {
+            let prev = if idx > 0 { mtoks[idx - 1] } else { "" };
+            if CPP_HOST_IO_ATOMS.contains(&t) && prev != "." && prev != "->" {
+                if t == "cout" && prev == "::" && idx >= 2 && mtoks[idx - 2] == "std" {
+                    cout_cnt += 1;
+                } else {
+                    return Err(format!(
+                        "CppUnauthorizedHostIoInEntryMain: `{t}` inside `int main()` refused"
+                    ));
+                }
+            }
+        }
+        if cout_cnt > 1 {
+            return Err("CppMultipleCoutInEntryMainForbidden".to_string());
+        }
+    }
+    let (s2, ag_opt) = excise_one_span_returning_body(&s1, "static inline T js_arr_get(", 0);
+    let (s3, as_opt) = excise_one_span_returning_body(&s2, "static inline void js_arr_set(", 0);
+    for rb in [ag_opt, as_opt].into_iter().flatten() {
+        let rtoks = tokenize_live_code_atoms(rb);
+        let mut cerr_cnt = 0usize;
+        for (idx, &t) in rtoks.iter().enumerate() {
+            let prev = if idx > 0 { rtoks[idx - 1] } else { "" };
+            if CPP_HOST_IO_ATOMS.contains(&t) && prev != "." && prev != "->" {
+                if t == "cerr" && prev == "::" && idx >= 2 && rtoks[idx - 2] == "std" {
+                    cerr_cnt += 1;
+                } else {
+                    return Err(format!(
+                        "CppUnauthorizedHostIoInRuntimeTrap: `{t}` inside runtime bounds helper refused"
+                    ));
+                }
+            }
+        }
+        if cerr_cnt > 2 {
+            return Err("CppExcessiveCerrInRuntimeTrapForbidden".to_string());
+        }
+    }
+    Ok(s3)
+}
+
+fn excise_cs_runtime_and_entry_io(code_only: &str) -> Result<String, String> {
+    let (s1, main_body_opt) =
+        excise_one_span_returning_body(code_only, "public static int Main()", 1);
+    if let Some(mb) = main_body_opt {
+        let mtoks = tokenize_live_code_atoms(mb);
+        let mut console_cnt = 0usize;
+        for (idx, &t) in mtoks.iter().enumerate() {
+            let prev = if idx > 0 { mtoks[idx - 1] } else { "" };
+            if t == "Console" {
+                if mtoks.get(idx + 1) == Some(&".") && mtoks.get(idx + 2) == Some(&"WriteLine") {
+                    console_cnt += 1;
+                } else {
+                    return Err(
+                        "CsharpUnauthorizedConsoleCallInEntryMain: non-WriteLine `Console` in `Main()` refused"
+                            .to_string(),
+                    );
+                }
+            } else if (t == "IO" && prev == ".")
+                || matches!(
+                    t,
+                    "StreamWriter"
+                        | "FileStream"
+                        | "File"
+                        | "Directory"
+                        | "Environment"
+                        | "Process"
+                        | "Diagnostics"
+                )
+            {
+                return Err("CsharpUnauthorizedSystemIoInEntryMain".to_string());
+            }
+        }
+        if console_cnt > 1 {
+            return Err("CsharpMultipleWriteLineInEntryMainForbidden".to_string());
+        }
+    }
+    let (s2, ag_opt) = excise_one_span_returning_body(&s1, "public static T ArrGet<T>(", 1);
+    let (s3, as_opt) = excise_one_span_returning_body(&s2, "public static void ArrSet<T>(", 1);
+    for rb in [ag_opt, as_opt].into_iter().flatten() {
+        let rtoks = tokenize_live_code_atoms(rb);
+        let mut err_cnt = 0usize;
+        let mut exit_cnt = 0usize;
+        for (idx, &t) in rtoks.iter().enumerate() {
+            let prev = if idx > 0 { rtoks[idx - 1] } else { "" };
+            if t == "Console" {
+                if m_eq_err_writeline(&rtoks, idx) {
+                    err_cnt += 1;
+                } else {
+                    return Err(
+                        "CsharpUnauthorizedConsoleInRuntimeTrap: only `Console.Error.WriteLine` allowed in `ArrGet`/`ArrSet`"
+                            .to_string(),
+                    );
+                }
+            } else if t == "Environment" {
+                if rtoks.get(idx + 1) == Some(&".") && rtoks.get(idx + 2) == Some(&"Exit") {
+                    exit_cnt += 1;
+                } else {
+                    return Err("CsharpUnauthorizedEnvironmentInRuntimeTrap".to_string());
+                }
+            } else if (t == "IO" && prev == ".")
+                || matches!(
+                    t,
+                    "StreamWriter"
+                        | "FileStream"
+                        | "File"
+                        | "Directory"
+                        | "Process"
+                        | "Diagnostics"
+                )
+            {
+                return Err("CsharpUnauthorizedSystemIoInRuntimeTrap".to_string());
+            }
+        }
+        if err_cnt > 2 || exit_cnt > 2 {
+            return Err("CsharpExcessiveErrorWriteLineInRuntimeTrap".to_string());
+        }
+    }
+    Ok(s3)
+}
+
+fn m_eq_err_writeline(toks: &[&str], idx: usize) -> bool {
+    toks.get(idx + 1) == Some(&".")
+        && toks.get(idx + 2) == Some(&"Error")
+        && toks.get(idx + 3) == Some(&".")
+        && toks.get(idx + 4) == Some(&"WriteLine")
+}
+
+/// Verify bidirectional 3-way host-print (`host.console.log`) axiom accuracy against live JS, C++20, and C# 13 (`[R37-B-CRIT-03]`, `[R38-B-HIGH-01]`).
+pub fn verify_declared_axioms_against_live_code(
+    orig_js: &str,
+    cpp_live_body: &str,
+    cs_live_body: &str,
+    cpp_axioms: &[String],
+    cs_axioms: &[String],
+) -> Result<(), String> {
+    if cpp_axioms != cs_axioms {
+        return Err(format!(
+            "CrossTargetDeclaredAxiomsMismatch: cpp={cpp_axioms:?} != cs={cs_axioms:?}"
+        ));
+    }
+    let js_code = mask_non_live_code_to_spaces(orig_js, SourceLang::Js);
+    let cpp_code = mask_non_live_code_to_spaces(cpp_live_body, SourceLang::Cpp20);
+    let cs_code = mask_non_live_code_to_spaces(cs_live_body, SourceLang::CSharp13);
+    let cpp_no_main = excise_cpp_runtime_and_entry_io(&cpp_code)?;
+    let cs_no_main = excise_cs_runtime_and_entry_io(&cs_code)?;
+    let js_uses_print = js_tokens_use_console_log(&tokenize_live_code_atoms(&js_code));
+    let cpp_uses_print = cpp_tokens_use_host_io(&tokenize_live_code_atoms(&cpp_no_main))?;
+    let cs_uses_print = cs_tokens_use_host_io(&tokenize_live_code_atoms(&cs_no_main))?;
+    if cpp_uses_print != cs_uses_print || (cpp_uses_print && !js_uses_print) {
+        return Err(format!(
+            "CrossTargetHostIoParityMismatch: js={js_uses_print}, cpp={cpp_uses_print}, cs={cs_uses_print}"
+        ));
+    }
+    let expected: &[&str] = if cpp_uses_print {
+        &["host.console.log"]
+    } else {
+        &[]
+    };
+    let actual_strs: Vec<&str> = cpp_axioms.iter().map(String::as_str).collect();
+    if actual_strs.as_slice() != expected {
+        return Err(format!(
+            "DeclaredAxiomsBodyMismatch: footer declared {cpp_axioms:?}, but live target I/O requires {expected:?}"
+        ));
+    }
+    Ok(())
+}
+
+/// Verify 4-way `declared_axioms` accuracy on target-origin coupled JS (`origin-cpp20` & `origin-csharp13`).
+pub fn verify_target_origin_declared_axioms(
+    orig_cpp_body: &str,
+    orig_cs_body: &str,
+    js_from_cpp_live: &str,
+    js_from_cs_live: &str,
+    cpp_axioms: &[String],
+    cs_axioms: &[String],
+) -> Result<(), String> {
+    if cpp_axioms != cs_axioms {
+        return Err(format!(
+            "TargetOriginDeclaredAxiomsMismatch: origin-cpp20={cpp_axioms:?} != origin-csharp13={cs_axioms:?}"
+        ));
+    }
+    let cpp_code = mask_non_live_code_to_spaces(orig_cpp_body, SourceLang::Cpp20);
+    let cs_code = mask_non_live_code_to_spaces(orig_cs_body, SourceLang::CSharp13);
+    let cpp_no_main = excise_cpp_runtime_and_entry_io(&cpp_code)?;
+    let cs_no_main = excise_cs_runtime_and_entry_io(&cs_code)?;
+    let cpp_uses_print = cpp_tokens_use_host_io(&tokenize_live_code_atoms(&cpp_no_main))?;
+    let cs_uses_print = cs_tokens_use_host_io(&tokenize_live_code_atoms(&cs_no_main))?;
+    let js_cpp_code = mask_non_live_code_to_spaces(js_from_cpp_live, SourceLang::Js);
+    let js_cs_code = mask_non_live_code_to_spaces(js_from_cs_live, SourceLang::Js);
+    let js_cpp_uses_print = js_tokens_use_console_log(&tokenize_live_code_atoms(&js_cpp_code));
+    let js_cs_uses_print = js_tokens_use_console_log(&tokenize_live_code_atoms(&js_cs_code));
+    if !(cpp_uses_print == cs_uses_print
+        && cpp_uses_print == js_cpp_uses_print
+        && js_cpp_uses_print == js_cs_uses_print)
+    {
+        return Err(format!(
+            "TargetOriginHostIoParityMismatch: cpp={cpp_uses_print}, cs={cs_uses_print}, js_cpp={js_cpp_uses_print}, js_cs={js_cs_uses_print}"
+        ));
+    }
+    let expected: &[&str] = if js_cpp_uses_print {
+        &["host.console.log"]
+    } else {
+        &[]
+    };
+    let actual_strs: Vec<&str> = cpp_axioms.iter().map(String::as_str).collect();
+    if actual_strs.as_slice() != expected {
+        return Err(format!(
+            "TargetOriginDeclaredAxiomsBodyMismatch: footer declared {cpp_axioms:?}, live code requires {expected:?}"
+        ));
+    }
+    Ok(())
 }
 
 /// Independently audit a `BJR1` `compact.rt` binary payload + verify its `RoundtripSealInputs` SHA-256.
@@ -2476,38 +3317,91 @@ pub fn verify_compact_payload_and_seal(
     let (tok_count, rest) = decode_compact_u32(cur, skip_canonical_varint_fault)?;
     cur = rest;
 
+    let enforce_partition = !skip_seal_fault && !skip_eol_bom_fault;
     let mut mir_pool_ref_tokens = 0usize;
-    let mut js_search_cursor = 0usize;
+    let mut src_cursor = 0usize;
+    let mut pool_bindings: std::collections::BTreeMap<(u8, u32), Vec<u8>> =
+        std::collections::BTreeMap::new();
     for _ in 0..tok_count {
-        cur = step_trivia_slice(cur, skip_canonical_varint_fault)?;
+        cur = step_and_verify_trivia_slice(
+            cur,
+            skip_canonical_varint_fault,
+            crlf_mode,
+            enforce_partition,
+            post_bom,
+            &mut src_cursor,
+        )?;
         let Some((&op, r)) = cur.split_first() else {
             return Err("TruncatedTokenOp".to_string());
         };
+        let max_tok_len = if enforce_partition {
+            scan_maximal_source_token_len(&post_bom[src_cursor..], expected_target)?
+        } else {
+            0usize
+        };
         cur = match op {
             0x01..=0x2F => {
-                js_search_cursor = js_search_cursor.saturating_add(1);
+                if enforce_partition {
+                    let kw = INDEPENDENT_CANONICAL_TOKEN_TABLE[(op - 1) as usize];
+                    if kw.len() != max_tok_len
+                        || src_cursor + kw.len() > post_bom.len()
+                        || &post_bom[src_cursor..src_cursor + kw.len()] != kw
+                    {
+                        return Err("Bjr1CanonicalKeywordMismatchAgainstSource".to_string());
+                    }
+                    src_cursor += kw.len();
+                }
                 r
             }
             0x80..=0x82 => {
                 mir_pool_ref_tokens += 1;
-                js_search_cursor = js_search_cursor.saturating_add(1);
-                let (_, r2) = decode_compact_u32(r, skip_canonical_varint_fault)?;
+                let (pool_idx, r2) = decode_compact_u32(r, skip_canonical_varint_fault)?;
+                if enforce_partition {
+                    let max_pool_bound = orig_js_bytes.len().saturating_add(env.live_body.len());
+                    if (pool_idx as usize) > max_pool_bound {
+                        return Err(format!(
+                            "Bjr1PoolIndexOutOfLiveBounds: pool_idx={pool_idx} exceeds source+live bound={max_pool_bound} bytes",
+                        ));
+                    }
+                    let tlen =
+                        scan_expected_pool_token_len(&post_bom[src_cursor..], op, expected_target)?;
+                    if tlen != max_tok_len {
+                        return Err("Bjr1PoolTokenNotMaximalMunch".to_string());
+                    }
+                    let tok_slice = &post_bom[src_cursor..src_cursor + tlen];
+                    if let Some(prev) = pool_bindings.get(&(op, pool_idx)) {
+                        if prev.as_slice() != tok_slice {
+                            return Err("Bjr1InconsistentPoolIndexBinding".to_string());
+                        }
+                    } else {
+                        pool_bindings.insert((op, pool_idx), tok_slice.to_vec());
+                    }
+                    src_cursor += tlen;
+                }
                 r2
             }
             0x90 => {
                 let (raw_tok, r2) = decode_framed_bytes(r, skip_canonical_varint_fault)?;
-                if !skip_seal_fault {
-                    // Verify every `rawFramed` punctuation/operator slice occurs in order inside `post_bom`!
-                    if raw_tok.is_empty() || js_search_cursor + raw_tok.len() > post_bom.len() {
-                        return Err("Bjr1RawTokenOutOfBoundsAgainstOrigJs".to_string());
-                    }
-                    let Some(rel) = post_bom[js_search_cursor..]
-                        .windows(raw_tok.len())
-                        .position(|w| w == raw_tok)
-                    else {
+                if enforce_partition {
+                    if raw_tok.is_empty()
+                        || src_cursor + raw_tok.len() > post_bom.len()
+                        || &post_bom[src_cursor..src_cursor + raw_tok.len()] != raw_tok
+                    {
                         return Err("Bjr1RawTokenMismatchAgainstOrigJs".to_string());
-                    };
-                    js_search_cursor += rel + raw_tok.len();
+                    }
+                    if raw_tok.len() != max_tok_len {
+                        return Err(
+                            "Bjr1MultiOrSubTokenRawFramedForbidden: 0x90 must match exact maximal-munch token"
+                                .to_string(),
+                        );
+                    }
+                    if INDEPENDENT_CANONICAL_TOKEN_TABLE.contains(&raw_tok) {
+                        return Err(
+                            "Bjr1NonCanonicalRawFramedKeyword: canonical keyword/punctuator must use 0x01..=0x2F"
+                                .to_string(),
+                        );
+                    }
+                    src_cursor += raw_tok.len();
                 }
                 r2
             }
@@ -2515,13 +3409,44 @@ pub fn verify_compact_payload_and_seal(
         };
     }
 
-    // Trailing trivia frame + strict EOF
-    cur = step_trivia_slice(cur, skip_canonical_varint_fault)?;
+    // Trailing trivia frame + strict payload AND source EOF partition check (`[R36-B-CRIT-05]`)
+    cur = step_and_verify_trivia_slice(
+        cur,
+        skip_canonical_varint_fault,
+        crlf_mode,
+        enforce_partition,
+        post_bom,
+        &mut src_cursor,
+    )?;
     if !cur.is_empty() {
         return Err(format!(
             "TrailingUnconsumedPayloadBytes: {} extra bytes",
             cur.len()
         ));
+    }
+    if enforce_partition && src_cursor != post_bom.len() {
+        return Err(format!(
+            "Bjr1IncompleteSourcePartition: payload covered {src_cursor} of {} post-BOM bytes",
+            post_bom.len()
+        ));
+    }
+    if enforce_partition {
+        for pool_op in [0x80u8, 0x81u8, 0x82u8] {
+            let mut prev_slice: Option<&[u8]> = None;
+            for (&(bop, _), bslice) in &pool_bindings {
+                if bop == pool_op {
+                    if let Some(ps) = prev_slice {
+                        if ps >= bslice.as_slice() {
+                            return Err(
+                                "Bjr1NonMonotonicOrDuplicatePoolBinding: pool indices must strictly preserve BTreeSet lexicographic order"
+                                    .to_string(),
+                            );
+                        }
+                    }
+                    prev_slice = Some(bslice.as_slice());
+                }
+            }
+        }
     }
     if tok_count > 0 && mir_pool_ref_tokens == 0 {
         return Err(

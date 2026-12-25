@@ -1897,19 +1897,24 @@ fn classify_source_bytes_inner(
 
         if i + 1 < n && bytes[i] == b'/' && bytes[i + 1] == b'/' {
             while i < n {
-                // ISO C++20 Phase-2 `\\\r?\n` line continuation extends `//` single-line comments!
+                // ISO C++20 Phase-2 `\[ \t\x0B\x0C]*\r?\n` (WG21 P2223R2) line continuation extends `//` single-line comments!
                 if lang == SourceLang::Cpp20 && bytes[i] == b'\\' {
-                    if i + 1 < n && bytes[i + 1] == b'\n' {
-                        roles[i] = ByteRole::Comment;
-                        roles[i + 1] = ByteRole::Comment;
-                        i += 2;
+                    let mut k = i + 1;
+                    while k < n && matches!(bytes[k], b' ' | b'\t' | 0x0B | 0x0C) {
+                        k += 1;
+                    }
+                    if k < n && bytes[k] == b'\n' {
+                        for r in &mut roles[i..=k] {
+                            *r = ByteRole::Comment;
+                        }
+                        i = k + 1;
                         continue;
                     }
-                    if i + 2 < n && bytes[i + 1] == b'\r' && bytes[i + 2] == b'\n' {
-                        roles[i] = ByteRole::Comment;
-                        roles[i + 1] = ByteRole::Comment;
-                        roles[i + 2] = ByteRole::Comment;
-                        i += 3;
+                    if k + 1 < n && bytes[k] == b'\r' && bytes[k + 1] == b'\n' {
+                        for r in &mut roles[i..=k + 1] {
+                            *r = ByteRole::Comment;
+                        }
+                        i = k + 2;
                         continue;
                     }
                 }
@@ -3429,14 +3434,18 @@ fn classify_source_bytes_inner(
             continue;
         }
 
-        // C++20 raw string literal `[L|u|U|u8]R"delim(...)delim"` (strictly token-bounded AND Phase-2 `\\\r?\n` splice-aware!)
+        // C++20 raw string literal `[L|u|U|u8]R"delim(...)delim"` (strictly token-bounded AND WG21 P2223R2 Phase-2 `\[ \t\x0B\x0C]*\r?\n` splice-aware!)
         if lang == SourceLang::Cpp20 && bytes[i] == b'R' {
             let skip_cpp_splices = |mut p: usize| -> usize {
                 while p + 1 < n && bytes[p] == b'\\' {
-                    if bytes[p + 1] == b'\n' {
-                        p += 2;
-                    } else if p + 2 < n && bytes[p + 1] == b'\r' && bytes[p + 2] == b'\n' {
-                        p += 3;
+                    let mut ws = p + 1;
+                    while ws < n && matches!(bytes[ws], b' ' | b'\t' | 0x0B | 0x0C) {
+                        ws += 1;
+                    }
+                    if ws < n && bytes[ws] == b'\n' {
+                        p = ws + 1;
+                    } else if ws + 1 < n && bytes[ws] == b'\r' && bytes[ws + 1] == b'\n' {
+                        p = ws + 2;
                     } else {
                         break;
                     }
@@ -5496,6 +5505,25 @@ fn classify_source_bytes_inner(
                         i += 1;
                         break;
                     }
+                    if lang == SourceLang::Cpp20 {
+                        let mut ws = i + 1;
+                        while ws < n && matches!(bytes[ws], b' ' | b'\t' | 0x0B | 0x0C) {
+                            ws += 1;
+                        }
+                        if ws < n && bytes[ws] == b'\n' {
+                            for r in &mut roles[i..=ws] {
+                                *r = ByteRole::Literal;
+                            }
+                            i = ws + 1;
+                            continue;
+                        } else if ws + 1 < n && bytes[ws] == b'\r' && bytes[ws + 1] == b'\n' {
+                            for r in &mut roles[i..=ws + 1] {
+                                *r = ByteRole::Literal;
+                            }
+                            i = ws + 2;
+                            continue;
+                        }
+                    }
                     if i + 2 < n && bytes[i + 1] == b'\r' && bytes[i + 2] == b'\n' {
                         roles[i + 1] = ByteRole::Literal;
                         roles[i + 2] = ByteRole::Literal;
@@ -5932,10 +5960,24 @@ pub struct InvisibleAuditOutcome {
 }
 
 /// Audit `src` under Rattle/AnTT's `invisible-characters` rules.
+/// Audit `src` for BOM, bare CR, line splices, bidi/zero-width/PUA characters, and non-ASCII live code.
 pub fn audit_invisible_characters(
     label: &str,
     src: &str,
     roles: &[ByteRole],
+    disable_gate_fault: bool,
+) -> InvisibleAuditOutcome {
+    audit_invisible_characters_for_lang(label, src, roles, SourceLang::Cpp20, disable_gate_fault)
+}
+
+/// Language-aware invisible-character & physical line-splice audit (`[R38-A-MED-02]`):
+/// C++20/C# 13 forbid physical `\\\n` / `\\\r\n` across all contexts (C++20 Phase-2 splicing),
+/// whereas ECMA-262 JS permits `\\\n` / `\\\r\n` inside `StringLiteral` (`LineContinuation`) and `Comment`.
+pub fn audit_invisible_characters_for_lang(
+    label: &str,
+    src: &str,
+    roles: &[ByteRole],
+    lang: SourceLang,
     disable_gate_fault: bool,
 ) -> InvisibleAuditOutcome {
     let has_initial_bom = src.as_bytes().starts_with(&[0xEF, 0xBB, 0xBF]);
@@ -5989,19 +6031,39 @@ pub fn audit_invisible_characters(
             });
             continue;
         }
-        if ch == '\\'
-            && (src.as_bytes().get(byte_idx + 1).copied() == Some(b'\n')
-                || (src.as_bytes().get(byte_idx + 1).copied() == Some(b'\r')
-                    && src.as_bytes().get(byte_idx + 2).copied() == Some(b'\n')))
-        {
+        let js_benign_line_cont =
+            lang == SourceLang::Js && matches!(role, ByteRole::Literal | ByteRole::Comment);
+        if ch == '\\' && role == ByteRole::LiveCode {
             violations.push(InvisibleViolation {
                 line_no,
                 codepoint: 0x5C,
-                in_live_code: role == ByteRole::LiveCode,
+                in_live_code: true,
                 detail: format!(
-                    "{label}:{line_no}: physical backslash-newline line splicing is forbidden"
+                    "{label}:{line_no}: backslash escape/splice in live code (`\\uXXXX` / `\\\\\\n`) is forbidden"
                 ),
             });
+            continue;
+        }
+        if !js_benign_line_cont && ch == '\\' {
+            let sb = src.as_bytes();
+            let mut k = byte_idx + 1;
+            if lang == SourceLang::Cpp20 {
+                while k < sb.len() && matches!(sb[k], b' ' | b'\t' | 0x0B | 0x0C) {
+                    k += 1;
+                }
+            }
+            if sb.get(k).copied() == Some(b'\n')
+                || (sb.get(k).copied() == Some(b'\r') && sb.get(k + 1).copied() == Some(b'\n'))
+            {
+                violations.push(InvisibleViolation {
+                    line_no,
+                    codepoint: 0x5C,
+                    in_live_code: role == ByteRole::LiveCode,
+                    detail: format!(
+                        "{label}:{line_no}: physical backslash-newline line splicing is forbidden"
+                    ),
+                });
+            }
         }
         if matches!(u, 0..=0x08 | 0x0B | 0x0C | 0x0E..=0x1F | 0x7F) && role == ByteRole::LiveCode {
             violations.push(InvisibleViolation {

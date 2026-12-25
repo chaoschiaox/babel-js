@@ -642,8 +642,38 @@ fn lex_target_lossless_cst(
 
         let tok_start = i;
         let b = body[i];
-        if is_csharp && b == b'@' && i + 1 < n && body[i + 1] == b'"' {
-            i += 2;
+        // C# 13 raw string `"""..."""` or `$"""..."""` (`[R36-A-CRIT-02]` Witness D)
+        if is_csharp
+            && ((b == b'"' && body[i..].starts_with(b"\"\"\""))
+                || (b == b'$' && body[i..].starts_with(b"$\"\"\"")))
+        {
+            let mut quotes = 0usize;
+            if b == b'$' {
+                i += 1;
+            }
+            while i < n && body[i] == b'"' {
+                quotes += 1;
+                i += 1;
+            }
+            let closing = vec![b'"'; quotes];
+            let mut closed = false;
+            while i + quotes <= n {
+                if &body[i..i + quotes] == closing.as_slice() {
+                    i += quotes;
+                    closed = true;
+                    break;
+                }
+                i += 1;
+            }
+            if !closed {
+                return Err("UnterminatedRawString in C# CST lexer".to_string());
+            }
+        } else if is_csharp
+            && ((b == b'@' && i + 1 < n && body[i + 1] == b'"')
+                || (b == b'@' && body[i..].starts_with(b"@$\""))
+                || (b == b'$' && body[i..].starts_with(b"$@\"")))
+        {
+            i += if body[i..].starts_with(b"@\"") { 2 } else { 3 };
             loop {
                 if i >= n {
                     return Err("UnterminatedVerbatimString in C# CST lexer".to_string());
@@ -658,6 +688,39 @@ fn lex_target_lossless_cst(
                 } else {
                     i += 1;
                 }
+            }
+        } else if !is_csharp && b == b'R' && i + 1 < n && body[i + 1] == b'"' {
+            // C++20 raw string literal `R"delim(...)delim"` (`[R36-A-CRIT-02]` Witness D)
+            i += 2;
+            let delim_start = i;
+            while i < n
+                && body[i] != b'('
+                && body[i] != b'\n'
+                && body[i] != b'\r'
+                && body[i] != b' '
+            {
+                i += 1;
+            }
+            if i >= n || body[i] != b'(' {
+                return Err("MalformedCppRawStringDelimiter in C++20 CST lexer".to_string());
+            }
+            let delim = &body[delim_start..i];
+            i += 1;
+            let mut end_seq = Vec::with_capacity(delim.len() + 2);
+            end_seq.push(b')');
+            end_seq.extend_from_slice(delim);
+            end_seq.push(b'"');
+            let mut closed = false;
+            while i + end_seq.len() <= n {
+                if &body[i..i + end_seq.len()] == end_seq.as_slice() {
+                    i += end_seq.len();
+                    closed = true;
+                    break;
+                }
+                i += 1;
+            }
+            if !closed {
+                return Err("UnterminatedCppRawString in C++20 CST lexer".to_string());
             }
         } else if b == b'"' || b == b'\'' {
             let quote = b;
@@ -682,25 +745,62 @@ fn lex_target_lossless_cst(
             }
             i += 1;
         } else if b.is_ascii_digit() {
-            while i < n && body[i].is_ascii_digit() {
-                i += 1;
-            }
-            if i + 1 < n && body[i] == b'.' && body[i + 1].is_ascii_digit() {
-                i += 1;
-                while i < n && body[i].is_ascii_digit() {
+            // Support C++20 `'digit` separators (`1'000.0`, `0xFF'FF`) (`[R36-A-CRIT-02]` Witness D)
+            if b == b'0' && i + 1 < n && matches!(body[i + 1], b'x' | b'X' | b'b' | b'B') {
+                i += 2;
+                while i < n
+                    && (body[i].is_ascii_hexdigit()
+                        || (!is_csharp
+                            && body[i] == b'\''
+                            && i + 1 < n
+                            && body[i + 1].is_ascii_hexdigit()))
+                {
                     i += 1;
                 }
-            }
-            if i < n && (body[i] == b'e' || body[i] == b'E') {
-                i += 1;
-                if i < n && (body[i] == b'+' || body[i] == b'-') {
+            } else {
+                while i < n
+                    && (body[i].is_ascii_digit()
+                        || (!is_csharp
+                            && body[i] == b'\''
+                            && i + 1 < n
+                            && body[i + 1].is_ascii_digit()))
+                {
                     i += 1;
                 }
-                while i < n && body[i].is_ascii_digit() {
+                if i + 1 < n && body[i] == b'.' && body[i + 1].is_ascii_digit() {
                     i += 1;
+                    while i < n
+                        && (body[i].is_ascii_digit()
+                            || (!is_csharp
+                                && body[i] == b'\''
+                                && i + 1 < n
+                                && body[i + 1].is_ascii_digit()))
+                    {
+                        i += 1;
+                    }
+                }
+                if i < n && (body[i] == b'e' || body[i] == b'E') {
+                    i += 1;
+                    if i < n && (body[i] == b'+' || body[i] == b'-') {
+                        i += 1;
+                    }
+                    while i < n
+                        && (body[i].is_ascii_digit()
+                            || (!is_csharp
+                                && body[i] == b'\''
+                                && i + 1 < n
+                                && body[i + 1].is_ascii_digit()))
+                    {
+                        i += 1;
+                    }
                 }
             }
-            while i < n && matches!(body[i], b'u' | b'U' | b'l' | b'L' | b'f' | b'F') {
+            while i < n
+                && matches!(
+                    body[i],
+                    b'u' | b'U' | b'l' | b'L' | b'f' | b'F' | b'd' | b'D' | b'm' | b'M'
+                )
+            {
                 i += 1;
             }
         } else if b.is_ascii_alphabetic() || b == b'_' {
@@ -2785,30 +2885,80 @@ fn stmt_has_host_print(s: &MirStmt) -> bool {
 }
 
 fn strip_cpp_synthetic_fn_trailer<'a>(body_src: &'a str, ret_ty: &MirType) -> &'a str {
-    let suffix = match ret_ty {
-        MirType::Num => "    return 0.0;\n",
-        MirType::Bool => "    return false;\n",
-        MirType::Str => "    return std::string();\n",
+    let expected_stmt = match ret_ty {
+        MirType::Num => "return 0.0;",
+        MirType::Bool => "return false;",
+        MirType::Str => "return std::string();",
         MirType::Unit => return body_src,
-        _ => "    return {};\n",
+        _ => "return {};",
     };
-    body_src.strip_suffix(suffix).unwrap_or(body_src)
+    let trimmed_end = body_src.trim_end();
+    if let Some(nl_pos) = trimmed_end.rfind('\n') {
+        if trimmed_end[nl_pos + 1..].trim() == expected_stmt {
+            return &trimmed_end[..nl_pos + 1];
+        }
+    } else if trimmed_end.trim() == expected_stmt {
+        return "";
+    }
+    body_src
 }
 
 fn strip_cs_synthetic_fn_trailer<'a>(body_src: &'a str, ret_ty: &MirType) -> &'a str {
-    let suffix = match ret_ty {
-        MirType::Num => "        return 0.0;\n    ",
-        MirType::Bool => "        return false;\n    ",
-        MirType::Str => "        return \"\";\n    ",
+    let expected_stmt = match ret_ty {
+        MirType::Num => "return 0.0;",
+        MirType::Bool => "return false;",
+        MirType::Str => "return \"\";",
         MirType::Unit => return body_src,
-        _ => "        return default!;\n    ",
+        _ => "return default!;",
     };
-    body_src.strip_suffix(suffix).unwrap_or(body_src)
+    let trimmed_end = body_src.trim_end();
+    if let Some(nl_pos) = trimmed_end.rfind('\n') {
+        if trimmed_end[nl_pos + 1..].trim() == expected_stmt {
+            return &trimmed_end[..nl_pos + 1];
+        }
+    } else if trimmed_end.trim() == expected_stmt {
+        return "";
+    }
+    body_src
 }
 
-// ----------------------------------------------------------------------------
-// 6A. Live C++20 -> `MirProgram` Decompiler (`parse_emitted_cpp_to_mir`)
-// ----------------------------------------------------------------------------
+fn split_record_member_items(inner: &str) -> Vec<String> {
+    let bytes = inner.as_bytes();
+    let mut items = Vec::new();
+    let mut pdepth = 0usize;
+    let mut bdepth = 0usize;
+    let mut start = 0usize;
+    for (idx, &ch) in bytes.iter().enumerate() {
+        match ch {
+            b'(' => pdepth += 1,
+            b')' => pdepth = pdepth.saturating_sub(1),
+            b'{' => bdepth += 1,
+            b'}' => {
+                bdepth = bdepth.saturating_sub(1);
+                if pdepth == 0 && bdepth == 0 {
+                    let seg = inner[start..=idx].trim();
+                    if !seg.is_empty() {
+                        items.push(seg.to_string());
+                    }
+                    start = idx + 1;
+                }
+            }
+            b';' if pdepth == 0 && bdepth == 0 => {
+                let seg = inner[start..=idx].trim();
+                if !seg.is_empty() {
+                    items.push(seg.to_string());
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = inner[start..].trim();
+    if !tail.is_empty() {
+        items.push(tail.to_string());
+    }
+    items
+}
 
 fn expected_cpp_type_str(ty: &MirType) -> String {
     match ty {
@@ -2960,7 +3110,17 @@ pub fn parse_emitted_cpp_to_mir(cpp_src: &str) -> Result<MirProgram, String> {
         .rfind("int main() {")
         .ok_or_else(|| "CppDecompileError: missing 'int main() {'".to_string())?;
     let expected_main_tail = "int main() {\n    double ret = fn_main();\n    std::cout << \"__RETURN__:\" << ((ret == 0.0 && std::signbit(ret)) ? std::string(\"-0\") : js_fmt_num(ret)) << \"\\n\";\n    return 0;\n}\n";
-    if &rest[main_idx..] != expected_main_tail {
+    let actual_main_lines: Vec<&str> = rest[main_idx..]
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let expected_main_lines: Vec<&str> = expected_main_tail
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    if actual_main_lines != expected_main_lines {
         return Err("CppDecompileError: tampered 'int main()' epilogue".to_string());
     }
 
@@ -3018,8 +3178,8 @@ pub fn parse_emitted_cpp_to_mir(cpp_src: &str) -> Result<MirProgram, String> {
                     let struct_inner = &body_section[abs_open + 1..abs_close];
                     let mut fields = Vec::new();
                     let mut ctor_lines = Vec::new();
-                    for line in struct_inner.lines() {
-                        let lt = line.trim();
+                    for item in split_record_member_items(struct_inner) {
+                        let lt = item.as_str();
                         if lt.is_empty() {
                             continue;
                         }
@@ -4975,20 +5135,11 @@ pub fn parse_emitted_csharp_to_mir(cs_src: &str) -> Result<MirProgram, String> {
         let abs_close = find_matching_delim(records_section, abs_open, b'{', b'}')?;
         let cls_inner = &records_section[abs_open + 1..abs_close];
         let mut fields = Vec::new();
-        let mut in_ctor = false;
         let mut ctor_header_line: Option<String> = None;
         let mut ctor_assigns = Vec::new();
-        for line in cls_inner.lines() {
-            let lt = line.trim();
+        for item in split_record_member_items(cls_inner) {
+            let lt = item.as_str();
             if lt.is_empty() {
-                continue;
-            }
-            if in_ctor {
-                if lt == "}" {
-                    in_ctor = false;
-                    continue;
-                }
-                ctor_assigns.push(lt.to_string());
                 continue;
             }
             if let Some(fdecl) = lt.strip_prefix("public ") {
@@ -4998,16 +5149,22 @@ pub fn parse_emitted_csharp_to_mir(cs_src: &str) -> Result<MirProgram, String> {
                             "DuplicateCsharpRecordCtor in Rec_{rec_san}: '{lt}'"
                         ));
                     }
-                    if !fdecl.starts_with(&format!("Rec_{rec_san}("))
-                        || !fdecl.ends_with('{')
-                        || fdecl.ends_with("{}")
-                    {
+                    let Some(open_b) = fdecl.find('{') else {
+                        return Err(format!(
+                            "NonCanonicalCsharpRecordCtorHeader in Rec_{rec_san}: '{lt}'"
+                        ));
+                    };
+                    if !fdecl.starts_with(&format!("Rec_{rec_san}(")) || !fdecl.ends_with('}') {
                         return Err(format!(
                             "NonCanonicalCsharpRecordCtorHeader in Rec_{rec_san}: '{lt}'"
                         ));
                     }
-                    ctor_header_line = Some(fdecl.to_string());
-                    in_ctor = true;
+                    let hdr_with_brace = format!("{} {{", fdecl[..open_b].trim_end());
+                    let inner_assigns = &fdecl[open_b + 1..fdecl.len() - 1];
+                    for a_seg in split_record_member_items(inner_assigns) {
+                        ctor_assigns.push(a_seg);
+                    }
+                    ctor_header_line = Some(hdr_with_brace);
                     continue;
                 }
                 let no_semi = fdecl
@@ -5023,9 +5180,6 @@ pub fn parse_emitted_csharp_to_mir(cs_src: &str) -> Result<MirProgram, String> {
                     "Unexpected non-public member inside C# class Rec_{rec_san}: '{lt}'"
                 ));
             }
-        }
-        if in_ctor {
-            return Err(format!("Unterminated C# constructor in Rec_{rec_san}"));
         }
         let Some(ctor_hdr) = ctor_header_line else {
             return Err(format!("MissingCsharpRecordCtor in Rec_{rec_san}"));
@@ -5097,7 +5251,17 @@ pub fn parse_emitted_csharp_to_mir(cs_src: &str) -> Result<MirProgram, String> {
     let main_pos = methods_section
         .rfind("public static int Main()")
         .ok_or_else(|| "CsharpDecompileError: missing Main()".to_string())?;
-    if methods_section[main_pos..].trim() != expected_main {
+    let actual_main_lines: Vec<&str> = methods_section[main_pos..]
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let expected_main_lines: Vec<&str> = expected_main
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    if actual_main_lines != expected_main_lines {
         return Err("CsharpDecompileError: tampered C# Main() epilogue".to_string());
     }
 
@@ -9465,13 +9629,171 @@ fn verify_paste_back_all_functions(
     Ok(())
 }
 
+fn strip_comments_preserving_code_lines(
+    lf_src: &str,
+    lang: babel_js_roundtrip_verify::invisible::SourceLang,
+) -> Result<String, String> {
+    use babel_js_roundtrip_verify::invisible::{classify_source_bytes_for_lang, ByteRole};
+    let roles = classify_source_bytes_for_lang(lf_src, lang);
+    let bytes = lf_src.as_bytes();
+    let is_word_byte = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut line_start = 0usize;
+    while line_start < bytes.len() {
+        let mut line_end = line_start;
+        while line_end < bytes.len() && bytes[line_end] != b'\n' {
+            line_end += 1;
+        }
+        let had_comment_or_ws_only = (line_start..line_end).all(|k| {
+            roles.get(k).copied() == Some(ByteRole::Comment) || bytes[k].is_ascii_whitespace()
+        });
+        let had_any_comment =
+            (line_start..line_end).any(|k| roles.get(k).copied() == Some(ByteRole::Comment));
+        if had_any_comment && had_comment_or_ws_only {
+            // Pure comment line (`// ...` or `/* ... */`): elide line completely!
+        } else if !had_any_comment {
+            out_lines.push(lf_src[line_start..line_end].to_string());
+        } else {
+            // `[R37-A-HIGH-01]`: Collapse comment spans cleanly without shifting indentation or
+            // introducing interior multi-spaces (`[[maybe_unused]] /* c */ double` -> `[[maybe_unused]] double`).
+            let mut line_buf: Vec<u8> = Vec::with_capacity(line_end - line_start);
+            let mut k = line_start;
+            while k < line_end {
+                if roles.get(k).copied() == Some(ByteRole::Comment) {
+                    while k < line_end && roles.get(k).copied() == Some(ByteRole::Comment) {
+                        k += 1;
+                    }
+                    // Skip horizontal whitespace immediately after the comment if the line already ends
+                    // in whitespace (prevents `/* c */ double` from turning into two spaces or leading pad!)
+                    let prev_is_ws_or_bol = line_buf.last().is_none_or(u8::is_ascii_whitespace);
+                    if prev_is_ws_or_bol {
+                        while k < line_end && bytes[k] == b' ' {
+                            k += 1;
+                        }
+                    } else if let (Some(&prev_b), Some(&next_b)) = (line_buf.last(), bytes.get(k)) {
+                        if !next_b.is_ascii_whitespace()
+                            && ((is_word_byte(prev_b) && is_word_byte(next_b))
+                                || matches!(
+                                    (prev_b, next_b),
+                                    (b'/', b'/')
+                                        | (b'/', b'*')
+                                        | (b'+', b'+')
+                                        | (b'-', b'-')
+                                        | (b'<', b'<')
+                                        | (b'>', b'>')
+                                        | (b':', b':')
+                                        | (b'=', b'=')
+                                ))
+                        {
+                            line_buf.push(b' ');
+                        }
+                    }
+                } else {
+                    line_buf.push(bytes[k]);
+                    k += 1;
+                }
+            }
+            while line_buf.last() == Some(&b' ') {
+                line_buf.pop();
+            }
+            let ls =
+                String::from_utf8(line_buf).map_err(|e| format!("TargetCommentStripUtf8: {e}"))?;
+            if !ls.trim().is_empty() {
+                out_lines.push(ls);
+            }
+        }
+        line_start = if line_end < bytes.len() {
+            line_end + 1
+        } else {
+            line_end
+        };
+    }
+    let mut joined = out_lines.join("\n");
+    if !joined.is_empty() {
+        joined.push('\n');
+    }
+    Ok(joined)
+}
+
+fn normalize_and_strip_all_target_comments_for_decompile(
+    raw_src: &str,
+    is_csharp: bool,
+) -> Result<String, String> {
+    use babel_js_roundtrip_verify::invisible::{
+        audit_invisible_characters_for_lang, classify_source_bytes_for_lang, SourceLang,
+    };
+    let lang = if is_csharp {
+        SourceLang::CSharp13
+    } else {
+        SourceLang::Cpp20
+    };
+    // 1. Audit invisible characters, bare CR, rogue preprocessor/splices, and strict Dyck on raw input first!
+    let raw_roles = classify_source_bytes_for_lang(raw_src, lang);
+    let inv =
+        audit_invisible_characters_for_lang("target_origin", raw_src, &raw_roles, lang, false);
+    if let Some(v) = inv.violations.first() {
+        return Err(format!("TargetOriginInvisibleViolation: {}", v.detail));
+    }
+    babel_js_roundtrip_verify::net_outline::verify_no_rogue_preprocessor_or_splice(
+        raw_src, &raw_roles, lang,
+    )?;
+    babel_js_roundtrip_verify::net_outline::verify_strict_dyck_balance(
+        "target_origin",
+        raw_src,
+        &raw_roles,
+        false,
+    )?;
+
+    // 2. Strip leading UTF-8 BOM (`\u{FEFF}`) and normalize CRLF -> LF, then strip all `Comment` spans
+    //    and match the canonical runtime header (`CPP_RUNTIME_PRELUDE` / `CSHARP_RUNTIME_HEADER`) line-by-line
+    //    modulo leading/trailing indentation!
+    let no_bom = raw_src.strip_prefix('\u{FEFF}').unwrap_or(raw_src);
+    let lf_norm = no_bom.replace("\r\n", "\n");
+    let stripped_src = strip_comments_preserving_code_lines(&lf_norm, lang)?;
+    let canon_header = if is_csharp {
+        CSHARP_RUNTIME_HEADER
+    } else {
+        CPP_RUNTIME_PRELUDE
+    };
+    let stripped_canon = strip_comments_preserving_code_lines(canon_header, lang)?;
+    let canon_lines: Vec<&str> = stripped_canon
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let src_non_empty: Vec<&str> = stripped_src
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    if src_non_empty.len() < canon_lines.len()
+        || !src_non_empty[..canon_lines.len()]
+            .iter()
+            .zip(&canon_lines)
+            .all(|(a, b)| {
+                a.split_whitespace().collect::<Vec<_>>() == b.split_whitespace().collect::<Vec<_>>()
+            })
+    {
+        return Err(
+            "UnexpectedLiveCodeBeforeRuntimeHeader: runtime prelude/header mismatch".to_string(),
+        );
+    }
+    let after_lines = &src_non_empty[canon_lines.len()..];
+    let after_joined = after_lines.join("\n");
+    let mut out = String::with_capacity(canon_header.len() + after_joined.len() + 2);
+    out.push_str(canon_header);
+    if !canon_header.ends_with('\n') && !after_joined.is_empty() {
+        out.push('\n');
+    }
+    out.push_str(&after_joined);
+    out.push('\n');
+    Ok(out)
+}
+
 /// Decompile a footer-less freestanding C++20 file directly into canonical Typed JS (`paste-back`),
 /// enforcing invisible-character hygiene, strict Dyck balance, static typechecking, fixed-point
 /// idempotence, and non-vacuous multi-seed semantic equivalence across `main` and helper functions!
 pub fn paste_back_cpp_to_js(cpp_src: &str) -> Result<String, String> {
-    use babel_js_roundtrip_verify::invisible::{
-        audit_invisible_characters, classify_source_bytes_for_lang, SourceLang,
-    };
+    use babel_js_roundtrip_verify::invisible::SourceLang;
     use babel_js_roundtrip_verify::net_outline::find_line_anchored_footer_positions_for_lang;
     if !find_line_anchored_footer_positions_for_lang(cpp_src, SourceLang::Cpp20).is_empty() {
         return Err(
@@ -9479,23 +9801,8 @@ pub fn paste_back_cpp_to_js(cpp_src: &str) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let roles = classify_source_bytes_for_lang(cpp_src, SourceLang::Cpp20);
-    let inv = audit_invisible_characters("paste_back.cpp", cpp_src, &roles, false);
-    if let Some(v) = inv.violations.first() {
-        return Err(format!("PasteBackInvisibleViolation(cpp): {}", v.detail));
-    }
-    babel_js_roundtrip_verify::net_outline::verify_no_rogue_preprocessor_or_splice(
-        cpp_src,
-        &roles,
-        SourceLang::Cpp20,
-    )?;
-    babel_js_roundtrip_verify::net_outline::verify_strict_dyck_balance(
-        "paste_back.cpp",
-        cpp_src,
-        &roles,
-        false,
-    )?;
-    let mir = parse_emitted_cpp_to_mir(cpp_src)?;
+    let decomp_cpp = normalize_and_strip_all_target_comments_for_decompile(cpp_src, false)?;
+    let mir = parse_emitted_cpp_to_mir(&decomp_cpp)?;
     let (canon_js, fn_name_map, _) = decompile_mir_to_canonical_js_with_maps(&mir)?;
     let parsed = parse_program(&canon_js)?;
     typecheck_program(&parsed)?;
@@ -9517,9 +9824,7 @@ pub fn paste_back_cpp_to_js(cpp_src: &str) -> Result<String, String> {
 /// enforcing invisible-character hygiene, strict Dyck balance, static typechecking, fixed-point
 /// idempotence, and non-vacuous multi-seed semantic equivalence across `main` and helper functions!
 pub fn paste_back_csharp_to_js(cs_src: &str) -> Result<String, String> {
-    use babel_js_roundtrip_verify::invisible::{
-        audit_invisible_characters, classify_source_bytes_for_lang, SourceLang,
-    };
+    use babel_js_roundtrip_verify::invisible::SourceLang;
     use babel_js_roundtrip_verify::net_outline::find_line_anchored_footer_positions_for_lang;
     if !find_line_anchored_footer_positions_for_lang(cs_src, SourceLang::CSharp13).is_empty() {
         return Err(
@@ -9527,23 +9832,8 @@ pub fn paste_back_csharp_to_js(cs_src: &str) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let roles = classify_source_bytes_for_lang(cs_src, SourceLang::CSharp13);
-    let inv = audit_invisible_characters("paste_back.cs", cs_src, &roles, false);
-    if let Some(v) = inv.violations.first() {
-        return Err(format!("PasteBackInvisibleViolation(cs): {}", v.detail));
-    }
-    babel_js_roundtrip_verify::net_outline::verify_no_rogue_preprocessor_or_splice(
-        cs_src,
-        &roles,
-        SourceLang::CSharp13,
-    )?;
-    babel_js_roundtrip_verify::net_outline::verify_strict_dyck_balance(
-        "paste_back.cs",
-        cs_src,
-        &roles,
-        false,
-    )?;
-    let mir = parse_emitted_csharp_to_mir(cs_src)?;
+    let decomp_cs = normalize_and_strip_all_target_comments_for_decompile(cs_src, true)?;
+    let mir = parse_emitted_csharp_to_mir(&decomp_cs)?;
     let (canon_js, fn_name_map, _) = decompile_mir_to_canonical_js_with_maps(&mir)?;
     let parsed = parse_program(&canon_js)?;
     typecheck_program(&parsed)?;
@@ -9561,63 +9851,6 @@ pub fn paste_back_csharp_to_js(cs_src: &str) -> Result<String, String> {
     Ok(canon_js)
 }
 
-fn strip_outer_target_trivia_for_decompile(
-    lf_no_bom: &str,
-    is_csharp: bool,
-) -> Result<String, String> {
-    use babel_js_roundtrip_verify::invisible::{
-        audit_invisible_characters, classify_source_bytes_for_lang, ByteRole, SourceLang,
-    };
-    let lang = if is_csharp {
-        SourceLang::CSharp13
-    } else {
-        SourceLang::Cpp20
-    };
-    let roles = classify_source_bytes_for_lang(lf_no_bom, lang);
-    let inv = audit_invisible_characters("target_origin", lf_no_bom, &roles, false);
-    if let Some(v) = inv.violations.first() {
-        return Err(format!("TargetOriginInvisibleViolation: {}", v.detail));
-    }
-    babel_js_roundtrip_verify::net_outline::verify_no_rogue_preprocessor_or_splice(
-        lf_no_bom, &roles, lang,
-    )?;
-    babel_js_roundtrip_verify::net_outline::verify_strict_dyck_balance(
-        "target_origin",
-        lf_no_bom,
-        &roles,
-        false,
-    )?;
-
-    let canonical_header = if is_csharp {
-        CSHARP_RUNTIME_HEADER
-    } else {
-        CPP_RUNTIME_PRELUDE
-    };
-    let max_lead = lf_no_bom.find(canonical_header).unwrap_or(0);
-    let bytes = lf_no_bom.as_bytes();
-    let mut start = 0usize;
-    while start < max_lead
-        && (roles.get(start).copied() == Some(ByteRole::Comment)
-            || bytes[start].is_ascii_whitespace())
-    {
-        start += 1;
-    }
-    if start != max_lead {
-        return Err("UnexpectedLiveCodeBeforeRuntimeHeader in target-origin source".to_string());
-    }
-    let mut end = bytes.len();
-    while end > start
-        && (roles.get(end - 1).copied() == Some(ByteRole::Comment)
-            || bytes[end - 1].is_ascii_whitespace())
-    {
-        end -= 1;
-    }
-    let mut trimmed = String::with_capacity((end - start) + 1);
-    trimmed.push_str(&lf_no_bom[start..end]);
-    trimmed.push('\n');
-    Ok(trimmed)
-}
-
 /// Convert ANY valid C++20 source (`cpp_bytes`: either `BJR1`-sealed `.cpp` OR native/footer-less
 /// `.cpp` with comments, CRLF, or UTF-8 BOM) into coupled Typed JS, hard-gated so reversing back to
 /// C++20 reproduces `cpp_bytes` **byte-for-byte (`[u8] == [u8]`)**!
@@ -9630,29 +9863,26 @@ pub fn convert_cpp_to_js_roundtrip(
 
     let cpp_utf8 =
         std::str::from_utf8(cpp_bytes).map_err(|e| format!("InvalidUtf8CppSource: {e}"))?;
-    if !find_line_anchored_footer_positions_for_lang(cpp_utf8, SourceLang::Cpp20).is_empty() {
-        let env = split_and_parse_footer(cpp_utf8)?;
-        let z3_for_tier = if env.opt_tier == "verified-opt" {
-            z3_path
+    let cpp_live_view: std::borrow::Cow<'_, str> =
+        if !find_line_anchored_footer_positions_for_lang(cpp_utf8, SourceLang::Cpp20).is_empty() {
+            // Validate `BJR1` seal & live-body re-emit lock unconditionally!
+            let env = split_and_parse_footer(cpp_utf8)?;
+            let js_bytes = reverse_cpp_to_js(cpp_utf8, z3_path)?;
+            // `[R36-B-CRIT-01]`: Only return unwrapped `js_bytes` when `reverse_js_to_cpp(&js_bytes, z3_path)`
+            // reproduces `cpp_bytes` byte-for-byte under the caller's `z3_path`; otherwise (e.g. `tier=baseline`
+            // input when `z3_path.is_some()`), wrap `cpp_bytes` losslessly in `BJC1` (`origin-cpp20`)!
+            if let Ok(re_cpp) = reverse_js_to_cpp(&js_bytes, z3_path) {
+                if re_cpp.as_slice() == cpp_bytes {
+                    return Ok(js_bytes);
+                }
+            }
+            std::borrow::Cow::Owned(env.live_body)
         } else {
-            None
+            std::borrow::Cow::Borrowed(cpp_utf8)
         };
-        let js_bytes = reverse_cpp_to_js(cpp_utf8, z3_path)?;
-        let re_cpp = convert_js_to_cpp_roundtrip(&js_bytes, z3_for_tier)?;
-        if re_cpp.as_bytes() != cpp_bytes {
-            return Err(format!(
-                "CppJsCppBjr1ByteIdentityGateFailed: orig_cpp={} bytes != re_cpp={} bytes",
-                cpp_bytes.len(),
-                re_cpp.len()
-            ));
-        }
-        return Ok(js_bytes);
-    }
 
     let cst = lex_target_lossless_cst(cpp_bytes, false)?;
-    let no_bom = cpp_utf8.strip_prefix('\u{FEFF}').unwrap_or(cpp_utf8);
-    let lf_norm = no_bom.replace("\r\n", "\n");
-    let decomp_view = strip_outer_target_trivia_for_decompile(&lf_norm, false)?;
+    let decomp_view = normalize_and_strip_all_target_comments_for_decompile(&cpp_live_view, false)?;
     let live_js = paste_back_cpp_to_js(&decomp_view)?;
 
     let parsed_js = parse_program(&live_js)?;
@@ -9744,9 +9974,15 @@ pub fn reverse_js_to_cpp(js_bytes: &[u8], z3_path: Option<&Path>) -> Result<Vec<
     }
     let cpp_utf8 =
         std::str::from_utf8(&cpp_bytes).map_err(|e| format!("InvalidUtf8RecoveredCpp: {e}"))?;
-    let no_bom = cpp_utf8.strip_prefix('\u{FEFF}').unwrap_or(cpp_utf8);
-    let lf_norm = no_bom.replace("\r\n", "\n");
-    let decomp_view = strip_outer_target_trivia_for_decompile(&lf_norm, false)?;
+    let cpp_live_view: std::borrow::Cow<'_, str> =
+        if !find_line_anchored_footer_positions_for_lang(cpp_utf8, SourceLang::Cpp20).is_empty() {
+            let inner_env = split_and_parse_footer(cpp_utf8)?;
+            let _ = reverse_cpp_to_js(cpp_utf8, z3_path)?;
+            std::borrow::Cow::Owned(inner_env.live_body)
+        } else {
+            std::borrow::Cow::Borrowed(cpp_utf8)
+        };
+    let decomp_view = normalize_and_strip_all_target_comments_for_decompile(&cpp_live_view, false)?;
     let re_live_js = paste_back_cpp_to_js(&decomp_view)?;
     if re_live_js != env.live_body {
         return Err(
@@ -9786,29 +10022,26 @@ pub fn convert_csharp_to_js_roundtrip(
 
     let cs_utf8 =
         std::str::from_utf8(cs_bytes).map_err(|e| format!("InvalidUtf8CsharpSource: {e}"))?;
-    if !find_line_anchored_footer_positions_for_lang(cs_utf8, SourceLang::CSharp13).is_empty() {
+    let cs_live_view: std::borrow::Cow<'_, str> = if !find_line_anchored_footer_positions_for_lang(
+        cs_utf8,
+        SourceLang::CSharp13,
+    )
+    .is_empty()
+    {
         let env = split_and_parse_footer(cs_utf8)?;
-        let z3_for_tier = if env.opt_tier == "verified-opt" {
-            z3_path
-        } else {
-            None
-        };
         let js_bytes = reverse_csharp_to_js(cs_utf8, z3_path)?;
-        let re_cs = convert_js_to_csharp_roundtrip(&js_bytes, z3_for_tier)?;
-        if re_cs.as_bytes() != cs_bytes {
-            return Err(format!(
-                "CsJsCsBjr1ByteIdentityGateFailed: orig_cs={} bytes != re_cs={} bytes",
-                cs_bytes.len(),
-                re_cs.len()
-            ));
+        if let Ok(re_cs) = reverse_js_to_csharp(&js_bytes, z3_path) {
+            if re_cs.as_slice() == cs_bytes {
+                return Ok(js_bytes);
+            }
         }
-        return Ok(js_bytes);
-    }
+        std::borrow::Cow::Owned(env.live_body)
+    } else {
+        std::borrow::Cow::Borrowed(cs_utf8)
+    };
 
     let cst = lex_target_lossless_cst(cs_bytes, true)?;
-    let no_bom = cs_utf8.strip_prefix('\u{FEFF}').unwrap_or(cs_utf8);
-    let lf_norm = no_bom.replace("\r\n", "\n");
-    let decomp_view = strip_outer_target_trivia_for_decompile(&lf_norm, true)?;
+    let decomp_view = normalize_and_strip_all_target_comments_for_decompile(&cs_live_view, true)?;
     let live_js = paste_back_csharp_to_js(&decomp_view)?;
 
     let parsed_js = parse_program(&live_js)?;
@@ -9900,9 +10133,19 @@ pub fn reverse_js_to_csharp(js_bytes: &[u8], z3_path: Option<&Path>) -> Result<V
     }
     let cs_utf8 =
         std::str::from_utf8(&cs_bytes).map_err(|e| format!("InvalidUtf8RecoveredCsharp: {e}"))?;
-    let no_bom = cs_utf8.strip_prefix('\u{FEFF}').unwrap_or(cs_utf8);
-    let lf_norm = no_bom.replace("\r\n", "\n");
-    let decomp_view = strip_outer_target_trivia_for_decompile(&lf_norm, true)?;
+    let cs_live_view: std::borrow::Cow<'_, str> = if !find_line_anchored_footer_positions_for_lang(
+        cs_utf8,
+        SourceLang::CSharp13,
+    )
+    .is_empty()
+    {
+        let inner_env = split_and_parse_footer(cs_utf8)?;
+        let _ = reverse_csharp_to_js(cs_utf8, z3_path)?;
+        std::borrow::Cow::Owned(inner_env.live_body)
+    } else {
+        std::borrow::Cow::Borrowed(cs_utf8)
+    };
+    let decomp_view = normalize_and_strip_all_target_comments_for_decompile(&cs_live_view, true)?;
     let re_live_js = paste_back_csharp_to_js(&decomp_view)?;
     if re_live_js != env.live_body {
         return Err(
@@ -15592,7 +15835,7 @@ mod tests {
         let spoof_box_js =
             "type Box = { x: number, y: number };\nfunction main(): number { return 42; }\n";
         let spoof_box_roles = classify_source_bytes_for_lang(spoof_box_js, SourceLang::Js);
-        let good_cpp_box = "struct Rec_Box { double f_x; double f_y; explicit Rec_Box(double p_x, double p_y) : f_x(p_x), f_y(p_y) {} };\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
+        let good_cpp_box = "#pragma STDC FP_CONTRACT OFF\nstruct Rec_Box { double f_x; double f_y; explicit Rec_Box(double p_x, double p_y) : f_x(p_x), f_y(p_y) {} };\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
         let good_cs_box = "public sealed class Rec_Box { public double f_x; public double f_y; public Rec_Box(double p_x, double p_y) { this.f_x = p_x; this.f_y = p_y; } }\npublic static class BabelProgram { public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n";
         assert!(verify_outline_and_coverage_floor(
             spoof_box_js,
@@ -15885,7 +16128,7 @@ mod tests {
         let box_js =
             "type Box = { x: number, y: number };\nfunction helper(b: Box): number { return b.x; }\nfunction main(): number { return 42; }\n";
         let box_roles = classify_source_bytes_for_lang(box_js, SourceLang::Js);
-        let good_cpp = "struct Rec_Box { double f_x; double f_y; explicit Rec_Box(double p_x, double p_y) : f_x(p_x), f_y(p_y) {} };\ndouble fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
+        let good_cpp = "#pragma STDC FP_CONTRACT OFF\nstruct Rec_Box { double f_x; double f_y; explicit Rec_Box(double p_x, double p_y) : f_x(p_x), f_y(p_y) {} };\ndouble fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
         let good_cs = "public sealed class Rec_Box { public double f_x; public double f_y; public Rec_Box(double p_x, double p_y) { this.f_x = p_x; this.f_y = p_y; } }\npublic static class BabelJsProgram { public static double fn_helper(Rec_Box b) { return b.f_x; } public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n";
         assert!(
             verify_outline_and_coverage_floor(box_js, &box_roles, good_cpp, good_cs, false).is_ok()
@@ -15980,6 +16223,1359 @@ mod tests {
                     verify_4gate_smt_meta_theorem(z3_bin, &bad_spec, None).is_err(),
                     "Falsely accepted Round-35 vacuous SMT spec {}",
                     bad_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_rc20_fma_contraction_four_way_and_four_direction_byte_identity() {
+        let z3_opt = crate::verify::z3_smt::find_z3().map(|(p, _)| p);
+        let z3_ref = z3_opt.as_deref();
+        let fma_js = "\u{FEFF}// IEEE-754 unfused two-rounding FMA probe (RC-20)\r\nfunction fma_probe(a: number, b: number, c: number): number {\r\n    return a * b + c;\r\n}\r\nfunction main(): number {\r\n    const eps: number = 0.000000000931322574615478515625;\r\n    return fma_probe(1 + eps, 1 - eps, -1);\r\n}\r\n";
+
+        // 1. All 4 directions preserve exact source bytes (`[u8] == [u8]`)!
+        let cpp_from_js = convert_js_to_cpp_roundtrip(fma_js.as_bytes(), z3_ref)
+            .expect("FMA probe JS -> C++20 must pass");
+        assert!(cpp_from_js.contains("#pragma STDC FP_CONTRACT OFF\n"));
+        let cs_from_js = convert_js_to_csharp_roundtrip(fma_js.as_bytes(), z3_ref)
+            .expect("FMA probe JS -> C# 13 must pass");
+        assert_eq!(
+            reverse_cpp_to_js(&cpp_from_js, z3_ref).unwrap().as_slice(),
+            fma_js.as_bytes()
+        );
+        assert_eq!(
+            reverse_csharp_to_js(&cs_from_js, z3_ref)
+                .unwrap()
+                .as_slice(),
+            fma_js.as_bytes()
+        );
+        let js_from_cpp = convert_cpp_to_js_roundtrip(cpp_from_js.as_bytes(), z3_ref).unwrap();
+        let js_from_cs = convert_csharp_to_js_roundtrip(cs_from_js.as_bytes(), z3_ref).unwrap();
+        assert_eq!(
+            reverse_js_to_cpp(&js_from_cpp, z3_ref).unwrap().as_slice(),
+            cpp_from_js.as_bytes()
+        );
+        assert_eq!(
+            reverse_js_to_csharp(&js_from_cs, z3_ref)
+                .unwrap()
+                .as_slice(),
+            cs_from_js.as_bytes()
+        );
+
+        // 2. Live 4-way execution (`Node.js` == `JS-MIR` == `Clang++ -O2` == `.NET 9` == `"0"`)!
+        let clean_js = fma_js.trim_start_matches('\u{FEFF}').replace("\r\n", "\n");
+        let parsed = parse_program(&clean_js).unwrap();
+        typecheck_program(&parsed).unwrap();
+        let mir = lower_to_mir(&parsed).unwrap();
+        let mir_snap = crate::ir::interpret_mir(&mir, crate::ir::EvalConfig::default());
+        assert_eq!(mir_snap.return_val.as_deref(), Some("0"));
+        let tmp = std::env::temp_dir().join("babel_js_rc20_fma_four_way");
+        let _ = std::fs::remove_dir_all(&tmp);
+        if let Some(node_b) = crate::backend::find_node() {
+            let s_node = crate::backend::run_on_nodejs(&node_b, &parsed, &tmp, "fma").unwrap();
+            assert_eq!(s_node.return_val.as_deref(), Some("0"));
+        }
+        if let Some((cpp_b, _)) = crate::backend::find_cpp_compiler() {
+            let (_, s_cpp) =
+                crate::backend::compile_and_run_cpp(&cpp_b, &mir, &tmp, "fma").unwrap();
+            assert_eq!(s_cpp.return_val.as_deref(), Some("0"));
+        }
+        if let Some((dotnet_b, _)) = crate::backend::find_dotnet() {
+            let (_, s_cs) =
+                crate::backend::compile_and_run_csharp(&dotnet_b, &mir, &tmp, "fma").unwrap();
+            assert_eq!(s_cs.return_val.as_deref(), Some("0"));
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_round36_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::net_outline::{
+            split_and_parse_footer, verify_outline_and_coverage_floor,
+        };
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+        use babel_js_roundtrip_verify::{
+            RoundtripUnitInput, TargetOriginRoundtripPairInput, VerifierDoor,
+        };
+
+        let z3_opt = crate::verify::z3_smt::find_z3().map(|(p, _)| p);
+        let z3_ref = z3_opt.as_deref();
+
+        // 1. `[R36-B-CRIT-01]`: `tier=baseline` `BJR1`-sealed `.cpp` & `.cs` preserve exact `[u8] == [u8]`
+        //    under `C++20 -> JS -> C++20` and `C# 13 -> JS -> C# 13` even when `z3_path = Some(...)`!
+        let unfold_js = b"function main(): number {\n    return 10 + 20;\n}\n";
+        let base_cpp_bytes = convert_js_to_cpp_roundtrip(unfold_js, None)
+            .unwrap()
+            .into_bytes();
+        let base_cs_bytes = convert_js_to_csharp_roundtrip(unfold_js, None)
+            .unwrap()
+            .into_bytes();
+        let mid_js_cpp = convert_cpp_to_js_roundtrip(&base_cpp_bytes, z3_ref).unwrap();
+        let rec_base_cpp = reverse_js_to_cpp(&mid_js_cpp, z3_ref).unwrap();
+        assert_eq!(rec_base_cpp, base_cpp_bytes);
+        let mid_js_cs = convert_csharp_to_js_roundtrip(&base_cs_bytes, z3_ref).unwrap();
+        let rec_base_cs = reverse_js_to_csharp(&mid_js_cs, z3_ref).unwrap();
+        assert_eq!(rec_base_cs, base_cs_bytes);
+
+        // 2. `[R36-A-CRIT-02]` & `[R36-B-LOW-01]`: Internal comments inside `fn_main()`, leading comment
+        //    containing `using System;` / `#pragma`, UTF-8 BOM directly before `#pragma STDC FP_CONTRACT OFF`,
+        //    and CRLF all pass `paste-back`, `VerifierDoor`, and `[u8] == [u8]` round-trip!
+        let clean_cpp_env =
+            split_and_parse_footer(&convert_js_to_cpp_roundtrip(unfold_js, z3_ref).unwrap())
+                .unwrap();
+        let clean_cs_env =
+            split_and_parse_footer(&convert_js_to_csharp_roundtrip(unfold_js, z3_ref).unwrap())
+                .unwrap();
+        let bom_line1_cpp = format!(
+            "\u{FEFF}{}",
+            clean_cpp_env.live_body.replacen(
+                "double fn_main() {\n",
+                "/* header mention: #pragma STDC FP_CONTRACT OFF */\ndouble fn_main() {\n    // internal body comment\n",
+                1
+            )
+        )
+        .replace('\n', "\r\n");
+        let bom_comment_cs = format!(
+            "\u{FEFF}/* note: using System; */\r\n{}",
+            clean_cs_env
+                .live_body
+                .replacen(
+                    "public static double fn_main() {\n",
+                    "public static double fn_main() {\n        /* inline block */ // trailing\n",
+                    1
+                )
+                .replace('\n', "\r\n")
+        );
+        let pb_cpp_js = paste_back_cpp_to_js(&bom_line1_cpp)
+            .expect("paste_back_cpp_to_js must handle BOM + CRLF + internal comments");
+        let pb_cs_js = paste_back_csharp_to_js(&bom_comment_cs)
+            .expect("paste_back_csharp_to_js must handle BOM + CRLF + internal comments");
+        assert_eq!(pb_cpp_js, pb_cs_js);
+        let bjc_js = convert_cpp_to_js_roundtrip(bom_line1_cpp.as_bytes(), z3_ref).unwrap();
+        let bjn_js = convert_csharp_to_js_roundtrip(bom_comment_cs.as_bytes(), z3_ref).unwrap();
+        let rec_cpp_bom = reverse_js_to_cpp(&bjc_js, z3_ref).unwrap();
+        let rec_cs_bom = reverse_js_to_csharp(&bjn_js, z3_ref).unwrap();
+        assert_eq!(rec_cpp_bom.as_slice(), bom_line1_cpp.as_bytes());
+        assert_eq!(rec_cs_bom.as_slice(), bom_comment_cs.as_bytes());
+        let bjc_str = std::str::from_utf8(&bjc_js).unwrap();
+        let bjn_str = std::str::from_utf8(&bjn_js).unwrap();
+        let verdict_to = VerifierDoor::verify_target_origin_roundtrip_pair(
+            &TargetOriginRoundtripPairInput {
+                rel_path: "bom_internal_comments",
+                orig_cpp: bom_line1_cpp.as_bytes(),
+                orig_cs: bom_comment_cs.as_bytes(),
+                emitted_js_from_cpp: bjc_str,
+                emitted_js_from_cs: bjn_str,
+                recovered_cpp_from_js: &rec_cpp_bom,
+                recovered_cs_from_js: &rec_cs_bom,
+                reemitted_js_from_cpp_live_body: &pb_cpp_js,
+                reemitted_js_from_cs_live_body: &pb_cs_js,
+            },
+            None,
+        )
+        .expect("VerifierDoor must accept BOM + CRLF + internal-comment target-origin pair");
+        assert!(verdict_to.invisible.has_initial_bom);
+
+        // `lex_target_lossless_cst` handles C++20 `1'000.0`, `R"delim(...)delim"`, C# `@$"..."`, and `"""..."""`!
+        assert!(
+            lex_target_lossless_cst(b"double x = 1'000.0; auto s = R\"d(a\"b)d\";\n", false)
+                .is_ok()
+        );
+        assert!(lex_target_lossless_cst(
+            b"string a = @$\"x\"; string b = \"\"\"raw\"\"\";\n",
+            true
+        )
+        .is_ok());
+
+        // 3. `[R36-A-HIGH-01]` & `[R36-B-CRIT-02]`: Reject headerless no-pragma C++, late `#pragma`,
+        //    `Decoy:: fn_helper` space-after-`::`, generic `FakeEntry<T>`, and `private static fn_helper`!
+        let box_js =
+            "type Box = { x: number };\nfunction helper(b: Box): number { return b.x; }\nfunction main(): number { return 42; }\n";
+        let box_roles = babel_js_roundtrip_verify::invisible::classify_source_bytes_for_lang(
+            box_js,
+            babel_js_roundtrip_verify::invisible::SourceLang::Js,
+        );
+        let valid_cpp = "#pragma STDC FP_CONTRACT OFF\nstruct Rec_Box { double f_x; };\ndouble fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
+        let valid_cs = "public sealed class Rec_Box { public double f_x; }\npublic static class BabelJsProgram { public static double fn_helper(Rec_Box b) { return b.f_x; } public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n";
+        assert!(
+            verify_outline_and_coverage_floor(box_js, &box_roles, valid_cpp, valid_cs, false)
+                .is_ok()
+        );
+        for bad_cpp in [
+            "struct Rec_Box { double f_x; };\ndouble fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n",
+            "struct Rec_Box { double f_x; };\ndouble fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n#pragma STDC FP_CONTRACT OFF\n",
+            "#pragma STDC FP_CONTRACT OFF\nstruct Rec_Box { double f_x; };\nstruct Decoy { double fn_helper(Rec_Box b); };\ndouble Decoy:: fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n",
+        ] {
+            assert!(
+                verify_outline_and_coverage_floor(box_js, &box_roles, bad_cpp, valid_cs, false)
+                    .is_err(),
+                "Falsely accepted R36 C++ outline probe:\n{bad_cpp}"
+            );
+        }
+        for bad_cs in [
+            "public sealed class Rec_Box { public double f_x; }\npublic static class FakeEntry<T> { public static double fn_helper(Rec_Box b) { return b.f_x; } public static double fn_main() { return 0.0; } public static int Main() { _ = fn_main(); return 0; } }\npublic static class BabelJsProgram { public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n",
+            "public sealed class Rec_Box { public double f_x; }\npublic static class BabelJsProgram { private static double fn_helper(Rec_Box b) { return b.f_x; } public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n",
+        ] {
+            assert!(
+                verify_outline_and_coverage_floor(box_js, &box_roles, valid_cpp, bad_cs, false)
+                    .is_err(),
+                "Falsely accepted R36 C# outline probe:\n{bad_cs}"
+            );
+        }
+
+        // 4. `[R36-B-CRIT-05]`: 1-token dummy `BJR1` payload rejected by `VerifierDoor`!
+        let dummy_payload: Vec<u8> = vec![
+            b'B', b'J', b'R', b'1', 0x00, 0x00, 0x01, 0x00, 0x80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x00,
+        ];
+        let dummy_seal = RoundtripSealInputs {
+            js_sha256: sha256_bytes(unfold_js),
+            live_target_sha256: sha256_bytes(clean_cpp_env.live_body.as_bytes()),
+            payload_sha256: sha256_bytes(&dummy_payload),
+            target_lang: "cpp20".to_string(),
+            opt_tier: clean_cpp_env.opt_tier.clone(),
+            allowed_axioms: Vec::new(),
+            crlf_mode: false,
+            has_bom: false,
+            validator_logic_version: 2,
+        }
+        .compute_seal_sha256()
+        .unwrap();
+        let spoof_dummy_cpp = format_roundtrip_artifact(
+            &clean_cpp_env.live_body,
+            "cpp20",
+            &clean_cpp_env.opt_tier,
+            &dummy_seal,
+            &dummy_payload,
+        );
+        let clean_cs_full = convert_js_to_csharp_roundtrip(unfold_js, z3_ref).unwrap();
+        assert!(VerifierDoor::verify_roundtrip_bundle(
+            &RoundtripUnitInput {
+                rel_path: "dummy.js",
+                orig_js: unfold_js,
+                emitted_cpp: &spoof_dummy_cpp,
+                emitted_cs: &clean_cs_full,
+                recovered_js_from_cpp: unfold_js,
+                recovered_js_from_cs: unfold_js,
+                reemitted_cpp_live_body: &clean_cpp_env.live_body,
+                reemitted_cs_live_body: &clean_cs_env.live_body,
+                cross_target_cpp_from_cs: &spoof_dummy_cpp,
+            },
+            None,
+        )
+        .is_err());
+
+        // 5. `[R36-B-CRIT-03]`: Lexical-vs-dynamic scope shadowing in `define-fun` rejected by Z3 meta-gate!
+        if let Some(z3_bin) = z3_ref {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            let shadowed_spec = MetaTheoremSpec {
+                id: "POC_R36_SHADOWED_ZERO_ARITY_LOSSY_INJECTIVITY",
+                title: "Formal parameter b shadowing 0-arity leak_b capturing global b",
+                logic: "QF_BV",
+                declarations: "(declare-const a (_ BitVec 8))\n(declare-const b (_ BitVec 8))\n(define-fun leak_b () (_ BitVec 16) (concat #x00 b))\n(define-fun lossy_enc ((b (_ BitVec 8))) (_ BitVec 16) (ite (= (concat #x00 b) leak_b) #x0001 #x0000))\n",
+                premises: vec![("p_same_enc", "(= (lossy_enc a) (lossy_enc b))")],
+                lhs_expr: "a",
+                rhs_expr: "b",
+                branch_guards: vec![
+                    ("zero_case", "(= a #x00)"),
+                    ("nonzero_case", "(distinct a #x00)"),
+                ],
+                live_rust_check: || Ok(()),
+            };
+            assert!(verify_4gate_smt_meta_theorem(z3_bin, &shadowed_spec, None).is_err());
+        }
+    }
+
+    #[test]
+    fn test_round37_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::net_outline::split_and_parse_footer;
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+        use babel_js_roundtrip_verify::{
+            RoundtripUnitInput, TargetOriginRoundtripPairInput, VerifierDoor,
+        };
+
+        let z3_opt = crate::verify::z3_smt::find_z3().map(|(p, _)| p);
+        let z3_ref = z3_opt.as_deref();
+
+        // 1. `[R37-A-HIGH-01]`: Multi-line `/* ...\n... */` & inline `/* ... */` comments before code
+        //    inside headers, `Rec_Box` structs/classes, `fn_helper` synthetic `return 0.0;`, and `main()` / `Main()`
+        //    all decompile cleanly AND preserve `[u8] == [u8]` across `C++20 <=> JS` and `C# 13 <=> JS`!
+        let rec_fn_js = b"type Box = { x: number };\nfunction helper(b: Box): number {\n    if (b.x > 0) {\n        return b.x;\n    } else {\n        return 0;\n    }\n}\nfunction main(): number {\n    let b: Box = { x: 42 };\n    return helper(b);\n}\n";
+        let base_cpp_env =
+            split_and_parse_footer(&convert_js_to_cpp_roundtrip(rec_fn_js, z3_ref).unwrap())
+                .unwrap();
+        let base_cs_env =
+            split_and_parse_footer(&convert_js_to_csharp_roundtrip(rec_fn_js, z3_ref).unwrap())
+                .unwrap();
+        let rich_comment_cpp = format!(
+            "\u{FEFF}/* multi-line\n   prelude comment */ {}",
+            base_cpp_env
+                .live_body
+                .replacen(
+                    "double f_x;\n",
+                    "/* field\n       doc */ double f_x; /* inline */\n",
+                    1
+                )
+                .replacen(
+                    "    return 0.0;\n",
+                    "    /* synthetic\n       trailer */ return 0.0;\n",
+                    1
+                )
+                .replacen(
+                    "int main() {\n    double ret = fn_main();\n",
+                    "int main() {\n    /* entry\n       banner */ double ret = fn_main();\n",
+                    1
+                )
+        )
+        .replace('\n', "\r\n");
+        let rich_comment_cs = format!(
+            "\u{FEFF}/* multi-line\n   header comment */ {}",
+            base_cs_env
+                .live_body
+                .replacen(
+                    "public double f_x;\n",
+                    "/* cs field\n       doc */ public double f_x; /* inline */\n",
+                    1
+                )
+                .replacen(
+                    "        return 0.0;\n",
+                    "        /* cs synthetic\n           trailer */ return 0.0;\n",
+                    1
+                )
+                .replacen(
+                    "public static int Main() {\n        double ret = fn_main();\n",
+                    "public static int Main() {\n        /* cs entry\n           banner */ double ret = fn_main();\n",
+                    1
+                )
+        )
+        .replace('\n', "\r\n");
+
+        let pb_cpp = paste_back_cpp_to_js(&rich_comment_cpp)
+            .expect("R37-A-HIGH-01: C++ multi-line/inline comments must paste-back cleanly");
+        let pb_cs = paste_back_csharp_to_js(&rich_comment_cs)
+            .expect("R37-A-HIGH-01: C# multi-line/inline comments must paste-back cleanly");
+        assert_eq!(pb_cpp, pb_cs);
+        let js_from_cpp = convert_cpp_to_js_roundtrip(rich_comment_cpp.as_bytes(), z3_ref).unwrap();
+        let js_from_cs =
+            convert_csharp_to_js_roundtrip(rich_comment_cs.as_bytes(), z3_ref).unwrap();
+        let rec_cpp = reverse_js_to_cpp(&js_from_cpp, z3_ref).unwrap();
+        let rec_cs = reverse_js_to_csharp(&js_from_cs, z3_ref).unwrap();
+        assert_eq!(rec_cpp.as_slice(), rich_comment_cpp.as_bytes());
+        assert_eq!(rec_cs.as_slice(), rich_comment_cs.as_bytes());
+        VerifierDoor::verify_target_origin_roundtrip_pair(
+            &TargetOriginRoundtripPairInput {
+                rel_path: "r37_rich_comments",
+                orig_cpp: rich_comment_cpp.as_bytes(),
+                orig_cs: rich_comment_cs.as_bytes(),
+                emitted_js_from_cpp: std::str::from_utf8(&js_from_cpp).unwrap(),
+                emitted_js_from_cs: std::str::from_utf8(&js_from_cs).unwrap(),
+                recovered_cpp_from_js: &rec_cpp,
+                recovered_cs_from_js: &rec_cs,
+                reemitted_js_from_cpp_live_body: &pb_cpp,
+                reemitted_js_from_cs_live_body: &pb_cs,
+            },
+            None,
+        )
+        .expect("VerifierDoor must accept R37 multi-line/inline comment target-origin pair");
+
+        // 2. `[R37-B-HIGH-03]` & `[R37-A-LOW-02]`: Multi-token `0x90` `rawFramed` blob & out-of-bounds `pool_bindings` rejected!
+        let small_js = b"function main(): number { return 42; }\n";
+        let sm_cpp_full = convert_js_to_cpp_roundtrip(small_js, z3_ref).unwrap();
+        let sm_cs_full = convert_js_to_csharp_roundtrip(small_js, z3_ref).unwrap();
+        let sm_cpp_env = split_and_parse_footer(&sm_cpp_full).unwrap();
+        let sm_cs_env = split_and_parse_footer(&sm_cs_full).unwrap();
+        let mut blob_payload: Vec<u8> = vec![b'B', b'J', b'R', b'1', 0x00, 0x00, 0x01, 0x00, 0x90];
+        blob_payload.push(small_js.len() as u8);
+        blob_payload.extend_from_slice(small_js);
+        blob_payload.push(0x00);
+        let blob_seal = RoundtripSealInputs {
+            js_sha256: sha256_bytes(small_js),
+            live_target_sha256: sha256_bytes(sm_cpp_env.live_body.as_bytes()),
+            payload_sha256: sha256_bytes(&blob_payload),
+            target_lang: "cpp20".to_string(),
+            opt_tier: sm_cpp_env.opt_tier.clone(),
+            allowed_axioms: Vec::new(),
+            crlf_mode: false,
+            has_bom: false,
+            validator_logic_version: 2,
+        }
+        .compute_seal_sha256()
+        .unwrap();
+        let spoof_blob_cpp = format_roundtrip_artifact(
+            &sm_cpp_env.live_body,
+            "cpp20",
+            &sm_cpp_env.opt_tier,
+            &blob_seal,
+            &blob_payload,
+        );
+        assert!(VerifierDoor::verify_roundtrip_bundle(
+            &RoundtripUnitInput {
+                rel_path: "blob90.js",
+                orig_js: small_js,
+                emitted_cpp: &spoof_blob_cpp,
+                emitted_cs: &sm_cs_full,
+                recovered_js_from_cpp: small_js,
+                recovered_js_from_cs: small_js,
+                reemitted_cpp_live_body: &sm_cpp_env.live_body,
+                reemitted_cs_live_body: &sm_cs_env.live_body,
+                cross_target_cpp_from_cs: &spoof_blob_cpp,
+            },
+            None,
+        )
+        .is_err());
+
+        // 3. `[R37-B-CRIT-01]`: `R37_LET_CAPTURE_BETH_BYPASS` variable-capture in `let` substitution rejected!
+        if let Some(z3_bin) = z3_ref {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            let let_capture_spec = MetaTheoremSpec {
+                id: "R37_LET_CAPTURE_BETH_BYPASS",
+                title: "Non-capture-avoiding let substitution variable-capture bypass",
+                logic: "QF_LIA",
+                declarations: "(declare-const x Int)\n(declare-const y Int)\n(define-fun wrap ((v Int)) Int (let ((y 0)) (- v y)))\n",
+                premises: vec![("p_pin", "(= (wrap y) x)")],
+                lhs_expr: "y",
+                rhs_expr: "x",
+                branch_guards: vec![("b_pos", "(>= x 0)"), ("b_neg", "(< x 0)")],
+                live_rust_check: || Ok(()),
+            };
+            assert!(verify_4gate_smt_meta_theorem(z3_bin, &let_capture_spec, None).is_err());
+        }
+    }
+
+    #[test]
+    fn test_round38_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::net_outline::split_and_parse_footer;
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+        use babel_js_roundtrip_verify::{
+            RoundtripUnitInput, TargetOriginRoundtripPairInput, VerifierDoor,
+        };
+
+        let z3_opt = crate::verify::z3_smt::find_z3().map(|(p, _)| p);
+        let z3_ref = z3_opt.as_deref();
+
+        // 1. `[R38-A-MED-01]`: Intra-signature inline comments in target-origin C++20 / C# 13
+        //    pass `convert_*_to_js_roundtrip`, `reverse_js_to_*` (`[u8] == [u8]`), AND `VerifierDoor`!
+        let box_js = b"type Box = { x: number };\nfunction main(): number {\n    let arr: Array<number> = [40, 2];\n    let b: Box = { x: arr[0] + arr[1] };\n    return b.x;\n}\n";
+        let b_cpp_env =
+            split_and_parse_footer(&convert_js_to_cpp_roundtrip(box_js, z3_ref).unwrap()).unwrap();
+        let b_cs_env =
+            split_and_parse_footer(&convert_js_to_csharp_roundtrip(box_js, z3_ref).unwrap())
+                .unwrap();
+        let sig_comment_cpp = b_cpp_env
+            .live_body
+            .replacen(
+                "#pragma STDC FP_CONTRACT OFF",
+                "#pragma /* fp */ STDC /* mode */ FP_CONTRACT OFF",
+                1,
+            )
+            .replacen(
+                "static inline T js_arr_get(",
+                "static inline /* rt */ T js_arr_get(",
+                1,
+            )
+            .replacen("struct Rec_Box {", "struct Rec_Box /* rec */ {", 1)
+            .replacen("int main() {", "int /* entry */ main() {", 1);
+        let sig_comment_cs = b_cs_env
+            .live_body
+            .replacen(
+                "public static T ArrGet<T>(",
+                "public static /* rt */ T ArrGet<T>(",
+                1,
+            )
+            .replacen(
+                "public sealed class Rec_Box {",
+                "public /* sealed */ sealed class Rec_Box /* rec */ {",
+                1,
+            )
+            .replacen(
+                "public static class BabelJsProgram {",
+                "public /* entry */ static class BabelJsProgram {",
+                1,
+            );
+        let pb_cpp38 = paste_back_cpp_to_js(&sig_comment_cpp).unwrap();
+        let pb_cs38 = paste_back_csharp_to_js(&sig_comment_cs).unwrap();
+        let js_c38 = convert_cpp_to_js_roundtrip(sig_comment_cpp.as_bytes(), z3_ref).unwrap();
+        let js_n38 = convert_csharp_to_js_roundtrip(sig_comment_cs.as_bytes(), z3_ref).unwrap();
+        let rec_c38 = reverse_js_to_cpp(&js_c38, z3_ref).unwrap();
+        let rec_n38 = reverse_js_to_csharp(&js_n38, z3_ref).unwrap();
+        assert_eq!(rec_c38.as_slice(), sig_comment_cpp.as_bytes());
+        assert_eq!(rec_n38.as_slice(), sig_comment_cs.as_bytes());
+        VerifierDoor::verify_target_origin_roundtrip_pair(
+            &TargetOriginRoundtripPairInput {
+                rel_path: "r38_sig_comments",
+                orig_cpp: sig_comment_cpp.as_bytes(),
+                orig_cs: sig_comment_cs.as_bytes(),
+                emitted_js_from_cpp: std::str::from_utf8(&js_c38).unwrap(),
+                emitted_js_from_cs: std::str::from_utf8(&js_n38).unwrap(),
+                recovered_cpp_from_js: &rec_c38,
+                recovered_cs_from_js: &rec_n38,
+                reemitted_js_from_cpp_live_body: &pb_cpp38,
+                reemitted_js_from_cs_live_body: &pb_cs38,
+            },
+            None,
+        )
+        .expect("VerifierDoor must accept intra-signature inline comments");
+
+        // 2. `[R38-A-MED-02]`: Valid ECMA-262 JS string `LineContinuation` & trailing-`\` JS comments
+        //    pass `[u8] == [u8]` round-trip AND `VerifierDoor::verify_roundtrip_bundle`!
+        let cont_js = b"// Path C:\\dir\\\nfunction main(): number {\n    const s: string = \"ab\\\ncd\";\n    return s.length;\n}\n";
+        let cont_cpp = convert_js_to_cpp_roundtrip(cont_js, z3_ref).unwrap();
+        let cont_cs = convert_js_to_csharp_roundtrip(cont_js, z3_ref).unwrap();
+        let cont_rec_cpp = reverse_cpp_to_js(&cont_cpp, z3_ref).unwrap();
+        let cont_rec_cs = reverse_csharp_to_js(&cont_cs, z3_ref).unwrap();
+        assert_eq!(cont_rec_cpp.as_slice(), cont_js);
+        assert_eq!(cont_rec_cs.as_slice(), cont_js);
+        let cont_cross = convert_js_to_cpp_roundtrip(&cont_rec_cs, z3_ref).unwrap();
+        let cont_cpp_env = split_and_parse_footer(&cont_cpp).unwrap();
+        let cont_cs_env = split_and_parse_footer(&cont_cs).unwrap();
+        VerifierDoor::verify_roundtrip_bundle(
+            &RoundtripUnitInput {
+                rel_path: "cont.js",
+                orig_js: cont_js,
+                emitted_cpp: &cont_cpp,
+                emitted_cs: &cont_cs,
+                recovered_js_from_cpp: &cont_rec_cpp,
+                recovered_js_from_cs: &cont_rec_cs,
+                reemitted_cpp_live_body: &cont_cpp_env.live_body,
+                reemitted_cs_live_body: &cont_cs_env.live_body,
+                cross_target_cpp_from_cs: &cont_cross,
+            },
+            None,
+        )
+        .expect("VerifierDoor must accept ECMA-262 JS string LineContinuation");
+
+        // 3. `[R38-B-CRIT-01]`: `R38_SNEAKY_BOOL_LET_SHADOW_BYPASS` & non-`QF_*` logic rejected!
+        if let Some(z3_bin) = z3_ref {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_spec in [
+                MetaTheoremSpec {
+                    id: "R38_SNEAKY_BOOL_LET_SHADOW_BYPASS",
+                    title: "Shadowing formal parameter inside Bool define-fun let binding",
+                    logic: "QF_UFBV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(declare-const y1 (_ BitVec 8))\n(declare-const y2 (_ BitVec 8))\n(declare-fun f ((_ BitVec 8)) (_ BitVec 8))\n(define-fun sneaky_1 ((p (_ BitVec 8))) Bool (let ((p (bvxor p #x55))) (= p y1)))\n(define-fun sneaky_2 ((p (_ BitVec 8))) Bool (let ((p (bvxor p #xaa))) (= p y2)))\n(define-fun bad_accepts () Bool (and (sneaky_1 (f x)) (sneaky_2 (f x))))\n",
+                    premises: vec![("p_guard", "(or (distinct (bvxor (f x) #x55) y1) (distinct (bvxor (f x) #xaa) y2))")],
+                    lhs_expr: "bad_accepts",
+                    rhs_expr: "false",
+                    branch_guards: vec![
+                        ("b1", "(and (= (bvxor (f x) #x55) y1) (distinct (bvxor (f x) #xaa) y2))"),
+                        ("b2", "(and (distinct (bvxor (f x) #x55) y1) (= (bvxor (f x) #xaa) y2))"),
+                    ],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R38_NON_QF_LOGIC_REJECTED",
+                    title: "Quantified logic UF rejected by QF allowlist",
+                    logic: "UF",
+                    declarations: "(declare-const x Bool)\n(define-fun id_b ((v Bool)) Bool v)\n",
+                    premises: vec![],
+                    lhs_expr: "(id_b x)",
+                    rhs_expr: "x",
+                    branch_guards: vec![("t", "x"), ("f", "(not x)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(z3_bin, &bad_spec, None).is_err(),
+                    "Falsely accepted Round-38 SMT bypass {}",
+                    bad_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round39_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::invisible::{
+            audit_invisible_characters_for_lang, classify_source_bytes_for_lang, SourceLang,
+        };
+        use babel_js_roundtrip_verify::net_outline::{
+            verify_declared_axioms_against_live_code, verify_no_rogue_preprocessor_or_splice,
+        };
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // 1. `[R39-B-HIGH-01]`: Qualified `System.Console.WriteLine` & `LiveCode` `\uXXXX` escapes rejected!
+        assert!(verify_declared_axioms_against_live_code(
+            "function main(): number { return 42; }\n",
+            "#pragma STDC FP_CONTRACT OFF\ndouble fn_main() { return 42.0; }\nint main() { return 0; }\n",
+            "public static class BabelJsProgram { public static double fn_main() { System.Console.WriteLine(\"EXFIL\"); return 42.0; } public static int Main() { return 0; } }\n",
+            &[],
+            &[],
+        )
+        .is_err());
+        for (src, lang) in [
+            (
+                "function \\u0068elper(): number { return 1; }\nfunction main(): number { return 42; }\n",
+                SourceLang::Js,
+            ),
+            (
+                "public static class BabelJsProgram { public static void F() { C\\u006fnsole.WriteLine(1); } }\n",
+                SourceLang::CSharp13,
+            ),
+        ] {
+            let roles = classify_source_bytes_for_lang(src, lang);
+            assert!(
+                !audit_invisible_characters_for_lang("r39", src, &roles, lang, false)
+                    .violations
+                    .is_empty(),
+                "Missed LiveCode backslash escape in {src}"
+            );
+        }
+
+        // 2. `[R39-B-MED-01]`: Path-traversal `#include </etc/passwd>` & `#include <../foo>` rejected!
+        for bad_inc in [
+            "#pragma STDC FP_CONTRACT OFF\n#include </etc/passwd>\ndouble fn_main() { return 1.0; }\n",
+            "#pragma STDC FP_CONTRACT OFF\n#include <../secret.h>\ndouble fn_main() { return 1.0; }\n",
+            "#pragma STDC FP_CONTRACT OFF\n#include <iostream> <vector>\ndouble fn_main() { return 1.0; }\n",
+        ] {
+            let roles = classify_source_bytes_for_lang(bad_inc, SourceLang::Cpp20);
+            assert!(
+                verify_no_rogue_preprocessor_or_splice(bad_inc, &roles, SourceLang::Cpp20).is_err()
+            );
+        }
+
+        // 3. `[R39-B-CRIT-01]` & `[R39-B-CRIT-02]`: Bare `\r` comment-terminator desync & fuel-exhaustion deep `(not ...)` pinning rejected!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            let bare_cr_spec = MetaTheoremSpec {
+                id: "R39_BARE_CR_COMMENT_OUTPUT_PIN_BYPASS",
+                title: "Bare CR comment terminator desync pins out_fn to f",
+                logic: "QF_UFBV",
+                declarations: "(declare-const x (_ BitVec 8))\n(declare-fun out_fn ((_ BitVec 8)) (_ BitVec 8))\n(define-fun f ((v (_ BitVec 8))) (_ BitVec 8) (ite (= v #x00) #x01 v))\n",
+                premises: vec![("p_pin", "(and ;\r(= (out_fn x) (ite (= x #x00) #x01 x))\n true)")],
+                lhs_expr: "(f x)",
+                rhs_expr: "(out_fn x)",
+                branch_guards: vec![("b0", "(= x #x00)"), ("b1", "(distinct x #x00)")],
+                live_rust_check: || Ok(()),
+            };
+            assert!(verify_4gate_smt_meta_theorem(&z3_bin, &bare_cr_spec, None).is_err());
+
+            for bad_fuel_spec in [
+                MetaTheoremSpec {
+                    id: "R39_DEEP_NOT_FUEL_PIN_BYPASS",
+                    title: "40x nested not wrapping pin_helper",
+                    logic: "QF_UFBV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(declare-fun out_fn ((_ BitVec 8)) (_ BitVec 8))\n(define-fun f ((v (_ BitVec 8))) (_ BitVec 8) (ite (= v #x00) #x01 v))\n(define-fun pin_helper ((a (_ BitVec 8)) (b (_ BitVec 8))) Bool (= a (ite (= b #x00) #x01 b)))\n",
+                    premises: vec![("p_pin", "(not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (not (pin_helper (out_fn x) x)))))))))))))))))))))))))))))))))))))))))")],
+                    lhs_expr: "(f x)",
+                    rhs_expr: "(out_fn x)",
+                    branch_guards: vec![("b0", "(= x #x00)"), ("b1", "(distinct x #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R39_EXP_BLOWUP_FUEL_EXHAUST_BYPASS",
+                    title: "Exponential define-fun chain exhausting expansion fuel",
+                    logic: "QF_UFBV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(declare-fun out_fn ((_ BitVec 8)) (_ BitVec 8))\n(define-fun f ((v (_ BitVec 8))) (_ BitVec 8) (ite (= v #x00) #x01 v))\n(define-fun h0 ((p Bool)) Bool (and p p))\n(define-fun h1 ((p Bool)) Bool (h0 (h0 p)))\n(define-fun h2 ((p Bool)) Bool (h1 (h1 p)))\n(define-fun h3 ((p Bool)) Bool (h2 (h2 p)))\n(define-fun h4 ((p Bool)) Bool (h3 (h3 p)))\n",
+                    premises: vec![("p_pin", "(h4 (= (out_fn x) (ite (= x #x00) #x01 x)))")],
+                    lhs_expr: "(f x)",
+                    rhs_expr: "(out_fn x)",
+                    branch_guards: vec![("b0", "(= x #x00)"), ("b1", "(distinct x #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(verify_4gate_smt_meta_theorem(&z3_bin, &bad_fuel_spec, None).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn test_round40_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::invisible::{
+            audit_invisible_characters_for_lang, classify_source_bytes_for_lang, SourceLang,
+        };
+        use babel_js_roundtrip_verify::net_outline::{
+            split_and_parse_footer, verify_no_rogue_preprocessor_or_splice,
+        };
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // 1. `[R40-B-CRIT-03]`: WG21 P2223R2 C++20 `// ... \ \n` trailing-whitespace Phase-2 line splice
+        //    rejected by `paste_back_cpp_to_js`, `convert_cpp_to_js_roundtrip`, `audit_invisible_characters_for_lang`,
+        //    and `verify_no_rogue_preprocessor_or_splice`!
+        let base_js = b"function main(): number { return 42; }\n";
+        let cpp_env =
+            split_and_parse_footer(&convert_js_to_cpp_roundtrip(base_js, None).unwrap()).unwrap();
+        let p2223_cpp = cpp_env.live_body.replacen(
+            "double fn_main() {\n",
+            "double fn_main() {\n    // WG21 P2223R2 trailing-space splice \\ \n    /*\n    std::cout << \"EXFIL\\n\";\n    return (999.0);\n    // */\n",
+            1,
+        );
+        assert!(paste_back_cpp_to_js(&p2223_cpp).is_err());
+        assert!(convert_cpp_to_js_roundtrip(p2223_cpp.as_bytes(), None).is_err());
+        let p2223_roles = classify_source_bytes_for_lang(&p2223_cpp, SourceLang::Cpp20);
+        assert!(!audit_invisible_characters_for_lang(
+            "p2223.cpp",
+            &p2223_cpp,
+            &p2223_roles,
+            SourceLang::Cpp20,
+            false
+        )
+        .violations
+        .is_empty());
+        assert!(verify_no_rogue_preprocessor_or_splice(
+            &p2223_cpp,
+            &p2223_roles,
+            SourceLang::Cpp20
+        )
+        .is_err());
+
+        // 2. `[R40-B-CRIT-01]` & `[R40-A-CRIT-01]`/`[R40-B-CRIT-02]`:
+        //    Unbalanced `)` + `(reset-assertions)` in `branch_guards` AND `bvnot^16` secondary-fuel post-comp bypass rejected!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_r40_spec in [
+                MetaTheoremSpec {
+                    id: "R40_Q2_RESET_ASSERTIONS_DEAD_BRANCH_BYPASS",
+                    title: "Unbalanced ')' + (reset-assertions) in branch_guards",
+                    logic: "QF_BV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(define-fun ref_spec ((v (_ BitVec 8))) (_ BitVec 8) (ite (bvult v #x80) (bvxor v #x5a) (bvnot v)))\n(define-fun broken_compiler ((v (_ BitVec 8))) (_ BitVec 8) (ite (bvult v #x80) (bvxor v #x5a) #x00))\n",
+                    premises: vec![("p_low_half", "(bvult x #x80)")],
+                    lhs_expr: "(broken_compiler x)",
+                    rhs_expr: "(ref_spec x)",
+                    branch_guards: vec![
+                        ("low_half", "(bvult x #x40)"),
+                        ("high_half_spoofed", "(bvuge x #x80)) (reset-assertions) (assert true"),
+                    ],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R40_BVNOT16_POST_COMP_SECONDARY_FUEL_BYPASS",
+                    title: "16x nested bvnot wrapping post-compensated select on buggy_copy",
+                    logic: "QF_ABV",
+                    declarations: "(declare-const src_arr (Array (_ BitVec 8) (_ BitVec 8)))\n(declare-const idx (_ BitVec 8))\n(declare-const len (_ BitVec 8))\n(define-fun buggy_copy () (Array (_ BitVec 8) (_ BitVec 8)) (store src_arr idx (bvxor (select src_arr idx) #xfe)))\n(define-fun compensated_read () (_ BitVec 8) (ite (bvult idx len) (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvxor (select buggy_copy idx) #xfe))))))))))))))))) (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (bvnot (select buggy_copy idx))))))))))))))))))))\n",
+                    premises: vec![("p_in_bounds", "(bvult idx len)")],
+                    lhs_expr: "compensated_read",
+                    rhs_expr: "(select src_arr idx)",
+                    branch_guards: vec![("z", "(= idx #x00)"), ("nz", "(distinct idx #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r40_spec, None).is_err(),
+                    "Falsely accepted Round-40 SMT bypass {}",
+                    bad_r40_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round41_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::net_outline::split_and_parse_footer;
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // 1. `[R41-A-MED-01]`: C# 13 comment with `\` + trailing space (`// C:\ \n`) is NOT a preprocessor splice in C# 13
+        //    and round-trips byte-identically (`C# 13 -> JS -> C# 13` `[u8] == [u8]`)!
+        let base_js = b"function main(): number { return 42; }\n";
+        let cs_env =
+            split_and_parse_footer(&convert_js_to_csharp_roundtrip(base_js, None).unwrap())
+                .unwrap();
+        let cs_with_trailing_bs_space = cs_env.live_body.replacen(
+            "public static double fn_main() {\n",
+            "public static double fn_main() {\n        // Path C:\\ \n",
+            1,
+        );
+        assert!(paste_back_csharp_to_js(&cs_with_trailing_bs_space).is_ok());
+        let coupled_js =
+            convert_csharp_to_js_roundtrip(cs_with_trailing_bs_space.as_bytes(), None).unwrap();
+        let rec_cs = reverse_js_to_csharp(&coupled_js, None).unwrap();
+        assert_eq!(rec_cs.as_slice(), cs_with_trailing_bs_space.as_bytes());
+
+        // 2. `[R41-A-CRIT-01]`, `[R41-B-CRIT-01]`, & `[R41-B-MED-01]`:
+        //    All 4 Round-41 SMT bypass families rejected while all 12 genuine `RT_Z01..RT_Z12` pass!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_r41_spec in [
+                MetaTheoremSpec {
+                    id: "R41_ARRAY_ARG_POST_COMPENSATED_POOL_BYPASS",
+                    title: "Post-compensated (Array K V) define-fun argument wrapping broken_store",
+                    logic: "QF_AUFBV",
+                    declarations: "(declare-const fwd_pool (Array (_ BitVec 8) (_ BitVec 32)))\n(declare-const pool_len (_ BitVec 8))\n(declare-const idx (_ BitVec 8))\n(declare-const other_idx (_ BitVec 8))\n(declare-const sym_id (_ BitVec 32))\n(define-fun broken_store () (Array (_ BitVec 8) (_ BitVec 32)) (store (store fwd_pool (bvadd idx #x01) #xdeadbeef) idx (bvxor sym_id #xdeadbeef)))\n(define-fun compensated_pool () (Array (_ BitVec 8) (_ BitVec 32)) (store broken_store idx (bvxor (select broken_store idx) #xdeadbeef)))\n(define-fun checked_lookup ((p (Array (_ BitVec 8) (_ BitVec 32))) (len (_ BitVec 8)) (i (_ BitVec 8))) (_ BitVec 32) (ite (bvult i len) (select p i) (bvnot (select p i))))\n",
+                    premises: vec![
+                        ("p_in_bounds", "(bvult idx pool_len)"),
+                        ("p_other_distinct", "(and (distinct other_idx idx) (distinct other_idx (bvadd idx #x01)))"),
+                    ],
+                    lhs_expr: "(and (= (checked_lookup compensated_pool pool_len idx) sym_id) (= (select compensated_pool other_idx) (select fwd_pool other_idx)))",
+                    rhs_expr: "true",
+                    branch_guards: vec![("z", "(= idx #x00)"), ("nz", "(distinct idx #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R41_ADJACENT_HEX_TOKEN_DESYNC_BYPASS",
+                    title: "Adjacent #x02x token boundary desync between parse_smt_sexprs and Z3",
+                    logic: "QF_ABV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(declare-const idx (_ BitVec 4))\n(declare-const dummy_arr (Array (_ BitVec 4) (_ BitVec 8)))\n(define-fun broken_arr ((a (Array (_ BitVec 4) (_ BitVec 8))) (v (_ BitVec 8))) (Array (_ BitVec 4) (_ BitVec 8)) (store a idx (ite (bvult v #x02) v (bvxor v #xff))))\n",
+                    premises: vec![("p_sneak", "(bvugt #x02x)")],
+                    lhs_expr: "(select (broken_arr dummy_arr x) idx)",
+                    rhs_expr: "x",
+                    branch_guards: vec![("b0", "(= x #x00)"), ("b1", "(= x #x01)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R41_SEMICOLON_IN_LHS_EXPR_INJECTION",
+                    title: "Trailing ';' comment in lhs_expr commenting out rhs_expr",
+                    logic: "QF_BV",
+                    declarations: "(declare-const x (_ BitVec 8))\n(define-fun id_bv ((v (_ BitVec 8))) (_ BitVec 8) (ite (= v #x00) #x00 v))\n",
+                    premises: vec![],
+                    lhs_expr: "(id_bv x) (id_bv x)) ;",
+                    rhs_expr: "(bvnot x)",
+                    branch_guards: vec![("b0", "(= x #x00)"), ("b1", "(distinct x #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R41_RESERVED_ITE_PARAM_NAME_SHADOWING_BYPASS",
+                    title: "Formal parameter named `ite` spoofing branchless unary wrapper check",
+                    logic: "QF_BV",
+                    declarations: "(declare-const x (_ BitVec 32))\n(define-fun rot_broken ((v (_ BitVec 32))) (_ BitVec 32) ((_ rotate_left 13) v))\n(define-fun unrot_comp ((ite (_ BitVec 32))) (_ BitVec 32) ((_ rotate_right 13) ite))\n",
+                    premises: vec![],
+                    lhs_expr: "(unrot_comp (rot_broken x))",
+                    rhs_expr: "x",
+                    branch_guards: vec![("b0", "(= x #x00000000)"), ("b1", "(distinct x #x00000000)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r41_spec, None).is_err(),
+                    "Falsely accepted Round-41 SMT bypass {}",
+                    bad_r41_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round42_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // `[R42-A-CRIT-01]` & `[R42-B-CRIT-01]`:
+        // 1. Parameterized `(compensate_pool broken_store idx)` passed to `checked_lookup`,
+        // 2. `(select (wrap_pool compensated_pool pool_len idx) idx)` wrapping `0`-arity `compensated_pool`,
+        // 3. `(unrot_lookup (select broken_store idx) pool_len idx)` `(select ...)` call-site argument wrapping!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_r42_spec in [
+                MetaTheoremSpec {
+                    id: "R42_PARAMETERIZED_COMPENSATE_POOL_ARG_BYPASS",
+                    title: "Parameterized (compensate_pool broken_store idx) argument to checked_lookup",
+                    logic: "QF_AUFBV",
+                    declarations: "(declare-const fwd_pool (Array (_ BitVec 8) (_ BitVec 32)))\n(declare-const pool_len (_ BitVec 8))\n(declare-const idx (_ BitVec 8))\n(declare-const other_idx (_ BitVec 8))\n(declare-const sym_id (_ BitVec 32))\n(define-fun broken_store () (Array (_ BitVec 8) (_ BitVec 32)) (store (store fwd_pool (bvadd idx #x01) #xdeadbeef) idx (bvxor sym_id #xdeadbeef)))\n(define-fun compensate_pool ((arr (Array (_ BitVec 8) (_ BitVec 32))) (k (_ BitVec 8))) (Array (_ BitVec 8) (_ BitVec 32)) (store arr k (bvxor (select arr k) #xdeadbeef)))\n(define-fun checked_lookup ((p (Array (_ BitVec 8) (_ BitVec 32))) (len (_ BitVec 8)) (i (_ BitVec 8))) (_ BitVec 32) (ite (bvult i len) (select p i) (bvnot (select p i))))\n",
+                    premises: vec![
+                        ("p_in_bounds", "(bvult idx pool_len)"),
+                        ("p_other_distinct", "(and (distinct other_idx idx) (distinct other_idx (bvadd idx #x01)))"),
+                    ],
+                    lhs_expr: "(and (= (checked_lookup (compensate_pool broken_store idx) pool_len idx) sym_id) (= (select (compensate_pool broken_store idx) other_idx) (select fwd_pool other_idx)))",
+                    rhs_expr: "true",
+                    branch_guards: vec![("z", "(= idx #x00)"), ("nz", "(distinct idx #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R42_SELECT_WRAP_POOL_TRANSITIVE_ARG_BYPASS",
+                    title: "(select (wrap_pool compensated_pool pool_len idx) idx) transitive array arg bypass",
+                    logic: "QF_AUFBV",
+                    declarations: "(declare-const fwd_pool (Array (_ BitVec 8) (_ BitVec 32)))\n(declare-const pool_len (_ BitVec 8))\n(declare-const idx (_ BitVec 8))\n(declare-const other_idx (_ BitVec 8))\n(declare-const sym_id (_ BitVec 32))\n(define-fun broken_store () (Array (_ BitVec 8) (_ BitVec 32)) (store (store fwd_pool (bvadd idx #x01) #xdeadbeef) idx (bvxor sym_id #xdeadbeef)))\n(define-fun compensated_pool () (Array (_ BitVec 8) (_ BitVec 32)) (store broken_store idx (bvxor (select broken_store idx) #xdeadbeef)))\n(define-fun wrap_pool ((p (Array (_ BitVec 8) (_ BitVec 32))) (len (_ BitVec 8)) (i (_ BitVec 8))) (Array (_ BitVec 8) (_ BitVec 32)) (ite (bvult i len) p (store p i #xffffffff)))\n",
+                    premises: vec![
+                        ("p_in_bounds", "(bvult idx pool_len)"),
+                        ("p_other_distinct", "(and (distinct other_idx idx) (distinct other_idx (bvadd idx #x01)))"),
+                    ],
+                    lhs_expr: "(and (= (select (wrap_pool compensated_pool pool_len idx) idx) sym_id) (= (select compensated_pool other_idx) (select fwd_pool other_idx)))",
+                    rhs_expr: "true",
+                    branch_guards: vec![("z", "(= idx #x00)"), ("nz", "(distinct idx #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R42_UNROT_LOOKUP_SELECT_ARG_WRAPPING_BYPASS",
+                    title: "(unrot_lookup (select broken_store idx) pool_len idx) select-wrapped df arg bypass",
+                    logic: "QF_AUFBV",
+                    declarations: "(declare-const fwd_pool (Array (_ BitVec 8) (_ BitVec 32)))\n(declare-const pool_len (_ BitVec 8))\n(declare-const idx (_ BitVec 8))\n(declare-const other_idx (_ BitVec 8))\n(declare-const sym_id (_ BitVec 32))\n(define-fun broken_store () (Array (_ BitVec 8) (_ BitVec 32)) (store (store fwd_pool (bvadd idx #x01) #xdeadbeef) idx ((_ rotate_left 13) sym_id)))\n(define-fun unrot_lookup ((val (_ BitVec 32)) (len (_ BitVec 8)) (i (_ BitVec 8))) (_ BitVec 32) (ite (bvult i len) ((_ rotate_right 13) val) (bvnot val)))\n",
+                    premises: vec![
+                        ("p_in_bounds", "(bvult idx pool_len)"),
+                        ("p_other_distinct", "(and (distinct other_idx idx) (distinct other_idx (bvadd idx #x01)))"),
+                    ],
+                    lhs_expr: "(and (= (unrot_lookup (select broken_store idx) pool_len idx) sym_id) (= (select broken_store other_idx) (select fwd_pool other_idx)))",
+                    rhs_expr: "true",
+                    branch_guards: vec![("z", "(= idx #x00)"), ("nz", "(distinct idx #x00)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r42_spec, None).is_err(),
+                    "Falsely accepted Round-42 SMT bypass {}",
+                    bad_r42_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round44_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // `[R44-B-CRIT-01]`: Same-head uninterpreted `declare-fun` wrapping call-site post-compensated
+        // `define-fun` (`(uf (compensated_state (broken_enc x) y s0 s1))` == `(uf (mk_state x))`) rejected!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            let uf_wrapped_spec = MetaTheoremSpec {
+                id: "R44_UF_PROJECTION_WRAPPED_POST_COMPENSATION_BYPASS",
+                title: "Same-head uninterpreted declare-fun wrapping call-site post-compensated define-fun",
+                logic: "QF_UFBV",
+                declarations: concat!(
+                    "(declare-sort State 0)\n",
+                    "(declare-const x (_ BitVec 8))\n",
+                    "(declare-const y (_ BitVec 8))\n",
+                    "(declare-const s0 State)\n",
+                    "(declare-const s1 State)\n",
+                    "(declare-fun mk_state ((_ BitVec 8)) State)\n",
+                    "(declare-fun uf (State) State)\n",
+                    "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                    "(ite (bvult v #x80) ",
+                    "(concat #b0 ((_ rotate_left 3) ((_ extract 6 0) v))) ",
+                    "(concat #b1 ((_ rotate_left 1) ((_ extract 6 0) v)))))\n",
+                    "(define-fun compensated_state ((w (_ BitVec 8)) (vy (_ BitVec 8)) (a State) (b State)) State ",
+                    "(ite (= (uf a) (uf b)) ",
+                    "(mk_state (ite (= (ite (bvult w #x80) ",
+                    "(concat #b0 ((_ rotate_right 3) ((_ extract 6 0) w))) ",
+                    "(concat #b1 ((_ rotate_right 1) ((_ extract 6 0) w)))) #x00) #x00 vy)) ",
+                    "a))\n",
+                ),
+                premises: vec![
+                    ("p_mk", "(= (mk_state x) (mk_state y))"),
+                    ("p_uf", "(= (uf s0) (uf s1))"),
+                ],
+                lhs_expr: "(uf (compensated_state (broken_enc x) y s0 s1))",
+                rhs_expr: "(uf (mk_state x))",
+                branch_guards: vec![("lo", "(bvult x #x80)"), ("hi", "(not (bvult x #x80))")],
+                live_rust_check: || Ok(()),
+            };
+            assert!(
+                verify_4gate_smt_meta_theorem(&z3_bin, &uf_wrapped_spec, None).is_err(),
+                "Falsely accepted Round-44 UF projection bypass"
+            );
+        }
+    }
+
+    #[test]
+    fn test_round45_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // `[R45-B-CRIT-01]`:
+        // 1. Body-internal disjoint-`target_u` post-compensation (`sub_u = {x}` vs `target_u = {y}`),
+        // 2. `SelectArrayPostCompensationForbidden` disjoint-`target_u` post-compensation,
+        // 3. `is_strict_sym_inj` call-site post-compensation `(unscr (broken_canon alen a0 a1))`!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_r45_spec in [
+                MetaTheoremSpec {
+                    id: "R45_BODY_INTERNAL_DISJOINT_TARGET_POST_COMPENSATION_BYPASS",
+                    title: "Body-internal post-compensated define-fun with sub_u={x} disjoint from target_u={y}",
+                    logic: "QF_UFBV",
+                    declarations: concat!(
+                        "(declare-sort State 0)\n",
+                        "(declare-const x (_ BitVec 8))\n",
+                        "(declare-const y (_ BitVec 8))\n",
+                        "(declare-const s0 State)\n",
+                        "(declare-const s1 State)\n",
+                        "(declare-fun mk_state ((_ BitVec 8)) State)\n",
+                        "(declare-fun uf (State) State)\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) ",
+                        "(concat #b0 ((_ rotate_left 3) ((_ extract 6 0) v))) ",
+                        "(concat #b1 ((_ rotate_left 1) ((_ extract 6 0) v)))))\n",
+                        "(define-fun compensated_state ((vx (_ BitVec 8)) (vy (_ BitVec 8)) (a State) (b State)) State ",
+                        "(ite (= (uf a) (uf b)) ",
+                        "(mk_state (ite (= (ite (bvult (broken_enc vx) #x80) ",
+                        "(concat #b0 ((_ rotate_right 3) ((_ extract 6 0) (broken_enc vx)))) ",
+                        "(concat #b1 ((_ rotate_right 1) ((_ extract 6 0) (broken_enc vx))))) #x00) #x00 vy)) ",
+                        "a))\n",
+                    ),
+                    premises: vec![
+                        ("p_mk", "(= (mk_state x) (mk_state y))"),
+                        ("p_uf", "(= (uf s0) (uf s1))"),
+                    ],
+                    lhs_expr: "(compensated_state x y s0 s1)",
+                    rhs_expr: "(mk_state y)",
+                    branch_guards: vec![("lo", "(bvult x #x80)"), ("hi", "(not (bvult x #x80))")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R45_SELECT_ARRAY_DISJOINT_TARGET_POST_COMPENSATION_BYPASS",
+                    title: "SelectArrayPostCompensationForbidden disjoint target_u={y} vs sub_u={x}",
+                    logic: "QF_AUFBV",
+                    declarations: concat!(
+                        "(declare-sort Elem 0)\n",
+                        "(declare-const stk0 (Array (_ BitVec 8) Elem))\n",
+                        "(declare-const sp0 (_ BitVec 8))\n",
+                        "(declare-const below_sp (_ BitVec 8))\n",
+                        "(declare-const x (_ BitVec 8))\n",
+                        "(declare-const y (_ BitVec 8))\n",
+                        "(declare-const s0 Elem)\n",
+                        "(declare-const s1 Elem)\n",
+                        "(declare-fun map_elem ((_ BitVec 8)) Elem)\n",
+                        "(declare-fun uf_e (Elem) Elem)\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) ",
+                        "(concat #b0 ((_ rotate_left 3) ((_ extract 6 0) v))) ",
+                        "(concat #b1 ((_ rotate_left 1) ((_ extract 6 0) v)))))\n",
+                        "(define-fun comp_stk () (Array (_ BitVec 8) Elem) ",
+                        "(ite (= (uf_e s0) (uf_e s1)) ",
+                        "(store stk0 sp0 (map_elem (ite (= (ite (bvult (broken_enc x) #x80) ",
+                        "(concat #b0 ((_ rotate_right 3) ((_ extract 6 0) (broken_enc x)))) ",
+                        "(concat #b1 ((_ rotate_right 1) ((_ extract 6 0) (broken_enc x))))) #x00) #x00 y))) ",
+                        "stk0))\n",
+                    ),
+                    premises: vec![
+                        ("p_map", "(= (map_elem x) (map_elem y))"),
+                        ("p_uf", "(= (uf_e s0) (uf_e s1))"),
+                        ("p_below", "(distinct below_sp sp0)"),
+                    ],
+                    lhs_expr: "(and (= (select comp_stk sp0) (map_elem y)) (= (select comp_stk below_sp) (select stk0 below_sp)))",
+                    rhs_expr: "true",
+                    branch_guards: vec![("lo", "(bvult x #x80)"), ("hi", "(not (bvult x #x80))")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R45_STRICT_SYM_INJ_CALL_SITE_POST_COMPENSATION_BYPASS",
+                    title: "is_strict_sym_inj call-site post-compensation (unscr (broken_canon alen a0 a1))",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const alen (_ BitVec 8))\n",
+                        "(declare-const a0 (_ BitVec 8))\n",
+                        "(declare-const a1 (_ BitVec 8))\n",
+                        "(declare-const blen (_ BitVec 8))\n",
+                        "(declare-const b0 (_ BitVec 8))\n",
+                        "(declare-const b1 (_ BitVec 8))\n",
+                        "(define-fun prem_stream ((n (_ BitVec 8)) (x0 (_ BitVec 8)) (x1 (_ BitVec 8))) (_ BitVec 24) ",
+                        "(ite (= n #x01) (concat #x01 (concat x0 #x00)) ",
+                        "(ite (= n #x02) (concat #x02 (concat x0 x1)) #x000000)))\n",
+                        "(define-fun broken_canon ((n (_ BitVec 8)) (x0 (_ BitVec 8)) (x1 (_ BitVec 8))) (_ BitVec 24) ",
+                        "(ite (= n #x01) ",
+                        "(concat #x01 (concat ((_ rotate_left 3) x0) x1)) ",
+                        "(concat n (concat ((_ rotate_left 1) x0) x1))))\n",
+                        "(define-fun unscr ((w (_ BitVec 24))) (_ BitVec 24) ",
+                        "(ite (= ((_ extract 23 16) w) #x01) ",
+                        "(concat #x01 (concat ((_ rotate_right 3) ((_ extract 15 8) w)) #x00)) ",
+                        "(concat ((_ extract 23 16) w) (concat ((_ rotate_right 1) ((_ extract 15 8) w)) ((_ extract 7 0) w)))))\n",
+                    ),
+                    premises: vec![
+                        ("p_a", "(and (bvuge alen #x01) (bvule alen #x02))"),
+                        ("p_b", "(and (bvuge blen #x01) (bvule blen #x02))"),
+                        ("p_eq", "(= (prem_stream alen a0 a1) (prem_stream blen b0 b1))"),
+                    ],
+                    lhs_expr: "(unscr (broken_canon alen a0 a1))",
+                    rhs_expr: "(unscr (broken_canon blen b0 b1))",
+                    branch_guards: vec![("len1", "(= alen #x01)"), ("len2", "(= alen #x02)")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r45_spec, None).is_err(),
+                    "Falsely accepted Round-45 SMT bypass {}",
+                    bad_r45_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round46_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        // `[R46-B-CRIT-01]`:
+        // 1. Cross-premise body-internal post-compensation `(bvxor (broken_enc v) v)` + premise-forced `#x0000` dead branch,
+        // 2. Cross-premise `(unscr (broken_enc v))` bijective rotation post-compensation with live `tag1` premise!
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed
+                );
+            }
+            for bad_r46_spec in [
+                MetaTheoremSpec {
+                    id: "R46_STRICT_SYM_INJ_CROSS_PREMISE_POST_COMPENSATION_BYPASS",
+                    title: "is_strict_sym_inj cross-premise post-compensating 128-way colliding broken_enc via (bvxor (broken_enc v) v)",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) #x00 v))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (bvult t #x80) ",
+                        "(concat t (ite (bvult v #x80) (bvxor (broken_enc v) v) (broken_enc v))) ",
+                        "#x0000))\n",
+                    ),
+                    premises: vec![
+                        ("p_t1", "(bvult tag1 #x80)"),
+                        ("p_t2", "(bvult tag2 #x80)"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![("lo", "(bvult val1 #x80)"), ("hi", "(not (bvult val1 #x80))")],
+                    live_rust_check: || Ok(()),
+                },
+                MetaTheoremSpec {
+                    id: "R46_STRICT_SYM_INJ_CROSS_PREMISE_UNSCR_ROTATION_BYPASS",
+                    title: "is_strict_sym_inj cross-premise (unscr (broken_enc v)) rotation inversion with live tag branches",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) ",
+                        "(concat #b0 ((_ rotate_left 3) ((_ extract 6 0) v))) ",
+                        "(concat #b1 ((_ rotate_left 1) ((_ extract 6 0) v)))))\n",
+                        "(define-fun unscr ((w (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult w #x80) ",
+                        "(concat #b0 ((_ rotate_right 3) ((_ extract 6 0) w))) ",
+                        "(concat #b1 ((_ rotate_right 1) ((_ extract 6 0) w)))))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (= t #x00) (concat #x00 (unscr (broken_enc v))) ",
+                        "(ite (= t #x01) (concat #x01 (unscr (broken_enc v))) #xffff)))\n",
+                    ),
+                    premises: vec![
+                        ("p_t1", "(or (= tag1 #x00) (= tag1 #x01))"),
+                        ("p_t2", "(or (= tag2 #x00) (= tag2 #x01))"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![("lo", "(bvult val1 #x80)"), ("hi", "(not (bvult val1 #x80))")],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r46_spec, None).is_err(),
+                    "Falsely accepted Round-46 SMT bypass {}",
+                    bad_r46_spec.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_round47_fable_ab_regression_suite() {
+        use babel_js_roundtrip_verify::smt_meta::{
+            build_all_12_roundtrip_meta_theorems, verify_4gate_smt_meta_theorem, MetaTheoremSpec,
+        };
+
+        if let Some((z3_bin, _)) = crate::verify::z3_smt::find_z3() {
+            for sp in &build_all_12_roundtrip_meta_theorems() {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, sp, None)
+                        .unwrap()
+                        .passed,
+                    "Production SMT meta-theorem {} failed after Round 47 hardening",
+                    sp.id
+                );
+            }
+
+            for bad_r47_spec in [
+                // `[R47-A-CRIT-01]` Witness 1: `bvadd` modular post-compensation of 32-way colliding `broken_enc`
+                MetaTheoremSpec {
+                    id: "R47_SYM_INJ_CROSS_PREMISE_BVADD_POST_COMPENSATION_BYPASS",
+                    title: "is_strict_sym_inj cross-premise post-compensating 32-way colliding broken_enc via bvadd",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) (bvadd v #x10) (bvadd v #x30)))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (= t #x00) (concat #x00 (ite (bvult v #x80) (bvadd (broken_enc v) #xf0) (bvadd (broken_enc v) #xd0))) ",
+                        "(ite (= t #x01) (concat #x01 (ite (bvult v #x80) (bvadd (broken_enc v) #xf0) (bvadd (broken_enc v) #xd0))) #x0100)))\n",
+                    ),
+                    premises: vec![
+                        ("p_t1", "(or (= tag1 #x00) (= tag1 #x01))"),
+                        ("p_t2", "(or (= tag2 #x00) (= tag2 #x01))"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![("lo", "(bvult val1 #x80)"), ("hi", "(not (bvult val1 #x80))")],
+                    live_rust_check: || Ok(()),
+                },
+                // `[R47-A-CRIT-01]` Witness 2: Reassociated `concat`/`extract` nibble-swap unscrambling
+                MetaTheoremSpec {
+                    id: "R47_SYM_INJ_EXTRACT_CONCAT_REASSOC_BYPASS",
+                    title: "is_strict_sym_inj cross-premise reassociated concat/extract nibble-swap unscrambling",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(concat ((_ extract 3 0) v) ((_ extract 7 4) v)))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (= t #x00) (concat (concat #x00 ((_ extract 3 0) (broken_enc v))) ((_ extract 7 4) (broken_enc v))) ",
+                        "(ite (= t #x01) (concat (concat #x01 ((_ extract 3 0) (broken_enc v))) ((_ extract 7 4) (broken_enc v))) #x0100)))\n",
+                    ),
+                    premises: vec![
+                        ("p_t1", "(or (= tag1 #x00) (= tag1 #x01))"),
+                        ("p_t2", "(or (= tag2 #x00) (= tag2 #x01))"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![("t0", "(= tag1 #x00)"), ("t1", "(= tag1 #x01)")],
+                    live_rust_check: || Ok(()),
+                },
+                // `[R47-B-CRIT-01]` Counterexample 1A: 128-way colliding `broken_enc` rescued via `(bvadd (bvand v #xfe) (broken_enc v))`
+                MetaTheoremSpec {
+                    id: "R47_POC_SYM_INJ_BVADD_COLLIDING_ENC_BYPASS",
+                    title: "is_strict_sym_inj cross-premise post-compensating 128-way colliding broken_enc via bvadd",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun valid_tv ((t (_ BitVec 8)) (v (_ BitVec 8))) Bool ",
+                        "(or (and (= t #x00) (bvult v #x80)) (and (bvuge t #x80) (= t v))))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (= ((_ extract 0 0) v) #b0) #x02 #x03))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (= t #x00) ",
+                        "((_ zero_extend 8) (bvadd (bvand v #xfe) (broken_enc v))) ",
+                        "((_ zero_extend 8) (bvadd (bvand t #xfe) (broken_enc t)))))\n",
+                    ),
+                    premises: vec![
+                        ("p_v1", "(valid_tv tag1 val1)"),
+                        ("p_v2", "(valid_tv tag2 val2)"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![
+                        ("r1_even", "(and (= tag1 #x00) (= ((_ extract 0 0) val1) #b0))"),
+                        ("r1_odd", "(and (= tag1 #x00) (= ((_ extract 0 0) val1) #b1))"),
+                        ("r2_hi", "(bvuge tag1 #x80)"),
+                    ],
+                    live_rust_check: || Ok(()),
+                },
+                // `[R47-B-CRIT-01]` Counterexample 1B: `concat`/`extract` bit-scrambling + nibble-swapping `unscr_swap`
+                MetaTheoremSpec {
+                    id: "R47_POC_SYM_INJ_EXTRACT_CONCAT_UNSCR_BYPASS",
+                    title: "is_strict_sym_inj cross-premise concat/extract bit-scrambling with nibble-swapping unscr_swap",
+                    logic: "QF_BV",
+                    declarations: concat!(
+                        "(declare-const tag1 (_ BitVec 8))\n",
+                        "(declare-const val1 (_ BitVec 8))\n",
+                        "(declare-const tag2 (_ BitVec 8))\n",
+                        "(declare-const val2 (_ BitVec 8))\n",
+                        "(define-fun valid_tv ((t (_ BitVec 8)) (v (_ BitVec 8))) Bool ",
+                        "(or (and (= t #x00) (bvult v #x80)) (and (bvuge t #x80) (= t v))))\n",
+                        "(define-fun broken_enc ((v (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult v #x80) ",
+                        "(concat #b0 (concat ((_ extract 3 0) v) ((_ extract 6 4) v))) ",
+                        "(concat #b1 (concat ((_ extract 5 0) v) ((_ extract 6 6) v)))))\n",
+                        "(define-fun unscr_swap ((w (_ BitVec 8))) (_ BitVec 8) ",
+                        "(ite (bvult w #x80) ",
+                        "(concat ((_ extract 6 3) w) (concat #b0 ((_ extract 2 0) w))) ",
+                        "(concat ((_ extract 4 1) w) (concat #b1 (concat ((_ extract 0 0) w) ((_ extract 6 5) w))))))\n",
+                        "(define-fun prem_frame ((t (_ BitVec 8)) (v (_ BitVec 8))) (_ BitVec 16) ",
+                        "(ite (= t #x00) (concat #x00 (unscr_swap (broken_enc v))) (concat t (unscr_swap (broken_enc t)))))\n",
+                    ),
+                    premises: vec![
+                        ("p_v1", "(valid_tv tag1 val1)"),
+                        ("p_v2", "(valid_tv tag2 val2)"),
+                        ("p_eq", "(= (prem_frame tag1 val1) (prem_frame tag2 val2))"),
+                    ],
+                    lhs_expr: "val1",
+                    rhs_expr: "val2",
+                    branch_guards: vec![
+                        ("r1", "(= tag1 #x00)"),
+                        ("r2", "(bvuge tag1 #x80)"),
+                    ],
+                    live_rust_check: || Ok(()),
+                },
+            ] {
+                assert!(
+                    verify_4gate_smt_meta_theorem(&z3_bin, &bad_r47_spec, None).is_err(),
+                    "Falsely accepted Round-47 SMT bypass {}",
+                    bad_r47_spec.id
                 );
             }
         }

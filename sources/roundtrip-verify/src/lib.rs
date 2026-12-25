@@ -13,12 +13,15 @@ pub mod net_outline;
 pub mod smt_meta;
 
 use crate::invisible::{
-    audit_invisible_characters, classify_source_bytes_for_lang, InvisibleAuditOutcome, SourceLang,
+    audit_invisible_characters_for_lang, classify_source_bytes_for_lang, InvisibleAuditOutcome,
+    SourceLang,
 };
 use crate::net_outline::{
     split_and_parse_footer, verify_compact_payload_and_seal,
-    verify_no_rogue_preprocessor_or_splice, verify_outline_and_coverage_floor,
-    verify_strict_dyck_balance, verify_target_origin_outline_floor, IndependentOutlineCensus,
+    verify_declared_axioms_against_live_code, verify_no_rogue_preprocessor_or_splice,
+    verify_outline_and_coverage_floor, verify_strict_dyck_balance,
+    verify_target_origin_declared_axioms, verify_target_origin_outline_floor,
+    IndependentOutlineCensus,
 };
 
 /// Individual single-check verifier faults (`VF01`..`VF12`) modeled on
@@ -139,17 +142,33 @@ impl VerifierDoor {
 
         // 1. CV-1: `invisible-characters` gate on JS, C++20, and C# 13
         let skip_inv = fault == Some(VerifierFault::VF03DisableInvisibleCharactersGate);
-        let inv_js = audit_invisible_characters(input.rel_path, orig_js_str, &js_roles, skip_inv);
+        let inv_js = invisible::audit_invisible_characters_for_lang(
+            input.rel_path,
+            orig_js_str,
+            &js_roles,
+            SourceLang::Js,
+            skip_inv,
+        );
         if let Some(v) = inv_js.violations.first() {
             return Err(format!("InvisibleViolation(js): {}", v.detail));
         }
-        let inv_cpp =
-            audit_invisible_characters("emitted_cpp", input.emitted_cpp, &cpp_roles, skip_inv);
+        let inv_cpp = audit_invisible_characters_for_lang(
+            "emitted_cpp",
+            input.emitted_cpp,
+            &cpp_roles,
+            SourceLang::Cpp20,
+            skip_inv,
+        );
         if let Some(v) = inv_cpp.violations.first() {
             return Err(format!("InvisibleViolation(cpp): {}", v.detail));
         }
-        let inv_cs =
-            audit_invisible_characters("emitted_cs", input.emitted_cs, &cs_roles, skip_inv);
+        let inv_cs = audit_invisible_characters_for_lang(
+            "emitted_cs",
+            input.emitted_cs,
+            &cs_roles,
+            SourceLang::CSharp13,
+            skip_inv,
+        );
         if let Some(v) = inv_cs.violations.first() {
             return Err(format!("InvisibleViolation(cs): {}", v.detail));
         }
@@ -200,6 +219,23 @@ impl VerifierDoor {
         cpp_census.js_record_aliases = rec_cnt;
         cs_census.js_functions = fn_cnt;
         cs_census.js_record_aliases = rec_cnt;
+        if !skip_seal {
+            if cpp_env.opt_tier != cs_env.opt_tier {
+                return Err(format!(
+                    "CrossTargetOptTierMismatch in '{}': cpp='{}' != cs='{}'",
+                    input.rel_path, cpp_env.opt_tier, cs_env.opt_tier
+                ));
+            }
+            if !skip_cov {
+                verify_declared_axioms_against_live_code(
+                    orig_js_str,
+                    &cpp_env.live_body,
+                    &cs_env.live_body,
+                    &cpp_census.declared_axioms,
+                    &cs_census.declared_axioms,
+                )?;
+            }
+        }
 
         // 6. Live-body re-emission lock (defeats shadow-comment desync / live code tampering!)
         if fault != Some(VerifierFault::VF07DisableLiveBodyReemitLock) {
@@ -273,15 +309,38 @@ impl VerifierDoor {
             classify_source_bytes_for_lang(input.emitted_js_from_cpp, SourceLang::Js);
         let js_cs_roles = classify_source_bytes_for_lang(input.emitted_js_from_cs, SourceLang::Js);
 
-        // 1. CV-1: `invisible-characters` + preprocessor/splice gate on C++20, C# 13, and both emitted JS files
+        // 1. CV-1: `invisible-characters` gate on C++20, C# 13, and both emitted JS files
         let skip_inv = fault == Some(VerifierFault::VF03DisableInvisibleCharactersGate);
-        for (lbl, txt, roles) in [
-            ("orig_cpp", orig_cpp_str, &cpp_roles[..]),
-            ("orig_cs", orig_cs_str, &cs_roles[..]),
-            ("js_from_cpp", input.emitted_js_from_cpp, &js_cpp_roles[..]),
-            ("js_from_cs", input.emitted_js_from_cs, &js_cs_roles[..]),
+        let inv_cpp = audit_invisible_characters_for_lang(
+            "orig_cpp",
+            orig_cpp_str,
+            &cpp_roles,
+            SourceLang::Cpp20,
+            skip_inv,
+        );
+        if let Some(v) = inv_cpp.violations.first() {
+            return Err(format!(
+                "TargetOriginInvisibleViolation(orig_cpp): {}",
+                v.detail
+            ));
+        }
+        for (lbl, txt, roles, slang) in [
+            ("orig_cs", orig_cs_str, &cs_roles[..], SourceLang::CSharp13),
+            (
+                "js_from_cpp",
+                input.emitted_js_from_cpp,
+                &js_cpp_roles[..],
+                SourceLang::Js,
+            ),
+            (
+                "js_from_cs",
+                input.emitted_js_from_cs,
+                &js_cs_roles[..],
+                SourceLang::Js,
+            ),
         ] {
-            let rep = audit_invisible_characters(lbl, txt, roles, skip_inv);
+            let rep =
+                invisible::audit_invisible_characters_for_lang(lbl, txt, roles, slang, skip_inv);
             if let Some(v) = rep.violations.first() {
                 return Err(format!(
                     "TargetOriginInvisibleViolation({lbl}): {}",
@@ -289,8 +348,6 @@ impl VerifierDoor {
                 ));
             }
         }
-        verify_no_rogue_preprocessor_or_splice(orig_cpp_str, &cpp_roles, SourceLang::Cpp20)?;
-        verify_no_rogue_preprocessor_or_splice(orig_cs_str, &cs_roles, SourceLang::CSharp13)?;
 
         // 2. Split & validate `origin-cpp20` (`BJC1`) and `origin-csharp13` (`BJN1`) JS footers
         let js_cpp_env = split_and_parse_footer(input.emitted_js_from_cpp)?;
@@ -318,6 +375,10 @@ impl VerifierDoor {
 
         // 4. Independent `"The Net"` outline & NonVacuousProgress coverage floor
         let skip_cov = fault == Some(VerifierFault::VF05DisableOutlineAndCoverageFloor);
+        if !skip_cov {
+            verify_no_rogue_preprocessor_or_splice(orig_cpp_str, &cpp_roles, SourceLang::Cpp20)?;
+            verify_no_rogue_preprocessor_or_splice(orig_cs_str, &cs_roles, SourceLang::CSharp13)?;
+        }
         let (fn_cnt_cpp, rec_cnt_cpp) = verify_target_origin_outline_floor(
             &js_cpp_env.live_body,
             &js_cpp_live_roles,
@@ -357,6 +418,16 @@ impl VerifierDoor {
         cpp_census.js_record_aliases = rec_cnt_cpp;
         cs_census.js_functions = fn_cnt_cs;
         cs_census.js_record_aliases = rec_cnt_cs;
+        if !skip_seal && !skip_cov {
+            verify_target_origin_declared_axioms(
+                orig_cpp_str,
+                orig_cs_str,
+                &js_cpp_env.live_body,
+                &js_cs_env.live_body,
+                &cpp_census.declared_axioms,
+                &cs_census.declared_axioms,
+            )?;
+        }
 
         // 6. Live-JS body re-decompilation lock (defeats shadow-comment desync / live JS tampering!)
         if fault != Some(VerifierFault::VF07DisableLiveBodyReemitLock) {
@@ -407,7 +478,7 @@ impl VerifierDoor {
         }
 
         Ok(RoundtripUnitVerdict {
-            invisible: InvisibleAuditOutcome::default(),
+            invisible: inv_cpp,
             cpp_census,
             cs_census,
         })

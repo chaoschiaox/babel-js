@@ -1,8 +1,9 @@
 /-
-  BabelJs.Theorems — 20 Closed `Prop` Specification Statements (`T01`..`T20`, Zero Proof Imports!)
-  Every statement imports ONLY `BabelJs.Model` and `BabelJs.Validator` and couples both modules.
+  BabelJs.Theorems — 23 Closed `Prop` Specification Statements (`T01`..`T23`, Zero Proof Imports!)
+  Every statement imports ONLY `BabelJs.Model`, `BabelJs.Descriptions`, and `BabelJs.Validator`.
 -/
 import BabelJs.Model
+import BabelJs.Descriptions
 import BabelJs.Validator
 
 namespace BabelJs.Theorems
@@ -47,15 +48,15 @@ def T04_Ieee754SignedZeroAndNaNSound : Prop :=
 /-- `T05`: ECMA-262 `ToInt32`/`ToUint32` Shift-Mask (`< 32`) UB-Freedom & Unsigned `>>>` 4-Way Parity (`CV-3`, `VF14`) —
     `jsShiftCount31` is strictly `< 32` for all inputs, and `checkExprFourWay none` guarantees 4-way parity and zero C++20 shift UB. -/
 def T05_BitwiseToInt32ShiftMaskSound : Prop :=
-  ∀ (env : EvalEnv) (op : BitOp) (jl jr : JsExpr) (ml mr : MirExpr)
+  (∀ (y : JsNum), jsShiftCount31 y < 32) ∧
+  (∀ (env : EvalEnv) (op : BitOp) (jl jr : JsExpr) (ml mr : MirExpr)
     (cl cr : CppExpr) (csl csr : CsExpr) (cmask csmask : Bool),
     checkExprFourWay none []
       (.bit op jl jr) (.mirBit op ml mr)
       (.cppBitIntrinsic op cmask cl cr) (.csJsRtBit op csmask csl csr) = true →
-    jsShiftCount31 env.inputY < 32 ∧
     evalMirExpr env [] (.mirBit op ml mr) = evalJsExpr env [] (.bit op jl jr) ∧
     evalCppExpr env [] (.cppBitIntrinsic op cmask cl cr) = evalJsExpr env [] (.bit op jl jr) ∧
-    evalCsExpr env [] (.csJsRtBit op csmask csl csr) = evalJsExpr env [] (.bit op jl jr)
+    evalCsExpr env [] (.csJsRtBit op csmask csl csr) = evalJsExpr env [] (.bit op jl jr))
 
 /-- `T06`: Ordered 4-Way Expression, Non-Commutative `sub`, & Bounds-Checked Array Trap Soundness (`CV-3`, `VF15`) —
     `checkExprFourWay none []` guarantees exact `ExprRes` parity (including deterministic `panickedTrap` on OOB). -/
@@ -246,5 +247,41 @@ def T20_ManyToOneFoldedProgramsDistinctBytesRoundtrip : Prop :=
     stripLiveFooterCs (canonicalAdvice sampleFoldedJs).csUnit ∧
   verifyConversionBundle none (canonicalAdvice sampleUnfoldedJs) = true ∧
   verifyConversionBundle none (canonicalAdvice sampleFoldedJs) = true
+
+/-- `T21`: Symmetric Target-Origin (`C++20 -> JS -> C++20` `BJC1` & `C# 13 -> JS -> C# 13` `BJN1`) Byte-Identical
+    Source Round-Trip & `#pragma STDC FP_CONTRACT OFF` 4-Way Unfused IEEE-754 Soundness —
+    verified target-origin pairs recover `origCpp.rawBytes` and `origCs.rawBytes` byte-for-byte, lock live JS bodies,
+    preserve 4-way operational semantics, and eliminate ARM64/x86 FMA contraction drift! -/
+def T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip : Prop :=
+  ∀ (tb : TargetOriginPairBundle) (env : EvalEnv),
+    verifyTargetOriginPair none tb = true →
+    tb.recoveredCppBytes = tb.origCpp.rawBytes ∧
+    tb.recoveredCsBytes = tb.origCs.rawBytes ∧
+    tb.jsFromCpp.liveJs = tb.reemittedJsFromCppLive ∧
+    tb.jsFromCs.liveJs = tb.reemittedJsFromCsLive ∧
+    evalCppMulAddProbe tb.origCpp.hasFpContractOffPragma = evalJsMulAddProbe ∧
+    evalCpp20Unit env tb.origCpp.unit = evalJsUnit env tb.jsFromCpp.liveJs ∧
+    evalCSharp13Unit env tb.origCs.unit = evalJsUnit env tb.jsFromCs.liveJs
+
+/-- `T22`: Target-Origin Live-JS Shadow-Desync / Tamper Refusal (`origin-cpp20` & `origin-csharp13`, `VF07`) —
+    if `reverseJsToTargetChecked` accepts a coupled JS artifact (`origin-cpp20` or `origin-csharp13`),
+    `recBytes` is decoded from `buildTargetOriginPoolsFromLiveJs art.liveJs` and `reemitJs recBytes = some art.liveJs`! -/
+def T22_TargetOriginLiveJsTamperRefused : Prop :=
+  ∀ (isCs : Bool) (reemitJs : List UInt8 → Option JsUnit) (art : CoupledJsFromTarget) (recBytes : List UInt8),
+    reverseJsToTargetChecked isCs reemitJs art = some recBytes →
+    art.originFooter.targetLang = (if isCs then "origin-csharp13" else "origin-cpp20") ∧
+    decodeBjr1PayloadToBytes (buildTargetOriginPoolsFromLiveJs art.liveJs) art.originFooter.payload = some recBytes ∧
+    reemitJs recBytes = some art.liveJs
+
+/-- `T23`: Target-Origin Pool-Coupled `PutGet` + `GetPut` Exact Byte Recovery (`C++20 -> JS -> C++20` & `C# 13 -> JS -> C# 13`) —
+    converting any `Cpp20OriginUnit` (`BJC1`) or `CSharp13OriginUnit` (`BJN1`) to coupled JS and reversing via
+    `reverseJsToTargetChecked` (rebuilding `MirPools` solely from `liveJs`!) recovers `cppOrig.rawBytes` and `csOrig.rawBytes`! -/
+def T23_TargetOriginPutGetExactBytes : Prop :=
+  ∀ (decompCppBytes decompCsBytes : List UInt8 → Option JsUnit)
+    (cppOrig : Cpp20OriginUnit) (csOrig : CSharp13OriginUnit) (liveJs : JsUnit),
+    decompCppBytes cppOrig.rawBytes = some liveJs →
+    decompCsBytes csOrig.rawBytes = some liveJs →
+    reverseJsToTargetChecked false decompCppBytes (convertCppOriginToJs cppOrig liveJs) = some cppOrig.rawBytes ∧
+    reverseJsToTargetChecked true decompCsBytes (convertCsOriginToJs csOrig liveJs) = some csOrig.rawBytes
 
 end BabelJs.Theorems

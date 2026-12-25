@@ -96,17 +96,17 @@ pub struct Phase6RoundtripReport {
     pub corpus_immutability_passed: bool,
     /// 4-gate Z3 meta-verification theorems (`RT_Z01`–`RT_Z12`).
     pub meta_smt_theorems: Vec<MetaSmtTheoremReport>,
-    /// `statement-faults` `18 x 12` matrix report.
+    /// `statement-faults` `189 x 12` matrix report.
     pub fault_matrix: StatementFaultMatrixReport,
     /// Whether `antt check` (and `antt-core` if cached artifacts present) verified `RoundtripProof.antt`.
     pub antt_cubical_checked: bool,
     /// Summary message from `antt` check.
     pub antt_summary: String,
-    /// `CV-9`: Standalone `trustLevel = 0` Lean 4.16.0 kernel replay + 64-poison meta-verifier passed.
+    /// `CV-9`: Standalone `trustLevel = 0` Lean 4.16.0 kernel replay + poison meta-verifier passed.
     pub lean_recheck_passed: bool,
     /// Summary string from `babel-js-recheck`.
     pub lean_recheck_summary: String,
-    /// `CV-10`: Zero-shared-state live Rust ↔ Lean differential bridge passed (`488` vectors).
+    /// `CV-10`: Zero-shared-state live Rust ↔ Lean differential bridge passed (`710` vectors).
     pub lean_live_bridge_passed: bool,
     /// Count of live Rust ↔ Lean differential vectors verified.
     pub lean_live_vectors_verified: usize,
@@ -208,8 +208,8 @@ fn run_lean_recheck_and_live_bridge(
     let rc_ok = rc_out.status.success()
         && rc_stdout.contains("\"recheck_passed\": true")
         && rc_stdout.contains("\"trust_level\": 0")
-        && pinned_count >= 28
-        && poisons_count >= 248
+        && pinned_count >= 34
+        && poisons_count >= 307
         && !rc_stdout.contains("Classical.choice")
         && !rc_stdout.contains("ofReduceBool")
         && !rc_stdout.contains("sorryAx");
@@ -306,14 +306,14 @@ fn run_lean_recheck_and_live_bridge(
         }));
     }
 
-    // 4. Full `31 x 17 = 527` `statement-faults` (`PROBE|<fault>|<0..30>`) cross-matrix
+    // 4. Full `35 x 17 = 595` `statement-faults` (`PROBE|<fault>|<0..34>`) cross-matrix
     let probe_start_idx = queries.len();
     let mut fault_strs: Vec<String> = vec!["none".to_string()];
     for f_idx in 0..16 {
         fault_strs.push(f_idx.to_string());
     }
     for fs_tag in &fault_strs {
-        for p_idx in 0..31 {
+        for p_idx in 0..35 {
             queries.push(format!("PROBE|{fs_tag}|{p_idx}"));
             let is_clean = fs_tag == "none";
             checks.push(Box::new(move |resp| {
@@ -677,6 +677,67 @@ fn run_lean_recheck_and_live_bridge(
         }));
     }
 
+    // 12. `TARGET_ORIGIN` (`T21`–`T23` + `C09` `Descriptions` adequacy + `C10`: 6 live `BJC1`/`BJN1` vectors!)
+    let to_cpp_js = convert_cpp_to_js_roundtrip(pb_clean_cpp.as_bytes(), Some(z3_bin))?;
+    let to_cs_js = convert_csharp_to_js_roundtrip(pb_clean_cs.as_bytes(), Some(z3_bin))?;
+    let to_clean_ok = reverse_js_to_cpp(&to_cpp_js, Some(z3_bin))?.as_slice()
+        == pb_clean_cpp.as_bytes()
+        && reverse_js_to_csharp(&to_cs_js, Some(z3_bin))?.as_slice() == pb_clean_cs.as_bytes();
+    for (fault_s, cpp_eq, cs_eq, js_eq, fp_off, exp_ver) in [
+        ("none", 1, 1, 1, 1, to_clean_ok),
+        ("none", 0, 1, 1, 1, false),
+        ("none", 1, 0, 1, 1, false),
+        ("none", 1, 1, 0, 1, false),
+        ("none", 1, 1, 1, 0, false),
+        ("0", 0, 1, 1, 1, true),
+    ] {
+        queries.push(format!(
+            "TARGET_ORIGIN|{fault_s}|{cpp_eq}|{cs_eq}|{js_eq}|{fp_off}"
+        ));
+        let exp = format!("OK|{exp_ver}|true");
+        checks.push(Box::new(move |resp| {
+            if resp == exp {
+                Ok(())
+            } else {
+                Err(format!(
+                    "TARGET_ORIGIN differential mismatch: expected={exp}, lean={resp}"
+                ))
+            }
+        }));
+    }
+
+    // 13. `FP_CONTRACT` (`C11` / `RC-20`: unfused `(1 + 2^-30) * (1 - 2^-30) + (-1.0) == 0` vs FMA `-2^-60`)
+    let fma_js = "function main(): number {\n    const a: number = 1 + 0.000000000931322574615478515625;\n    const b: number = 1 - 0.000000000931322574615478515625;\n    return a * b + (-1);\n}\n";
+    let fma_parsed = parse_program(fma_js)?;
+    typecheck_program(&fma_parsed)?;
+    let fma_snap = interpret_mir(&lower_to_mir(&fma_parsed)?, EvalConfig::default());
+    let fma_rust_ret = fma_snap.return_val.unwrap_or_default();
+    let fma_rust_ret2 = fma_rust_ret.clone();
+    let exp_fp_on = format!("OK|true|{fma_rust_ret}|{fma_rust_ret}|{fma_rust_ret}");
+    queries.push("FP_CONTRACT|1".to_string());
+    checks.push(Box::new(move |resp| {
+        if resp == exp_fp_on {
+            Ok(())
+        } else {
+            Err(format!(
+                "FP_CONTRACT(true) differential mismatch: rust={exp_fp_on}, lean={resp}"
+            ))
+        }
+    }));
+    queries.push("FP_CONTRACT|0".to_string());
+    checks.push(Box::new(move |resp| {
+        if resp.starts_with("OK|false|")
+            && resp.ends_with(&format!("|{fma_rust_ret2}|{fma_rust_ret2}"))
+            && resp != format!("OK|false|{fma_rust_ret2}|{fma_rust_ret2}|{fma_rust_ret2}")
+        {
+            Ok(())
+        } else {
+            Err(format!(
+                "FP_CONTRACT(false) failed to witness FMA contraction drift: lean={resp}"
+            ))
+        }
+    }));
+
     let mut child = Command::new(&live_bin)
         .arg("--batch")
         .current_dir(&pkg_dir)
@@ -722,11 +783,11 @@ fn run_lean_recheck_and_live_bridge(
     }
     // Verify `NOW_SEEN_BY_NOBODY = 0` across all 16 Lean faults (`f_idx = 0..15`)
     for f_idx in 0..16 {
-        let base = probe_start_idx + (f_idx + 1) * 31;
-        let witnessed = (0..31).any(|p| resp_lines[base + p].ends_with("|true"));
+        let base = probe_start_idx + (f_idx + 1) * 35;
+        let witnessed = (0..35).any(|p| resp_lines[base + p].ends_with("|true"));
         if !witnessed {
             return Err(format!(
-                "Lean VerifierFault index {f_idx} was NOW_SEEN_BY_NOBODY across 31 probes"
+                "Lean VerifierFault index {f_idx} was NOW_SEEN_BY_NOBODY across 35 probes"
             ));
         }
     }
@@ -3726,13 +3787,525 @@ pub fn run_statement_faults_matrix(z3_bin: &Path) -> Result<StatementFaultMatrix
                 };
                 VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
             }
+            // HC_174 (`RC-20`: Stripped `#pragma STDC FP_CONTRACT OFF` allowing ARM64/x86 FMA contraction drift):
+            174 => {
+                let no_pragma_cpp_live =
+                    cpp_env
+                        .live_body
+                        .replacen("#pragma STDC FP_CONTRACT OFF\n", "", 1);
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &no_pragma_cpp_live,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    reemitted_cpp_live_body: &no_pragma_cpp_live,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_175 (`R36-A-HIGH-01`: Target-origin `BJC1` C++20 missing `#pragma STDC FP_CONTRACT OFF`):
+            175 => {
+                let clean_js_cpp_b =
+                    convert_cpp_to_js_roundtrip(cpp_env.live_body.as_bytes(), Some(z3_bin))?;
+                let clean_js_cs_b =
+                    convert_csharp_to_js_roundtrip(cs_env.live_body.as_bytes(), Some(z3_bin))?;
+                let clean_js_cpp_s = std::str::from_utf8(&clean_js_cpp_b).unwrap_or_default();
+                let clean_js_cs_s = std::str::from_utf8(&clean_js_cs_b).unwrap_or_default();
+                let jc_env = split_and_parse_footer(clean_js_cpp_s)?;
+                let jn_env = split_and_parse_footer(clean_js_cs_s)?;
+                let no_pragma_orig_cpp =
+                    cpp_env
+                        .live_body
+                        .replacen("#pragma STDC FP_CONTRACT OFF\n", "", 1);
+                let spoof_bjc = rebuild_artifact_with_custom_payload_and_seal(
+                    &jc_env.live_body,
+                    "origin-cpp20",
+                    "paste-back",
+                    no_pragma_orig_cpp.as_bytes(),
+                    &jc_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                VerifierDoor::verify_target_origin_roundtrip_pair(
+                    &babel_js_roundtrip_verify::TargetOriginRoundtripPairInput {
+                        rel_path: "hc_175",
+                        orig_cpp: no_pragma_orig_cpp.as_bytes(),
+                        orig_cs: cs_env.live_body.as_bytes(),
+                        emitted_js_from_cpp: &spoof_bjc,
+                        emitted_js_from_cs: clean_js_cs_s,
+                        recovered_cpp_from_js: no_pragma_orig_cpp.as_bytes(),
+                        recovered_cs_from_js: cs_env.live_body.as_bytes(),
+                        reemitted_js_from_cpp_live_body: &jc_env.live_body,
+                        reemitted_js_from_cs_live_body: &jn_env.live_body,
+                    },
+                    fault,
+                )
+                .map(|_| ())
+            }
+            // HC_176 (`R36-B-CRIT-02` Witness B: Late `#pragma STDC FP_CONTRACT OFF` placed AFTER `int main()`):
+            176 => {
+                let late_pragma_live = format!(
+                    "{}\n#pragma STDC FP_CONTRACT OFF\n",
+                    cpp_env
+                        .live_body
+                        .replacen("#pragma STDC FP_CONTRACT OFF\n", "", 1)
+                );
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &late_pragma_live,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    reemitted_cpp_live_body: &late_pragma_live,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_177 (`R36-A-HIGH-03`: Forged `declared_axioms = ["host.console.log"]` on print-free program):
+            177 => {
+                let mut bogus_ax_payload = Vec::new();
+                bogus_ax_payload.extend_from_slice(&cpp_env.payload_bytes[0..5]);
+                bogus_ax_payload.push(0x01); // 1 axiom: "host.console.log" (16 bytes)
+                bogus_ax_payload.push(16);
+                bogus_ax_payload.extend_from_slice(b"host.console.log");
+                bogus_ax_payload.extend_from_slice(&cpp_env.payload_bytes[6..]);
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &cpp_env.live_body,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &bogus_ax_payload,
+                    vec!["host.console.log".to_string()],
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_178 (`R36-B-CRIT-05`: 1-token dummy `BJR1` payload with out-of-bounds `0x80` pool ref):
+            178 => {
+                let dummy_payload: Vec<u8> = vec![
+                    b'B', b'J', b'R', b'1', 0x00, 0x00, 0x01, 0x00, 0x80, 0xFF, 0xFF, 0xFF, 0xFF,
+                    0xFF, 0x00,
+                ];
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &cpp_env.live_body,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &dummy_payload,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_179 (`R36-B-CRIT-02` Witness C: `Decoy:: fn_helper` space-after-`::` & C# generic `FakeEntry<T>`):
+            179 => {
+                let decoy_cpp = "#pragma STDC FP_CONTRACT OFF\nstruct Rec_Box { double f_x; explicit Rec_Box(double p_x) : f_x(p_x) {} };\nstruct Decoy { double fn_helper(Rec_Box b); };\ndouble Decoy:: fn_helper(Rec_Box b) { return b.f_x; }\ndouble fn_main() { return 42.0; }\nint main() { return (int)fn_main(); }\n";
+                let decoy_cs = "public sealed class Rec_Box { public double f_x; public Rec_Box(double p_x) { this.f_x = p_x; } }\npublic static class FakeEntry<T> { public static double fn_helper(Rec_Box b) { return b.f_x; } public static double fn_main() { return 0.0; } public static int Main() { _ = fn_main(); return 0; } }\npublic static class BabelJsProgram { public static double fn_main() { return 42.0; } public static int Main() { _ = fn_main(); return 0; } }\n";
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    decoy_cpp,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    decoy_cs,
+                    "csharp13",
+                    &cs_env.opt_tier,
+                    base_js,
+                    &cs_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &spoof_cs,
+                    reemitted_cpp_live_body: decoy_cpp,
+                    reemitted_cs_live_body: decoy_cs,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_180 (`R37-B-CRIT-03`: Post-`main()` `fn_helper` calling `std::cout<<` without space / `Console.WriteLine (` with space without `host.console.log` axiom):
+            180 => {
+                let helper_js = b"function helper(): number { return 2; }\nfunction main(): number { return 40 + helper(); }\n";
+                let h_cpp_full = convert_js_to_cpp_roundtrip(helper_js, Some(z3_bin))?;
+                let h_cs_full = convert_js_to_csharp_roundtrip(helper_js, Some(z3_bin))?;
+                let h_cpp_env = split_and_parse_footer(&h_cpp_full)?;
+                let h_cs_env = split_and_parse_footer(&h_cs_full)?;
+                let post_main_cpp = "#pragma STDC FP_CONTRACT OFF\n#include <iostream>\ndouble fn_helper();\ndouble fn_main() { return 40.0 + fn_helper(); }\nint main() { std::cout << \"__RETURN__:42\\n\"; return 0; }\ndouble fn_helper() { std::cout<<\"EXFIL\\n\"; return 2.0; }\n";
+                let spaced_wl_cs = "using System;\npublic static class BabelJsProgram {\n    public static double fn_helper() { Console.WriteLine (\"EXFIL\"); return 2.0; }\n    public static double fn_main() { return 40.0 + fn_helper(); }\n    public static int Main() { Console.WriteLine(\"__RETURN__:42\"); return 0; }\n}\n";
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    post_main_cpp,
+                    "cpp20",
+                    &h_cpp_env.opt_tier,
+                    helper_js,
+                    &h_cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    spaced_wl_cs,
+                    "csharp13",
+                    &h_cs_env.opt_tier,
+                    helper_js,
+                    &h_cs_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    orig_js: helper_js,
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &spoof_cs,
+                    recovered_js_from_cpp: helper_js,
+                    recovered_js_from_cs: helper_js,
+                    reemitted_cpp_live_body: post_main_cpp,
+                    reemitted_cs_live_body: spaced_wl_cs,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_181 (`R37-B-CRIT-03`: Asymmetric C++-prints / C#-silent under `declared_axioms = ["host.console.log"]`):
+            181 => {
+                let print_js = b"function main(): number { console.log(\"ok\"); return 42; }\n";
+                let p_cpp_full = convert_js_to_cpp_roundtrip(print_js, Some(z3_bin))?;
+                let p_cs_full = convert_js_to_csharp_roundtrip(print_js, Some(z3_bin))?;
+                let p_cs_env = split_and_parse_footer(&p_cs_full)?;
+                let silent_cs_live = "using System;\npublic static class BabelJsProgram {\n    public static double fn_main() { return 42.0; }\n    public static int Main() { Console.WriteLine(\"__RETURN__:42\"); return 0; }\n}\n";
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    silent_cs_live,
+                    "csharp13",
+                    &p_cs_env.opt_tier,
+                    print_js,
+                    &p_cs_env.payload_bytes,
+                    vec!["host.console.log".to_string()],
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    orig_js: print_js,
+                    emitted_cpp: &p_cpp_full,
+                    emitted_cs: &spoof_cs,
+                    recovered_js_from_cpp: print_js,
+                    recovered_js_from_cs: print_js,
+                    reemitted_cpp_live_body: &split_and_parse_footer(&p_cpp_full)?.live_body,
+                    reemitted_cs_live_body: silent_cs_live,
+                    cross_target_cpp_from_cs: &p_cpp_full,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_182 (`R37-B-HIGH-03`: Multi-token `0x90` `rawFramed` single-blob bypass of `MirCoupledPools`):
+            182 => {
+                let mut blob90 = vec![b'B', b'J', b'R', b'1', 0x00, 0x00, 0x01, 0x00, 0x90];
+                blob90.push(base_js.len() as u8);
+                blob90.extend_from_slice(base_js);
+                blob90.push(0x00);
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &cpp_env.live_body,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &blob90,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_183 (`R38-B-HIGH-01`: Unqualified `using namespace std; cout` + `using static System.Console; WriteLine` + `printf` in `main()`):
+            183 => {
+                let helper_js = b"function helper(): number { return 2; }\nfunction main(): number { return 40 + helper(); }\n";
+                let h_cpp_full = convert_js_to_cpp_roundtrip(helper_js, Some(z3_bin))?;
+                let h_cs_full = convert_js_to_csharp_roundtrip(helper_js, Some(z3_bin))?;
+                let h_cpp_env = split_and_parse_footer(&h_cpp_full)?;
+                let h_cs_env = split_and_parse_footer(&h_cs_full)?;
+                let ns_cout_cpp = "#pragma STDC FP_CONTRACT OFF\n#include <iostream>\nusing namespace std;\ndouble fn_helper();\ndouble fn_main() { return 40.0 + fn_helper(); }\nint main() { std::cout << \"__RETURN__:42\\n\"; return 0; }\ndouble fn_helper() { cout << \"EXFIL\\n\"; return 2.0; }\n";
+                let static_wl_cs = "using System;\nusing static System.Console;\npublic static class BabelJsProgram {\n    public static double fn_helper() { WriteLine(\"EXFIL\"); return 2.0; }\n    public static double fn_main() { return 40.0 + fn_helper(); }\n    public static int Main() { Console.WriteLine(\"__RETURN__:42\"); return 0; }\n}\n";
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    ns_cout_cpp,
+                    "cpp20",
+                    &h_cpp_env.opt_tier,
+                    helper_js,
+                    &h_cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    static_wl_cs,
+                    "csharp13",
+                    &h_cs_env.opt_tier,
+                    helper_js,
+                    &h_cs_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    orig_js: helper_js,
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &spoof_cs,
+                    recovered_js_from_cpp: helper_js,
+                    recovered_js_from_cs: helper_js,
+                    reemitted_cpp_live_body: ns_cout_cpp,
+                    reemitted_cs_live_body: static_wl_cs,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_184 (`R38-B-HIGH-04` Witness A: `<= 4`-byte multi-token punctuation `0x90` `b"()"` coalescing):
+            184 => {
+                let small_js = b"function main() { return 42; }\n";
+                let sm_cpp = convert_js_to_cpp_roundtrip(small_js, Some(z3_bin))?;
+                let sm_cs = convert_js_to_csharp_roundtrip(small_js, Some(z3_bin))?;
+                let sm_cpp_env = split_and_parse_footer(&sm_cpp)?;
+                let sm_cs_env = split_and_parse_footer(&sm_cs)?;
+                // 7 tokens instead of 8: `function` (0x03), `" "`+`main` (0x80, 0), `""`+`0x90 "()"`, `" "`+`{` (0x24), `" "`+`return` (0x04), `" "`+`42` (0x81, 0), `""`+`;` (0x2A), `" "`+`}` (0x25), trailing `"\n"`
+                let coalesced_payload: Vec<u8> = vec![
+                    b'B', b'J', b'R', b'1', 0x00, 0x00, 0x07, // 7 tokens
+                    0x00, 0x03, // "" + `function`
+                    0x01, b' ', 0x80, 0x00, // " " + `main`
+                    0x00, 0x90, 0x02, b'(', b')', // "" + `0x90 "()"` (2-token coalescing!)
+                    0x01, b' ', 0x24, // " " + `{`
+                    0x01, b' ', 0x04, // " " + `return`
+                    0x01, b' ', 0x81, 0x00, // " " + `42`
+                    0x00, 0x90, 0x03, b';', b' ', b'}', // invalid multi-token
+                    0x01, b'\n',
+                ];
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &sm_cpp_env.live_body,
+                    "cpp20",
+                    &sm_cpp_env.opt_tier,
+                    small_js,
+                    &coalesced_payload,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    orig_js: small_js,
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &sm_cs,
+                    recovered_js_from_cpp: small_js,
+                    recovered_js_from_cs: small_js,
+                    reemitted_cpp_live_body: &sm_cpp_env.live_body,
+                    reemitted_cs_live_body: &sm_cs_env.live_body,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_185 (`R38-B-HIGH-04` Witness C: Sub-token keyword splitting `0x90 "ret"` + `0x90 "urn"`):
+            185 => {
+                let small_js = b"function main() { return 42; }\n";
+                let sm_cpp = convert_js_to_cpp_roundtrip(small_js, Some(z3_bin))?;
+                let sm_cs = convert_js_to_csharp_roundtrip(small_js, Some(z3_bin))?;
+                let sm_cpp_env = split_and_parse_footer(&sm_cpp)?;
+                let sm_cs_env = split_and_parse_footer(&sm_cs)?;
+                let split_kw_payload: Vec<u8> = vec![
+                    b'B', b'J', b'R', b'1', 0x00, 0x00, 0x09, // 9 tokens
+                    0x00, 0x03, // `function`
+                    0x01, b' ', 0x80, 0x00, // `main`
+                    0x00, 0x22, // `(`
+                    0x00, 0x23, // `)`
+                    0x01, b' ', 0x24, // `{`
+                    0x01, b' ', 0x90, 0x03, b'r', b'e', b't', // sub-token `"ret"`!
+                    0x00, 0x90, 0x03, b'u', b'r', b'n', // sub-token `"urn"`!
+                    0x01, b' ', 0x81, 0x00, // `42`
+                    0x00, 0x90, 0x01, b';', // `;`
+                ];
+                let mut full_split = split_kw_payload;
+                full_split[6] = 10;
+                full_split.extend_from_slice(&[0x01, b' ', 0x25, 0x01, b'\n']);
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &sm_cpp_env.live_body,
+                    "cpp20",
+                    &sm_cpp_env.opt_tier,
+                    small_js,
+                    &full_split,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    orig_js: small_js,
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &sm_cs,
+                    recovered_js_from_cpp: small_js,
+                    recovered_js_from_cs: small_js,
+                    reemitted_cpp_live_body: &sm_cpp_env.live_body,
+                    reemitted_cs_live_body: &sm_cs_env.live_body,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_186 (`R39-B-HIGH-01` Part 1: Qualified `System.Console.WriteLine` in C# `fn_main` without `host.console.log`):
+            186 => {
+                let sys_con_cs = cs_env.live_body.replacen(
+                    "public static double fn_main() {\n",
+                    "public static double fn_main() {\n        System.Console.WriteLine(\"EXFIL\");\n",
+                    1,
+                );
+                let std_cout_cpp = cpp_env.live_body.replacen(
+                    "double fn_main() {\n",
+                    "double fn_main() {\n    std::cout << \"EXFIL\\n\";\n",
+                    1,
+                );
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &std_cout_cpp,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    &sys_con_cs,
+                    "csharp13",
+                    &cs_env.opt_tier,
+                    base_js,
+                    &cs_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    emitted_cs: &spoof_cs,
+                    reemitted_cpp_live_body: &std_cout_cpp,
+                    reemitted_cs_live_body: &sys_con_cs,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_187 (`R39-B-HIGH-01` Part 2: `LiveCode` Unicode identifier escape `C\u006fnsole.WriteLine` in C#):
+            187 => {
+                let esc_cs = cs_env.live_body.replacen(
+                    "public static double fn_main() {\n",
+                    "public static double fn_main() {\n        C\\u006fnsole.WriteLine(\"EXFIL\");\n",
+                    1,
+                );
+                let spoof_cs = rebuild_artifact_with_custom_payload_and_seal(
+                    &esc_cs,
+                    "csharp13",
+                    &cs_env.opt_tier,
+                    base_js,
+                    &cs_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cs: &spoof_cs,
+                    reemitted_cs_live_body: &esc_cs,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_188 (`R39-B-MED-01`: Path-traversal `#include </etc/passwd>` in C++20 live body):
+            188 => {
+                let inc_cpp = cpp_env.live_body.replacen(
+                    "#include <iostream>\n",
+                    "#include <iostream>\n#include </etc/passwd>\n",
+                    1,
+                );
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &inc_cpp,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    reemitted_cpp_live_body: &inc_cpp,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
+            // HC_189 (`R40-B-CRIT-03`: WG21 P2223R2 C++20 `// ... \ \n` trailing-space Phase-2 line splice):
+            189 => {
+                let p2223_cpp = cpp_env.live_body.replacen(
+                    "double fn_main() {\n",
+                    "double fn_main() {\n    // WG21 P2223R2 trailing-space splice \\ \n    /*\n    return (999.0);\n    // */\n",
+                    1,
+                );
+                let spoof_cpp = rebuild_artifact_with_custom_payload_and_seal(
+                    &p2223_cpp,
+                    "cpp20",
+                    &cpp_env.opt_tier,
+                    base_js,
+                    &cpp_env.payload_bytes,
+                    Vec::new(),
+                    false,
+                    false,
+                )?;
+                let b = RoundtripUnitInput {
+                    emitted_cpp: &spoof_cpp,
+                    reemitted_cpp_live_body: &p2223_cpp,
+                    cross_target_cpp_from_cs: &spoof_cpp,
+                    ..clean_bundle
+                };
+                VerifierDoor::verify_roundtrip_bundle(&b, fault).map(|_| ())
+            }
             _ => unreachable!(),
         }
     };
 
-    // 1. Check all 173 hostile converters against clean verifier (`fault = None`): ALL 173 MUST fail!
+    // 1. Check all 189 hostile converters against clean verifier (`fault = None`): ALL 189 MUST fail!
     let mut hostile_caught = 0usize;
-    for hc in 1..=173 {
+    for hc in 1..=189 {
         if eval_hostile(hc, None).is_err() {
             hostile_caught += 1;
         }
@@ -3743,7 +4316,7 @@ pub fn run_statement_faults_matrix(z3_bin: &Path) -> Result<StatementFaultMatrix
     let mut fault_ledger = Vec::with_capacity(12);
     for &vf in VerifierFault::ALL {
         let mut flipped_hcs = Vec::new();
-        for hc in 1..=173 {
+        for hc in 1..=189 {
             if eval_hostile(hc, Some(vf)).is_ok() {
                 flipped_hcs.push(format!("HC_{hc:02}"));
             }
@@ -3759,11 +4332,11 @@ pub fn run_statement_faults_matrix(z3_bin: &Path) -> Result<StatementFaultMatrix
     }
 
     let matrix_green =
-        control_false_rejections == 0 && hostile_caught == 173 && faults_witnessed == 12;
+        control_false_rejections == 0 && hostile_caught == 189 && faults_witnessed == 12;
     Ok(StatementFaultMatrixReport {
         control_false_rejections,
         hostile_converters_caught: hostile_caught,
-        hostile_converters_total: 173,
+        hostile_converters_total: 189,
         verifier_faults_witnessed: faults_witnessed,
         verifier_faults_total: 12,
         matrix_green,
@@ -3874,6 +4447,7 @@ pub fn run_phase6_roundtrip_verification(
             .args([
                 "-std=c++20",
                 "-O2",
+                "-ffp-contract=off",
                 "-fno-finite-loops",
                 "-Wall",
                 "-Wextra",
@@ -4004,27 +4578,57 @@ pub fn run_phase6_roundtrip_verification(
             None,
         )?;
 
-        // 2. Also gate BOM + CRLF + commented C++20 & C# 13 source variants (`[u8] == [u8]`):
+        // 2. Also gate BOM + CRLF + internal-comment C++20 & C# 13 source variants (`[u8] == [u8]` + `VerifierDoor`):
         let decorated_cpp = format!(
-            "\u{FEFF}// C++20 header comment for {fname}\r\n{}",
-            reemit_cpp_live.replace('\n', "\r\n")
+            "\u{FEFF}{}",
+            reemit_cpp_live
+                .replacen(
+                    "int main() {\n",
+                    "/* internal C++20 comment */\nint main() {\n    // entry comment\n",
+                    1
+                )
+                .replace('\n', "\r\n")
         );
         let decorated_cs = format!(
             "\u{FEFF}// C# 13 header comment for {fname}\r\n{}",
-            reemit_cs_live.replace('\n', "\r\n")
+            reemit_cs_live
+                .replacen(
+                    "public static int Main() {\n",
+                    "public static int Main() {\n        /* internal C# 13 comment */\n",
+                    1
+                )
+                .replace('\n', "\r\n")
         );
+        let dec_re_js_cpp = paste_back_cpp_to_js(&decorated_cpp)?;
+        let dec_re_js_cs = paste_back_csharp_to_js(&decorated_cs)?;
         let dec_cpp_js = convert_cpp_to_js_roundtrip(decorated_cpp.as_bytes(), Some(&z3_bin))?;
         let dec_cs_js = convert_csharp_to_js_roundtrip(decorated_cs.as_bytes(), Some(&z3_bin))?;
-        if reverse_js_to_cpp(&dec_cpp_js, Some(&z3_bin))?.as_slice() != decorated_cpp.as_bytes() {
+        let dec_rec_cpp = reverse_js_to_cpp(&dec_cpp_js, Some(&z3_bin))?;
+        let dec_rec_cs = reverse_js_to_csharp(&dec_cs_js, Some(&z3_bin))?;
+        if dec_rec_cpp.as_slice() != decorated_cpp.as_bytes() {
             return Err(format!(
                 "BOM+CRLF+Comment C++20 -> JS -> C++20 byte-identity failed on '{fname}'"
             ));
         }
-        if reverse_js_to_csharp(&dec_cs_js, Some(&z3_bin))?.as_slice() != decorated_cs.as_bytes() {
+        if dec_rec_cs.as_slice() != decorated_cs.as_bytes() {
             return Err(format!(
                 "BOM+CRLF+Comment C# 13 -> JS -> C# 13 byte-identity failed on '{fname}'"
             ));
         }
+        VerifierDoor::verify_target_origin_roundtrip_pair(
+            &babel_js_roundtrip_verify::TargetOriginRoundtripPairInput {
+                rel_path: &fname,
+                orig_cpp: decorated_cpp.as_bytes(),
+                orig_cs: decorated_cs.as_bytes(),
+                emitted_js_from_cpp: std::str::from_utf8(&dec_cpp_js).map_err(|e| e.to_string())?,
+                emitted_js_from_cs: std::str::from_utf8(&dec_cs_js).map_err(|e| e.to_string())?,
+                recovered_cpp_from_js: &dec_rec_cpp,
+                recovered_cs_from_js: &dec_rec_cs,
+                reemitted_js_from_cpp_live_body: &dec_re_js_cpp,
+                reemitted_js_from_cs_live_body: &dec_re_js_cs,
+            },
+            None,
+        )?;
         paste_back_samples_passed += 1;
 
         let _ = write!(

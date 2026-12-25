@@ -1,5 +1,5 @@
 /-
-  Recheck.lean — Standalone `trustLevel = 0` Kernel Replay & 64-Poison Adversarial Meta-Verifier
+  Recheck.lean — Standalone `trustLevel = 0` Kernel Replay & 307-Poison Adversarial Meta-Verifier
   (`lake exe babel-js-recheck`)
 
   Proves the Lean 4.16.0 formal verification itself is free of soundness holes, `sorryAx`,
@@ -44,7 +44,40 @@ def pinnedTheoremPairs : Array (Name × Name) := #[
   (`BabelJs.Converse.C05_ConverseConstReassignAndMutableCaptureDiscriminates, `BabelJs.Proofs.c05_converse_const_reassign_and_mutable_capture_discriminates),
   (`BabelJs.Converse.C06_HostileSuiteLoudZero, `BabelJs.Proofs.c06_hostile_suite_loud_zero),
   (`BabelJs.Converse.C07_AllSixteenVerifierFaultsWitnessed, `BabelJs.Proofs.c07_all_sixteen_verifier_faults_witnessed),
-  (`BabelJs.Converse.C08_ConverseCommentSpoofAndCrossDyckDiscriminates, `BabelJs.Proofs.c08_converse_comment_spoof_and_cross_dyck_discriminates)
+  (`BabelJs.Converse.C08_ConverseCommentSpoofAndCrossDyckDiscriminates, `BabelJs.Proofs.c08_converse_comment_spoof_and_cross_dyck_discriminates),
+  (`BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip, `BabelJs.Proofs.t21_symmetric_target_origin_cpp_and_cs_byte_identical_roundtrip),
+  (`BabelJs.Theorems.T22_TargetOriginLiveJsTamperRefused, `BabelJs.Proofs.t22_target_origin_live_js_tamper_refused),
+  (`BabelJs.Theorems.T23_TargetOriginPutGetExactBytes, `BabelJs.Proofs.t23_target_origin_put_get_exact_bytes),
+  (`BabelJs.Converse.C09_PureDescriptionsIffValidatorAdequacy, `BabelJs.Proofs.c09_pure_descriptions_iff_validator_adequacy),
+  (`BabelJs.Converse.C10_ConverseTargetOriginDriftAndLiveJsTamperDiscriminate, `BabelJs.Proofs.c10_converse_target_origin_drift_and_live_js_tamper_discriminate),
+  (`BabelJs.Converse.C11_ConverseFpContractFmaFusionDiscriminates, `BabelJs.Proofs.c11_converse_fp_contract_fma_fusion_discriminates)
+]
+
+def pinnedImplicationQ2Q3 : Array (Name × Nat × Name × Name) := #[
+  (`BabelJs.Theorems.T01_InvisibleAndLineTermGateSound, 0, `BabelJs.Proofs.q2_t01_sat, `BabelJs.Proofs.q3_t01_disc),
+  (`BabelJs.Theorems.T03_ConstLetPolarityAndCellCaptureSound, 0, `BabelJs.Proofs.q2_t03_sat, `BabelJs.Proofs.q3_t03_disc),
+  (`BabelJs.Theorems.T04_Ieee754SignedZeroAndNaNSound, 0, `BabelJs.Proofs.q2_t04_sat, `BabelJs.Proofs.q3_t04_disc),
+  (`BabelJs.Theorems.T05_BitwiseToInt32ShiftMaskSound, 1, `BabelJs.Proofs.q2_t05_sat, `BabelJs.Proofs.q3_t05_disc),
+  (`BabelJs.Theorems.T06_OrderedExprAndBoundsTrapSound, 0, `BabelJs.Proofs.q2_t06_sat, `BabelJs.Proofs.q3_t06_disc),
+  (`BabelJs.Theorems.T08_StringEscapingNulAndLineSepExact, 0, `BabelJs.Proofs.q2_t08_sat, `BabelJs.Proofs.q3_t08_disc),
+  (`BabelJs.Theorems.T09_NonVacuousProgressAndOutlineFloor, 0, `BabelJs.Proofs.q2_t09_sat, `BabelJs.Proofs.q3_t09_disc),
+  (`BabelJs.Theorems.T10_VerifierDoorFourWayRefinementSound, 0, `BabelJs.Proofs.q2_t10_sat, `BabelJs.Proofs.q3_t10_disc),
+  (`BabelJs.Theorems.T11_ByteIdenticalJsCppJsAndJsCsJsRoundtrip, 0, `BabelJs.Proofs.q2_t11_sat, `BabelJs.Proofs.q3_t11_disc),
+  (`BabelJs.Theorems.T12_CrossTargetDiamondCommutesAndIdempotent, 0, `BabelJs.Proofs.q2_t12_sat, `BabelJs.Proofs.q3_t12_disc),
+  (`BabelJs.Theorems.T13_LiveTargetTamperAndShadowDesyncRefused, 0, `BabelJs.Proofs.q2_t13_c0_sat, `BabelJs.Proofs.q3_t13_c0_disc),
+  (`BabelJs.Theorems.T13_LiveTargetTamperAndShadowDesyncRefused, 1, `BabelJs.Proofs.q2_t13_c1_sat, `BabelJs.Proofs.q3_t13_c1_disc),
+  (`BabelJs.Theorems.T14_CompactVarintCanonicalSound, 2, `BabelJs.Proofs.q2_t14_c1_sat, `BabelJs.Proofs.q3_t14_c1_disc),
+  (`BabelJs.Theorems.T15_ClaimsOriginCollisionAndRootRefusalSound, 1, `BabelJs.Proofs.q2_t15_c1_sat, `BabelJs.Proofs.q3_t15_c1_disc),
+  (`BabelJs.Theorems.T15_ClaimsOriginCollisionAndRootRefusalSound, 2, `BabelJs.Proofs.q2_t15_c2_sat, `BabelJs.Proofs.q3_t15_c2_disc),
+  (`BabelJs.Theorems.T16_VerdictAxiomsNeedsNoMoreSound, 0, `BabelJs.Proofs.q2_t16_sat, `BabelJs.Proofs.q3_t16_disc),
+  (`BabelJs.Theorems.T17_TargetPasteBackAuthoringSound, 0, `BabelJs.Proofs.q2_t17_sat, `BabelJs.Proofs.q3_t17_disc),
+  (`BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip, 0, `BabelJs.Proofs.q2_t21_sat, `BabelJs.Proofs.q3_t21_disc),
+  (`BabelJs.Theorems.T22_TargetOriginLiveJsTamperRefused, 0, `BabelJs.Proofs.q2_t22_sat, `BabelJs.Proofs.q3_t22_disc),
+  (`BabelJs.Theorems.T23_TargetOriginPutGetExactBytes, 0, `BabelJs.Proofs.q2_t23_sat, `BabelJs.Proofs.q3_t23_disc)
+]
+
+def pinnedPremiseNecessityQ1 : Array (Name × Nat × Array Name) := #[
+  (`BabelJs.Theorems.T23_TargetOriginPutGetExactBytes, 0, #[`BabelJs.Proofs.q1_t23_drop0, `BabelJs.Proofs.q1_t23_drop1])
 ]
 
 /-- Constructive-only kernel axiom allowlist (`Classical.choice`, `Lean.ofReduceBool`, `sorryAx` all FORBIDDEN!). -/
@@ -158,11 +191,11 @@ def auditModuleImportDag (modGraph : Array (Name × Array Name)) : IO Unit := do
       throw <| IO.userError s!"Unauthorized module root in environment: {mname}"
     directMap := directMap.insert mname imps
 
-  let babelTransDeps (startMod : Name) : List Name := Id.run do
+  let allTransDeps (startMod : Name) : List Name := Id.run do
     let mut work : List Name := (directMap[startMod]?.getD #[]).toList
     let mut vis : Std.HashSet Name := {}
     let mut out : List Name := []
-    let mut fuel := 10000
+    let mut fuel := 20000
     while !work.isEmpty && fuel > 0 do
       fuel := fuel - 1
       match work with
@@ -171,22 +204,32 @@ def auditModuleImportDag (modGraph : Array (Name × Array Name)) : IO Unit := do
         work := rest
         if vis.contains m then continue
         vis := vis.insert m
-        if (`BabelJs).isPrefixOf m then
-          out := m :: out
-          for sub in directMap[m]?.getD #[] do
-            if !vis.contains sub then work := sub :: work
+        out := m :: out
+        for sub in directMap[m]?.getD #[] do
+          if !vis.contains sub then work := sub :: work
     return out
+
+  let babelTransDeps (startMod : Name) : List Name :=
+    (allTransDeps startMod).filter ((`BabelJs).isPrefixOf ·)
 
   let specAllowlist : List (Name × List Name) := [
     (`BabelJs.Model, []),
+    (`BabelJs.Descriptions, [`BabelJs.Model]),
     (`BabelJs.Validator, [`BabelJs.Model]),
-    (`BabelJs.Theorems, [`BabelJs.Model, `BabelJs.Validator]),
-    (`BabelJs.Converse, [`BabelJs.Model, `BabelJs.Validator, `BabelJs.Theorems])
+    (`BabelJs.Theorems, [`BabelJs.Model, `BabelJs.Descriptions, `BabelJs.Validator]),
+    (`BabelJs.Converse, [`BabelJs.Model, `BabelJs.Descriptions, `BabelJs.Validator, `BabelJs.Theorems])
   ]
   for (smod, allowed) in specAllowlist do
     for dep in babelTransDeps smod do
       unless allowed.contains dep do
         throw <| IO.userError s!"Transitive import DAG violation: {smod} transitively imports {dep}"
+
+  for cmod in [`BabelJs.Model, `BabelJs.Descriptions, `BabelJs.Validator, `BabelJs.Theorems,
+               `BabelJs.Converse, `BabelJs.Proofs.Soundness, `BabelJs.Proofs.ConverseProofs] do
+    for dep in allTransDeps cmod do
+      let topRoot := dep.components.headD Name.anonymous
+      unless topRoot == `Init || (`BabelJs).isPrefixOf dep do
+        throw <| IO.userError s!"Core module {cmod} transitively imports non-Init module {dep}"
 
 def isPropValuedExpr (lookup : Name → Option ConstantInfo) : Nat → Expr → Bool
   | 0, _ => false
@@ -715,7 +758,7 @@ def hypsHaveContradictionAux (lookup : Name → Option ConstantInfo) : Nat → L
     if diseqPairs.any (fun (u, v) => inSameEqClass classes u v) then
       return true
     if classes.any (fun cls => cls.any (fun t1 => cls.any (fun t2 =>
-        areDistinctGroundCtorTerms lookup 12 t1 t2 || isProperSuccChainOf 8 t1.consumeMData t2.consumeMData))) then
+        areDistinctGroundCtorTerms lookup 256 t1 t2 || isProperSuccChainOf 8 t1.consumeMData t2.consumeMData))) then
       return true
     for (u, v) in ltEdges do
       if inSameEqClass classes u v then return true
@@ -1190,12 +1233,12 @@ def hasTautologyOrVacuousDom (baseEnv : Environment) (constMap : Std.HashMap Nam
         let sub := args[0]!.consumeMData
         sub == mkConst ``False ||
         (sub.getAppFn.isConstOf ``Eq && sub.getAppArgs.size == 3 &&
-         areDistinctGroundCtorTerms lookup 12 sub.getAppArgs[1]! sub.getAppArgs[2]!) ||
+         areDistinctGroundCtorTerms lookup 256 sub.getAppArgs[1]! sub.getAppArgs[2]!) ||
         hypsHaveContradiction lookup (flattenAndHyps 16 sub ++ hyps)
       else if nm == ``Ne && args.size == 3 then
         let nl := args[1]!.consumeMData
         let nr := args[2]!.consumeMData
-        areDistinctGroundCtorTerms lookup 12 nl nr ||
+        areDistinctGroundCtorTerms lookup 256 nl nr ||
         extractBoolNotArg? nl == some nr ||
         extractBoolNotArg? nr == some nl ||
         (!hyps.isEmpty && hypsHaveContradiction lookup (negateDisjunctHyps e' ++ hyps))
@@ -1467,6 +1510,17 @@ def synthGroundProbes (env : Environment) : Nat → Expr → List Expr
       match buildCtorTerm `BabelJs.PasteBackBundle.mk 0 with
       | some alt => if alt == ctrl then [ctrl] else [ctrl, alt]
       | none => [ctrl]
+    else if t == mkConst `BabelJs.TargetOriginPairBundle then
+      [mkConst `BabelJs.sampleTargetOriginPair, mkConst `BabelJs.sampleFoldedTargetOriginPair]
+    else if t == mkConst `BabelJs.CoupledJsFromTarget then
+      [mkProj `BabelJs.TargetOriginPairBundle 2 (mkConst `BabelJs.sampleTargetOriginPair),
+       mkProj `BabelJs.TargetOriginPairBundle 3 (mkConst `BabelJs.sampleTargetOriginPair)]
+    else if t == mkConst `BabelJs.Cpp20OriginUnit then
+      [mkProj `BabelJs.TargetOriginPairBundle 0 (mkConst `BabelJs.sampleTargetOriginPair),
+       mkProj `BabelJs.TargetOriginPairBundle 0 (mkConst `BabelJs.sampleFoldedTargetOriginPair)]
+    else if t == mkConst `BabelJs.CSharp13OriginUnit then
+      [mkProj `BabelJs.TargetOriginPairBundle 1 (mkConst `BabelJs.sampleTargetOriginPair),
+       mkProj `BabelJs.TargetOriginPairBundle 1 (mkConst `BabelJs.sampleFoldedTargetOriginPair)]
     else if t == mkConst `BabelJs.JsUnit then
       [mkConst `BabelJs.sampleControlJs, mkConst `BabelJs.sampleFoldedJs]
     else if t == mkConst `BabelJs.HostileProbe then
@@ -1599,7 +1653,7 @@ def evalKernelListNotMem (env : Environment) (lctx : LocalContext) :
     let wxs := match Kernel.whnf env lctx xs with | .ok w => w.consumeMData | .error _ => xs.consumeMData
     if wxs.getAppFn.isConstOf ``List.nil then true
     else if wxs.getAppFn.isConstOf ``List.cons && wxs.getAppArgs.size == 3 then
-      areKernelDistinctCtorTerms env lctx 12 x wxs.getAppArgs[1]! &&
+      areKernelDistinctCtorTerms env lctx 256 x wxs.getAppArgs[1]! &&
       evalKernelListNotMem env lctx fuel x wxs.getAppArgs[2]!
     else false
 
@@ -1625,7 +1679,7 @@ def isLeafDefTrivialAux (env : Environment) (lctx : LocalContext) :
       isLeafDefTrivialAux env lctx fuel false cargs[0]! ||
       isLeafDefTrivialAux env lctx fuel false cargs[1]!
     else if cfn.isConstOf ``Ne && cargs.size == 3 then
-      areKernelDistinctCtorTerms env lctx 12 cargs[1]! cargs[2]!
+      areKernelDistinctCtorTerms env lctx 256 cargs[1]! cargs[2]!
     else if (cfn.isConstOf ``LE.le || cfn.isConstOf ``Nat.le || cfn.isConstOf ``GE.ge) && cargs.size >= 2 then
       let rawL := cargs[cargs.size - 2]!
       let rawR := cargs[cargs.size - 1]!
@@ -1765,7 +1819,7 @@ def isLeafDefTrivialAux (env : Environment) (lctx : LocalContext) :
       else if wh.getAppFn.isConstOf ``List.Mem && wh.getAppArgs.size == 3 then
         evalKernelListNotMem env lctx 32 wh.getAppArgs[1]! wh.getAppArgs[2]!
       else if wh.getAppFn.isConstOf ``Eq && wh.getAppArgs.size == 3 then
-        areKernelDistinctCtorTerms env lctx 12 wh.getAppArgs[1]! wh.getAppArgs[2]!
+        areKernelDistinctCtorTerms env lctx 256 wh.getAppArgs[1]! wh.getAppArgs[2]!
       else if (wh.getAppFn.isConstOf ``LT.lt || wh.getAppFn.isConstOf ``Nat.lt) && wh.getAppArgs.size >= 2 then
         let a := wh.getAppArgs[wh.getAppArgs.size - 2]!
         let b := wh.getAppArgs[wh.getAppArgs.size - 1]!
@@ -1908,6 +1962,7 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
       else if t == mkConst `BabelJs.StrScalar then
         [mkApp (mkConst `BabelJs.StrScalar.asciiPrintable) (mkNatLit 97),
          mkConst `BabelJs.StrScalar.nulByte,
+         mkApp (mkConst `BabelJs.StrScalar.ctrlByte) (mkNatLit 10),
          mkConst `BabelJs.StrScalar.unicodeLineSep2028]
       else if t == mkConst `BabelJs.CppStrConstructor then
         let scTy := mkConst `BabelJs.StrScalar
@@ -1919,7 +1974,9 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
         [mkApp2 (mkConst `BabelJs.CppStrConstructor.explicitLen) strNulSep (mkNatLit 3)]
       else if t == mkConst `BabelJs.CsStrToken then
         let scA := mkApp (mkConst `BabelJs.StrScalar.asciiPrintable) (mkNatLit 97)
+        let c10 := mkApp (mkConst `BabelJs.StrScalar.ctrlByte) (mkNatLit 10)
         [mkApp (mkConst `BabelJs.CsStrToken.rawChar) scA,
+         mkApp (mkConst `BabelJs.CsStrToken.rawChar) c10,
          mkApp (mkConst `BabelJs.CsStrToken.hexEscaped4) (mkConst `BabelJs.StrScalar.nulByte),
          mkApp (mkConst `BabelJs.CsStrToken.hexEscaped4) (mkConst `BabelJs.StrScalar.unicodeLineSep2028)]
       else if t == mkConst `BabelJs.JsStmt then
@@ -1938,16 +1995,6 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
         [mkStrLit "main", mkStrLit "host.console.log", mkStrLit ""]
       else if t == mkConst `BabelJs.BitOp then
         [mkConst `BabelJs.BitOp.bitorZero, mkConst `BabelJs.BitOp.shrUnsigned]
-      else if t == mkConst `BabelJs.StrScalar then
-        [mkApp (mkConst `BabelJs.StrScalar.asciiPrintable) (mkNatLit 65),
-         mkConst `BabelJs.StrScalar.nulByte,
-         mkApp (mkConst `BabelJs.StrScalar.ctrlByte) (mkNatLit 10),
-         mkConst `BabelJs.StrScalar.unicodeLineSep2028]
-      else if t == mkConst `BabelJs.CsStrToken then
-        let c10 := mkApp (mkConst `BabelJs.StrScalar.ctrlByte) (mkNatLit 10)
-        [mkApp (mkConst `BabelJs.CsStrToken.rawChar) (mkApp (mkConst `BabelJs.StrScalar.asciiPrintable) (mkNatLit 65)),
-         mkApp (mkConst `BabelJs.CsStrToken.rawChar) c10,
-         mkApp (mkConst `BabelJs.CsStrToken.hexEscaped4) c10]
       else if t == mkConst `BabelJs.ConversionBundle then
         let altCtrlOpts : List Expr :=
           match env.find? `BabelJs.sampleFoldedJs, env.find? `BabelJs.sampleControlJs with
@@ -1972,8 +2019,21 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
         let acs := mkApp (mkConst `BabelJs.stripLiveFooterCs) (mkApp (mkConst `BabelJs.compileCsUnit) jsF)
         let altPb := mkApp6 (mkConst `BabelJs.PasteBackBundle.mk) acpp acs jsF acpp acs jsF
         [mkConst `BabelJs.samplePasteBackBundle, altPb]
+      else if t == mkConst `BabelJs.TargetOriginPairBundle then
+        [mkConst `BabelJs.sampleTargetOriginPair, mkConst `BabelJs.sampleFoldedTargetOriginPair]
+      else if t == mkConst `BabelJs.CoupledJsFromTarget then
+        [mkProj `BabelJs.TargetOriginPairBundle 2 (mkConst `BabelJs.sampleTargetOriginPair),
+         mkProj `BabelJs.TargetOriginPairBundle 3 (mkConst `BabelJs.sampleTargetOriginPair)]
+      else if t == mkConst `BabelJs.Cpp20OriginUnit then
+        [mkProj `BabelJs.TargetOriginPairBundle 0 (mkConst `BabelJs.sampleTargetOriginPair),
+         mkProj `BabelJs.TargetOriginPairBundle 0 (mkConst `BabelJs.sampleFoldedTargetOriginPair)]
+      else if t == mkConst `BabelJs.CSharp13OriginUnit then
+        [mkProj `BabelJs.TargetOriginPairBundle 1 (mkConst `BabelJs.sampleTargetOriginPair),
+         mkProj `BabelJs.TargetOriginPairBundle 1 (mkConst `BabelJs.sampleFoldedTargetOriginPair)]
       else if t == mkConst `BabelJs.JsUnit then
-        [mkConst `BabelJs.sampleControlJs, mkConst `BabelJs.sampleFoldedJs]
+        [mkConst `BabelJs.sampleControlJs,
+         mkConst `BabelJs.sampleFoldedJs,
+         mkProj `BabelJs.PasteBackBundle 2 (mkConst `BabelJs.samplePasteBackBundle)]
       else if t == mkConst `BabelJs.Cpp20Unit then
         [mkApp (mkConst `BabelJs.compileCppUnit) (mkConst `BabelJs.sampleControlJs),
          mkApp (mkConst `BabelJs.compileCppUnit) (mkConst `BabelJs.sampleFoldedJs)]
@@ -2001,6 +2061,8 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
         if elemTy == mkConst ``UInt8 then
           [mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkConst `BabelJs.sampleControlJs),
            mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkConst `BabelJs.sampleFoldedJs),
+           mkProj `BabelJs.TargetOriginPairBundle 4 (mkConst `BabelJs.sampleTargetOriginPair),
+           mkProj `BabelJs.TargetOriginPairBundle 5 (mkConst `BabelJs.sampleTargetOriginPair),
            mkApp (mkConst ``List.nil [.zero]) (mkConst ``UInt8)]
         else if elemTy == mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkConst ``String) then
           let nilE := mkApp (mkConst ``List.nil [.zero]) elemTy
@@ -2045,7 +2107,7 @@ def premWitnessPool : Environment → Nat → Expr → List Expr
       else if let .forallE _ dom cod _ := t then
         if !cod.hasLooseBVar 0 && cod.getAppFn.isConstOf ``Option && cod.getAppArgs.size == 1 then
           let innerTy := cod.getAppArgs[0]!
-          (premWitnessPool env fuel innerTy).take 2 |>.map fun w =>
+          (premWitnessPool env fuel innerTy).take 3 |>.map fun w =>
             mkLambda `x .default dom (mkApp2 (mkConst ``Option.some cod.getAppFn.constLevels!) innerTy w)
         else
           (groundProbesForType env t).take 1
@@ -2094,6 +2156,10 @@ def hasKernelGroundPremiseWitness (env : Environment) (validatorConsts : Std.Has
   let mustVaryTypes : List Expr := [
     mkConst `BabelJs.ConversionBundle,
     mkConst `BabelJs.PasteBackBundle,
+    mkConst `BabelJs.TargetOriginPairBundle,
+    mkConst `BabelJs.CoupledJsFromTarget,
+    mkConst `BabelJs.Cpp20OriginUnit,
+    mkConst `BabelJs.CSharp13OriginUnit,
     mkConst `BabelJs.JsUnit,
     mkConst `BabelJs.Cpp20Unit,
     mkConst `BabelJs.CSharp13Unit,
@@ -2171,6 +2237,19 @@ def collectClosedCoreLambdas (env : Environment) (coreConsts : Std.HashSet Name)
     | .proj _ _ s => collectClosedCoreLambdas env coreConsts fuel s
     | _ => []
 
+def peelAllNestedLambdas (seedBase : Nat) :
+    Nat → LocalContext → Expr → LocalContext × Expr
+  | 0, lctx, e => (lctx, e.consumeMData)
+  | fuel + 1, lctx, eRaw =>
+    match eRaw.consumeMData with
+    | .lam vnm dom lbody bi =>
+      let lfv : FVarId := { name := Name.mkNum `_lam_abs (seedBase * 64 + fuel) }
+      let lctx' := lctx.mkLocalDecl lfv vnm dom bi
+      peelAllNestedLambdas seedBase fuel lctx' (lbody.instantiate1 (mkFVar lfv))
+    | .letE _ _ val body _ =>
+      peelAllNestedLambdas seedBase fuel lctx (body.instantiate1 val)
+    | other => (lctx, other)
+
 def isLeafAbsorbedByProbes (env : Environment) (coreConsts : Std.HashSet Name)
     (lctx : LocalContext) (leaf : Expr) : Bool := Id.run do
   let mut uniqueCalls : List Expr := []
@@ -2180,6 +2259,17 @@ def isLeafAbsorbedByProbes (env : Environment) (coreConsts : Std.HashSet Name)
   for lamE in collectClosedCoreLambdas env coreConsts 20 leaf do
     if !uniqueCalls.contains lamE then
       uniqueCalls := lamE :: uniqueCalls
+    let (lctxLam, openedBody) := peelAllNestedLambdas uniqueCalls.length 16 lctx lamE
+    if openedBody != lamE.consumeMData then
+      for ic in collectMaximalCoreCalls env coreConsts 16 openedBody do
+        if !ic.hasLooseBVars then
+          if let .ok icty := Kernel.check env lctxLam ic >>= Kernel.whnf env lctxLam then
+            let iprobes := groundProbesForType env icty
+            if iprobes.length >= 2 then
+              let i0 := replaceExactSubexpr ic iprobes[0]! 24 openedBody
+              let iTail := iprobes.tail!.map (fun p => replaceExactSubexpr ic p 24 openedBody)
+              if iTail.all (fun ei => match Kernel.isDefEq env lctxLam i0 ei with | .ok true => true | _ => false) then
+                return true
   let mut multiChoices : List (Expr × List Expr) := []
   let mut allCallPairs : List (Expr × (Expr × Expr)) := []
   for bcall in uniqueCalls do
@@ -2389,7 +2479,10 @@ def isPurePremiseArg (_env : Environment) : Nat → Expr → Bool
         let aa := a.getAppArgs
         if (cnm == ``Option.none && aa.size == 1) ||
            (cnm == ``List.nil && aa.size == 1) ||
-           (cnm == `BabelJs.JsUnit.rawBytes && aa.size == 1 && aa[0]!.consumeMData.isFVar) then
+           ((cnm == `BabelJs.JsUnit.rawBytes ||
+             cnm == `BabelJs.Cpp20OriginUnit.rawBytes ||
+             cnm == `BabelJs.CSharp13OriginUnit.rawBytes) &&
+            aa.size == 1 && aa[0]!.consumeMData.isFVar) then
           true
         else if ((cnm == `BabelJs.JsExpr.bit || cnm == `BabelJs.MirExpr.mirBit) && aa.size == 3) ||
                 ((cnm == `BabelJs.CppExpr.cppBitIntrinsic || cnm == `BabelJs.CsExpr.csJsRtBit) && aa.size == 4) then
@@ -2448,7 +2541,10 @@ def isDisallowedPremiseAtom (env : Environment) (_validatorConsts : Std.HashSet 
         `BabelJs.reverseCppChecked,
         `BabelJs.reverseCsChecked,
         `BabelJs.claimOriginSlot,
-        `BabelJs.verifyPasteBackBundle
+        `BabelJs.verifyPasteBackBundle,
+        `BabelJs.verifyTargetOriginPair,
+        `BabelJs.reverseJsToTargetChecked,
+        `BabelJs.checkFpContractOff
       ]
       let isAllowedGatePair (callE valE : Expr) : Bool :=
         let cargs := callE.getAppArgs
@@ -2472,10 +2568,16 @@ def isDisallowedPremiseAtom (env : Environment) (_validatorConsts : Std.HashSet 
           cargs.size == 1 &&
           (match lctx.find? fv with | some d => d.type.consumeMData.isForall | none => false) &&
           (let a0 := cargs[0]!.consumeMData
-           a0.getAppFn.isConstOf `BabelJs.JsUnit.rawBytes && a0.getAppArgs.size == 1 &&
-           a0.getAppArgs[0]!.consumeMData.isFVar &&
-           valE.getAppFn.isConstOf ``Option.some && valE.getAppArgs.size == 2 &&
-           valE.getAppArgs[1]!.consumeMData == a0.getAppArgs[0]!.consumeMData)
+           (a0.getAppFn.isConstOf `BabelJs.JsUnit.rawBytes && a0.getAppArgs.size == 1 &&
+            a0.getAppArgs[0]!.consumeMData.isFVar &&
+            valE.getAppFn.isConstOf ``Option.some && valE.getAppArgs.size == 2 &&
+            valE.getAppArgs[1]!.consumeMData == a0.getAppArgs[0]!.consumeMData) ||
+           ((a0.getAppFn.isConstOf `BabelJs.Cpp20OriginUnit.rawBytes ||
+             a0.getAppFn.isConstOf `BabelJs.CSharp13OriginUnit.rawBytes) &&
+            a0.getAppArgs.size == 1 && a0.getAppArgs[0]!.consumeMData.isFVar &&
+            valE.getAppFn.isConstOf ``Option.some && valE.getAppArgs.size == 2 &&
+            valE.getAppArgs[1]!.consumeMData.isFVar &&
+            valE.getAppArgs[1]!.consumeMData != a0.getAppArgs[0]!.consumeMData))
         | _ => false
       !(isAllowedGatePair lhs rhs || isAllowedGatePair rhs lhs)
     else if fn.isConstOf ``Ne && args.size == 3 then
@@ -2509,6 +2611,7 @@ def isDisallowedPremiseAtom (env : Environment) (_validatorConsts : Std.HashSet 
 def mentionsSampleFixtureConst (e : Expr) : Bool :=
   let used := e.getUsedConstants
   [`BabelJs.sampleControlJs, `BabelJs.sampleControlBundle, `BabelJs.samplePasteBackBundle,
+   `BabelJs.sampleTargetOriginPair, `BabelJs.sampleFoldedTargetOriginPair,
    `BabelJs.sampleUnfoldedJs, `BabelJs.sampleFoldedJs].any used.contains
 
 def isBinderLivePostPremise (env : Environment) (lctx : LocalContext)
@@ -2587,7 +2690,11 @@ def hasUnderAppliedGateInExpr (env : Environment) (validatorConsts : Std.HashSet
     if headUnder then true
     else
       match e with
-      | .app .. => args.toList.any (hasUnderAppliedGateInExpr env validatorConsts lctx fuel)
+      | .app .. =>
+        let isRevTarget := fn.isConstOf `BabelJs.reverseJsToTargetChecked && args.size == 3
+        (List.range args.size).any fun idx =>
+          if isRevTarget && idx == 1 && args[idx]!.consumeMData.isFVar then false
+          else hasUnderAppliedGateInExpr env validatorConsts lctx fuel args[idx]!
       | .forallE _ d b _ =>
         hasUnderAppliedGateInExpr env validatorConsts lctx fuel d ||
         hasUnderAppliedGateInExpr env validatorConsts lctx fuel b
@@ -2695,6 +2802,19 @@ def isValidCanonicalEvalCall? (xRaw : Expr) : Option (Nat × Bool × Expr) :=
         ((fn == `BabelJs.evalCpp20Unit && idx == 0) ||
          (fn == `BabelJs.evalCSharp13Unit && idx == 1) ||
          (fn == `BabelJs.evalJsUnit && idx == 2))
+      | .proj `BabelJs.Cpp20OriginUnit 2 inner =>
+        (match inner.consumeMData with
+         | .proj `BabelJs.TargetOriginPairBundle 0 base => isVar base && fn == `BabelJs.evalCpp20Unit
+         | _ => false)
+      | .proj `BabelJs.CSharp13OriginUnit 2 inner =>
+        (match inner.consumeMData with
+         | .proj `BabelJs.TargetOriginPairBundle 1 base => isVar base && fn == `BabelJs.evalCSharp13Unit
+         | _ => false)
+      | .proj `BabelJs.CoupledJsFromTarget 0 inner =>
+        (match inner.consumeMData with
+         | .proj `BabelJs.TargetOriginPairBundle idx base =>
+           isVar base && fn == `BabelJs.evalJsUnit && (idx == 2 || idx == 3)
+         | _ => false)
       | _ =>
         if s.getAppArgs.size == 1 && isVar s.getAppArgs[0]! then
           match s.getAppFn with
@@ -2704,6 +2824,15 @@ def isValidCanonicalEvalCall? (xRaw : Expr) : Option (Nat × Bool × Expr) :=
             (fn == `BabelJs.evalCpp20Unit && (pnm == `BabelJs.ConversionBundle.cppUnit || pnm == `BabelJs.PasteBackBundle.authoredCpp)) ||
             (fn == `BabelJs.evalCSharp13Unit && (pnm == `BabelJs.ConversionBundle.csUnit || pnm == `BabelJs.PasteBackBundle.authoredCs))
           | _ => false
+        else if s.getAppArgs.size == 1 && s.getAppArgs[0]!.consumeMData.getAppArgs.size == 1 &&
+                isVar s.getAppArgs[0]!.consumeMData.getAppArgs[0]! then
+          match s.getAppFn, s.getAppArgs[0]!.consumeMData.getAppFn with
+          | .const outerNm _, .const innerNm _ =>
+            (fn == `BabelJs.evalCpp20Unit && outerNm == `BabelJs.Cpp20OriginUnit.unit && innerNm == `BabelJs.TargetOriginPairBundle.origCpp) ||
+            (fn == `BabelJs.evalCSharp13Unit && outerNm == `BabelJs.CSharp13OriginUnit.unit && innerNm == `BabelJs.TargetOriginPairBundle.origCs) ||
+            (fn == `BabelJs.evalJsUnit && outerNm == `BabelJs.CoupledJsFromTarget.liveJs &&
+              (innerNm == `BabelJs.TargetOriginPairBundle.jsFromCpp || innerNm == `BabelJs.TargetOriginPairBundle.jsFromCs))
+          | _, _ => false
         else false
   match x.getAppFn with
   | .const fn _ =>
@@ -3081,17 +3210,24 @@ def fnv1a64SpecDigest (e : Expr) : UInt64 × Nat :=
   let bs := s.toUTF8.data.toList
   (fnv1a64Bytes bs, bs.length)
 
+def isAutoEqLemmaSuffix (s : String) : Bool :=
+  s == "eq_def" || s == "congr_simp" || s == "splitter" ||
+  (s.startsWith "eq_" && !(s.drop 3).isEmpty && (s.drop 3).all Char.isDigit) ||
+  (s.startsWith "_eq_" && !(s.drop 4).isEmpty && (s.drop 4).all Char.isDigit)
+
 def isPinnedCoreDigestConst (nm : Name) : Bool :=
-  let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
+  let cleanNm := nm.eraseMacroScopes
+  let uNm := unwrapPrivateInLibrary `BabelJs 8 cleanNm
   (`BabelJs).isPrefixOf uNm &&
   !(`BabelJs.Proofs).isPrefixOf uNm &&
   !(`BabelJs.Theorems).isPrefixOf uNm &&
   !(`BabelJs.Converse).isPrefixOf uNm &&
   (Compiler.isUnsafeRecName? nm).isNone &&
-  !(nm.components.any fun c =>
+  !(cleanNm.components.any fun c =>
     match c with
     | .str .anonymous s =>
-      s == "_at" || s == "_cstage1" || s == "_cstage2" || s.startsWith "_closed_"
+      s == "_at" || s == "_cstage1" || s == "_cstage2" || s.startsWith "_closed_" ||
+      isAutoEqLemmaSuffix s
     | _ => false)
 
 def computeCoreConstsAggregateDigest (m : Std.HashMap Name ConstantInfo) : UInt64 × Nat := Id.run do
@@ -3108,14 +3244,14 @@ def computeCoreConstsAggregateDigest (m : Std.HashMap Name ConstantInfo) : UInt6
   return (acc, sorted.size)
 
 def expectedCoreConstsDigest : UInt64 × Nat :=
-  (10576568011301944223, 2909)
+  (17826916093200468442, 2748)
 
 def expectedRawSpecDigest? (specNm : Name) : Option (UInt64 × Nat) :=
   if specNm == `BabelJs.Theorems.T01_InvisibleAndLineTermGateSound then some (290866889580517734, 536)
   else if specNm == `BabelJs.Theorems.T02_LosslessCstAndBomEolExact then some (16117001608828109786, 724)
   else if specNm == `BabelJs.Theorems.T03_ConstLetPolarityAndCellCaptureSound then some (4783323451813945972, 1150)
   else if specNm == `BabelJs.Theorems.T04_Ieee754SignedZeroAndNaNSound then some (1644062438132739848, 1380)
-  else if specNm == `BabelJs.Theorems.T05_BitwiseToInt32ShiftMaskSound then some (6512352081823980083, 1614)
+  else if specNm == `BabelJs.Theorems.T05_BitwiseToInt32ShiftMaskSound then some (16732699092656905648, 1607)
   else if specNm == `BabelJs.Theorems.T06_OrderedExprAndBoundsTrapSound then some (4521392726734236828, 909)
   else if specNm == `BabelJs.Theorems.T07_ZEscapedIdentBijectionAndNoDoubleUnderscore then some (1308713765675249735, 428)
   else if specNm == `BabelJs.Theorems.T08_StringEscapingNulAndLineSepExact then some (8774634828232442472, 704)
@@ -3136,9 +3272,15 @@ def expectedRawSpecDigest? (specNm : Name) : Option (UInt64 × Nat) :=
   else if specNm == `BabelJs.Converse.C03_ConverseParamSwapAndSubOrderDiscriminates then some (2331067906161728408, 2080)
   else if specNm == `BabelJs.Converse.C04_ConverseShadowCommentDesyncDiscriminates then some (16514968057614907985, 2039)
   else if specNm == `BabelJs.Converse.C05_ConverseConstReassignAndMutableCaptureDiscriminates then some (8158160353686287338, 4670)
-  else if specNm == `BabelJs.Converse.C06_HostileSuiteLoudZero then some (3833935513399837769, 438)
+  else if specNm == `BabelJs.Converse.C06_HostileSuiteLoudZero then some (8714782104184811377, 438)
   else if specNm == `BabelJs.Converse.C07_AllSixteenVerifierFaultsWitnessed then some (4595448999514705561, 801)
   else if specNm == `BabelJs.Converse.C08_ConverseCommentSpoofAndCrossDyckDiscriminates then some (16550694045754837303, 2941)
+  else if specNm == `BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip then some (3651194145095460144, 1623)
+  else if specNm == `BabelJs.Theorems.T22_TargetOriginLiveJsTamperRefused then some (10828225477672005446, 915)
+  else if specNm == `BabelJs.Theorems.T23_TargetOriginPutGetExactBytes then some (4469114447146858410, 888)
+  else if specNm == `BabelJs.Converse.C09_PureDescriptionsIffValidatorAdequacy then some (6997902786549658592, 395)
+  else if specNm == `BabelJs.Converse.C10_ConverseTargetOriginDriftAndLiveJsTamperDiscriminate then some (3528438838036409884, 2329)
+  else if specNm == `BabelJs.Converse.C11_ConverseFpContractFmaFusionDiscriminates then some (7438664480133029570, 824)
   else none
 
 def expectedCanonSpecDigest? (specNm : Name) : Option (UInt64 × Nat) :=
@@ -3146,7 +3288,7 @@ def expectedCanonSpecDigest? (specNm : Name) : Option (UInt64 × Nat) :=
   else if specNm == `BabelJs.Theorems.T02_LosslessCstAndBomEolExact then some (16117001608828109786, 724)
   else if specNm == `BabelJs.Theorems.T03_ConstLetPolarityAndCellCaptureSound then some (4783323451813945972, 1150)
   else if specNm == `BabelJs.Theorems.T04_Ieee754SignedZeroAndNaNSound then some (1644062438132739848, 1380)
-  else if specNm == `BabelJs.Theorems.T05_BitwiseToInt32ShiftMaskSound then some (6512352081823980083, 1614)
+  else if specNm == `BabelJs.Theorems.T05_BitwiseToInt32ShiftMaskSound then some (16732699092656905648, 1607)
   else if specNm == `BabelJs.Theorems.T06_OrderedExprAndBoundsTrapSound then some (4521392726734236828, 909)
   else if specNm == `BabelJs.Theorems.T07_ZEscapedIdentBijectionAndNoDoubleUnderscore then some (1308713765675249735, 428)
   else if specNm == `BabelJs.Theorems.T08_StringEscapingNulAndLineSepExact then some (8774634828232442472, 704)
@@ -3167,9 +3309,15 @@ def expectedCanonSpecDigest? (specNm : Name) : Option (UInt64 × Nat) :=
   else if specNm == `BabelJs.Converse.C03_ConverseParamSwapAndSubOrderDiscriminates then some (2331067906161728408, 2080)
   else if specNm == `BabelJs.Converse.C04_ConverseShadowCommentDesyncDiscriminates then some (16514968057614907985, 2039)
   else if specNm == `BabelJs.Converse.C05_ConverseConstReassignAndMutableCaptureDiscriminates then some (8158160353686287338, 4670)
-  else if specNm == `BabelJs.Converse.C06_HostileSuiteLoudZero then some (3833935513399837769, 438)
+  else if specNm == `BabelJs.Converse.C06_HostileSuiteLoudZero then some (8714782104184811377, 438)
   else if specNm == `BabelJs.Converse.C07_AllSixteenVerifierFaultsWitnessed then some (4595448999514705561, 801)
   else if specNm == `BabelJs.Converse.C08_ConverseCommentSpoofAndCrossDyckDiscriminates then some (7844881023674417541, 3694)
+  else if specNm == `BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip then some (3651194145095460144, 1623)
+  else if specNm == `BabelJs.Theorems.T22_TargetOriginLiveJsTamperRefused then some (10828225477672005446, 915)
+  else if specNm == `BabelJs.Theorems.T23_TargetOriginPutGetExactBytes then some (4469114447146858410, 888)
+  else if specNm == `BabelJs.Converse.C09_PureDescriptionsIffValidatorAdequacy then some (6997902786549658592, 395)
+  else if specNm == `BabelJs.Converse.C10_ConverseTargetOriginDriftAndLiveJsTamperDiscriminate then some (3528438838036409884, 2329)
+  else if specNm == `BabelJs.Converse.C11_ConverseFpContractFmaFusionDiscriminates then some (7438664480133029570, 824)
   else none
 
 def isAllowedMemElem (allowBVar : Bool) (eRaw : Expr) : Bool :=
@@ -3608,7 +3756,7 @@ def violatesPinnedSemanticCoverage (enforceSpecDigest : Bool) (specNm : Name) (n
             topConjCount == 2 && leaves.length == 2 &&
             spineExprs.any (isEqSides
               (fun l => l.getAppFn.isConstOf ``List.length && l.getUsedConstants.contains `BabelJs.hostileProbes)
-              (fun r => extractNatGroundLit? 8 r == some 31)) &&
+              (fun r => extractNatGroundLit? 8 r == some 35)) &&
             leaves.any (fun (u, ts, lf) => u && ts && isEqSides
               (fun l => l.getAppFn.isConstOf `BabelJs.evalHostileProbe && l.getUsedConstants.contains ``Option.none)
               (· == mkConst ``Bool.false) lf))
@@ -3633,6 +3781,70 @@ def violatesPinnedSemanticCoverage (enforceSpecDigest : Bool) (specNm : Name) (n
             allLeafExprs.any (fun lf => lf.consumeMData.getAppFn.isConstOf ``Membership.mem && lf.getUsedConstants.contains `BabelJs.hostileProbes) &&
             allLeafExprs.any (isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.evalHostileProbe && l.getUsedConstants.contains ``Option.none) (· == mkConst ``Bool.false)) &&
             allLeafExprs.any (isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.evalHostileProbe && l.getUsedConstants.contains `BabelJs.VerifierFault.VF05DisableLiveOutlineAndCoverageFloor) (· == mkConst ``Bool.true)))
+        else if specNm == `BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip then
+          !(hasNoDiseqConsts normVal && topConjCount == 7 &&
+            hasBareNonPipe 2 && hasBareNonPipe 3 &&
+            used.contains `BabelJs.verifyTargetOriginPair &&
+            spineExprs.any (isEqSides
+              (exprHasStructProj `BabelJs.TargetOriginPairBundle 4 `BabelJs.TargetOriginPairBundle.recoveredCppBytes 16)
+              (fun r => r.getAppFn.isConstOf `BabelJs.Cpp20OriginUnit.rawBytes)) &&
+            spineExprs.any (isEqSides
+              (exprHasStructProj `BabelJs.TargetOriginPairBundle 5 `BabelJs.TargetOriginPairBundle.recoveredCsBytes 16)
+              (fun r => r.getAppFn.isConstOf `BabelJs.CSharp13OriginUnit.rawBytes)) &&
+            spineExprs.any (isEqSides
+              (exprHasStructProj `BabelJs.CoupledJsFromTarget 0 `BabelJs.CoupledJsFromTarget.liveJs 16)
+              (exprHasStructProj `BabelJs.TargetOriginPairBundle 6 `BabelJs.TargetOriginPairBundle.reemittedJsFromCppLive 16)) &&
+            spineExprs.any (isEqSides
+              (exprHasStructProj `BabelJs.CoupledJsFromTarget 0 `BabelJs.CoupledJsFromTarget.liveJs 16)
+              (exprHasStructProj `BabelJs.TargetOriginPairBundle 7 `BabelJs.TargetOriginPairBundle.reemittedJsFromCsLive 16)) &&
+            spineExprs.any (isEqSides
+              (fun l => l.getAppFn.isConstOf `BabelJs.evalCppMulAddProbe)
+              (· == mkConst `BabelJs.evalJsMulAddProbe)))
+        else if specNm == `BabelJs.Theorems.T22_TargetOriginLiveJsTamperRefused then
+          !(hasNoDiseqConsts normVal && topConjCount == 3 &&
+            hasAllConsts [`BabelJs.reverseJsToTargetChecked, `BabelJs.decodeBjr1PayloadToBytes, `BabelJs.buildTargetOriginPoolsFromLiveJs] &&
+            spineExprs.any (isEqSides
+              (exprHasStructProj `BabelJs.Bjr1Footer 0 `BabelJs.Bjr1Footer.targetLang 16)
+              (fun r => (r.getAppFn.isConstOf ``ite || r.getAppFn.isConstOf ``dite))) &&
+            spineExprs.any (isEqSides
+              (fun l => l.getAppFn.isConstOf `BabelJs.decodeBjr1PayloadToBytes && l.getUsedConstants.contains `BabelJs.buildTargetOriginPoolsFromLiveJs)
+              (fun r => r.getAppFn.isConstOf ``Option.some && r.getAppArgs.any (·.consumeMData.isBVar))) &&
+            spineExprs.any (isEqSides
+              (fun l => l.getAppFn.isBVar)
+              (fun r => r.getAppFn.isConstOf ``Option.some && exprHasStructProj `BabelJs.CoupledJsFromTarget 0 `BabelJs.CoupledJsFromTarget.liveJs 16 r)))
+        else if specNm == `BabelJs.Theorems.T23_TargetOriginPutGetExactBytes then
+          !(hasNoDiseqConsts normVal && topConjCount == 2 &&
+            hasAllConsts [`BabelJs.reverseJsToTargetChecked, `BabelJs.convertCppOriginToJs, `BabelJs.convertCsOriginToJs] &&
+            spineExprs.any (isEqSides
+              (fun l => l.getAppFn.isConstOf `BabelJs.reverseJsToTargetChecked && l.getUsedConstants.contains `BabelJs.convertCppOriginToJs)
+              (fun r => r.getAppFn.isConstOf ``Option.some && r.getUsedConstants.contains `BabelJs.Cpp20OriginUnit.rawBytes)) &&
+            spineExprs.any (isEqSides
+              (fun l => l.getAppFn.isConstOf `BabelJs.reverseJsToTargetChecked && l.getUsedConstants.contains `BabelJs.convertCsOriginToJs)
+              (fun r => r.getAppFn.isConstOf ``Option.some && r.getUsedConstants.contains `BabelJs.CSharp13OriginUnit.rawBytes)))
+        else if specNm == `BabelJs.Converse.C09_PureDescriptionsIffValidatorAdequacy then
+          let topClauses := flattenAndHyps 8 normVal
+          !(hasNoDiseqConsts normVal && topClauses.length == 2 &&
+            topClauses.any (fun cl =>
+              cl.isForall && cl.getUsedConstants.contains `BabelJs.verifyConversionBundle &&
+              cl.getUsedConstants.contains `BabelJs.Descriptions.pureConversionBundleCorrectBool) &&
+            topClauses.any (fun cl =>
+              cl.isForall && cl.getUsedConstants.contains `BabelJs.verifyTargetOriginPair &&
+              cl.getUsedConstants.contains `BabelJs.Descriptions.pureTargetOriginPairCorrectBool))
+        else if specNm == `BabelJs.Converse.C10_ConverseTargetOriginDriftAndLiveJsTamperDiscriminate then
+          !(hasNoDiseqConsts normVal && normVal.consumeMData.getAppFn.isConstOf ``Exists && leaves.length == 6 &&
+            allLeafExprs.any (isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.verifyTargetOriginPair) (· == mkConst ``Bool.false)) &&
+            (allLeafExprs.filter (isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.reverseJsToTargetChecked) (fun r => r.getAppFn.isConstOf ``Option.none))).length == 2 &&
+            allLeafExprs.any (isEqSides (fun l => l.getUsedConstants.contains `BabelJs.evalJsUnit) (exprHasIntLit 999 16)) &&
+            allLeafExprs.any (isEqSides (fun l => l.getUsedConstants.contains `BabelJs.evalCpp20Unit) (exprHasIntLit 42 16)) &&
+            allLeafExprs.any (isEqSides (fun l => l.getUsedConstants.contains `BabelJs.evalCSharp13Unit) (exprHasIntLit 42 16)))
+        else if specNm == `BabelJs.Converse.C11_ConverseFpContractFmaFusionDiscriminates then
+          !(topConjCount == 6 && (spineExprs.filter hasNoDiseqConsts).length == 5 &&
+            spineExprs.any (fun lf => hasNoDiseqConsts lf && isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.checkFpContractOff) (· == mkConst ``Bool.true) lf) &&
+            spineExprs.any (fun lf => hasNoDiseqConsts lf && isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.checkFpContractOff) (· == mkConst ``Bool.false) lf) &&
+            spineExprs.any (fun lf => hasNoDiseqConsts lf && isEqSides (· == mkConst `BabelJs.evalJsMulAddProbe) (exprHasIntLit 0 16) lf) &&
+            spineExprs.any (fun lf => hasNoDiseqConsts lf && isEqSides (· == mkConst `BabelJs.evalCsMulAddProbe) (exprHasIntLit 0 16) lf) &&
+            spineExprs.any (fun lf => hasNoDiseqConsts lf && isEqSides (fun l => l.getAppFn.isConstOf `BabelJs.evalCppMulAddProbe && l.getUsedConstants.contains ``Bool.true) (exprHasIntLit 0 16) lf) &&
+            spineExprs.any (isNeSides (fun l => l.getAppFn.isConstOf `BabelJs.evalCppMulAddProbe && l.getUsedConstants.contains ``Bool.false) (exprHasIntLit 0 16)))
         else
           false
 
@@ -3656,10 +3868,18 @@ def hasPartialExecOutcomeProj : Nat → Expr → Bool
 
 def isSameHeadCongrEcho (env : Environment) (lctx : LocalContext) (eRaw : Expr) : Bool :=
   let e := eRaw.consumeMData
-  if !(e.getAppFn.isConstOf ``Eq && e.getAppArgs.size == 3) then false
-  else
-    let lhs := e.getAppArgs[1]!.consumeMData
-    let rhs := e.getAppArgs[2]!.consumeMData
+  let sidesOpt : Option (Expr × Expr) :=
+    if (e.getAppFn.isConstOf ``Eq || e.getAppFn.isConstOf ``Ne) && e.getAppArgs.size == 3 then
+      some (e.getAppArgs[1]!.consumeMData, e.getAppArgs[2]!.consumeMData)
+    else if e.getAppFn.isConstOf ``Not && e.getAppArgs.size == 1 then
+      let inner := e.getAppArgs[0]!.consumeMData
+      if inner.getAppFn.isConstOf ``Eq && inner.getAppArgs.size == 3 then
+        some (inner.getAppArgs[1]!.consumeMData, inner.getAppArgs[2]!.consumeMData)
+      else none
+    else none
+  match sidesOpt with
+  | none => false
+  | some (lhs, rhs) =>
     match lhs, rhs with
     | .proj sL iL _, .proj sR iR _ => sL == sR && iL == iR
     | _, _ =>
@@ -3685,9 +3905,9 @@ def isSameHeadCongrEcho (env : Environment) (lctx : LocalContext) (eRaw : Expr) 
       | _, _ => false
 
 def hasDisallowedLambdaInLeaf (env : Environment) (lctx : LocalContext) (underUnivObj : Bool) :
-    Nat → Bool → Bool → Expr → Bool
-  | 0, _, _, _ => true
-  | fuel + 1, allowCb, inRevCb, eRaw =>
+    Nat → Bool → Bool → Expr → Nat → Bool
+  | 0, _, _, _, _ => true
+  | fuel + 1, allowCb, inRevCb, eRaw, specMatchKind =>
     let e := eRaw.consumeMData
     let gateHeads : List Name := [
       `BabelJs.validateInvisibleGate,
@@ -3708,54 +3928,77 @@ def hasDisallowedLambdaInLeaf (env : Environment) (lctx : LocalContext) (underUn
       `BabelJs.reverseCppChecked,
       `BabelJs.reverseCsChecked,
       `BabelJs.claimOriginSlot,
-      `BabelJs.verifyPasteBackBundle
+      `BabelJs.verifyPasteBackBundle,
+      `BabelJs.verifyTargetOriginPair,
+      `BabelJs.reverseJsToTargetChecked,
+      `BabelJs.checkFpContractOff
     ]
     match e with
     | .lam nm dom body bi =>
-      if !allowCb then true
+      let lfv1 : FVarId := { name := Name.mkNum `_cbkfv (fuel * 4) }
+      let lfv2 : FVarId := { name := Name.mkNum `_cbkfv (fuel * 4 + 1) }
+      let lctx1 := lctx.mkLocalDecl lfv1 nm dom bi
+      let lctx2 := lctx1.mkLocalDecl lfv2 (Name.mkSimple s!"{nm}_cbclone") dom bi
+      let b1 := body.instantiate1 (mkFVar lfv1)
+      let b2 := body.instantiate1 (mkFVar lfv2)
+      let deadCbBinder := match Kernel.isDefEq env lctx2 b1 b2 with
+        | .ok true => true
+        | _ => false
+      if specMatchKind == 1 then
+        let isTypeMotive := match Kernel.check env lctx1 b1 >>= Kernel.whnf env lctx1 with
+          | .ok (.sort _) => true
+          | _ => false
+        !isTypeMotive ||
+        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb dom 0 ||
+        hasDisallowedLambdaInLeaf env lctx1 underUnivObj fuel false inRevCb b1 0
+      else if specMatchKind == 2 then
+        (dom.consumeMData != mkConst ``Unit && deadCbBinder) ||
+        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb dom 0 ||
+        hasDisallowedLambdaInLeaf env lctx1 underUnivObj fuel false inRevCb b1 0
+      else if !allowCb then true
       else
         let used := body.getUsedConstants
         let mentionsGate := used.any fun u => gateHeads.any (transitivelyMentionsConst env 16 u)
-        let lfv1 : FVarId := { name := Name.mkNum `_cbkfv (fuel * 4) }
-        let lfv2 : FVarId := { name := Name.mkNum `_cbkfv (fuel * 4 + 1) }
-        let lctx1 := lctx.mkLocalDecl lfv1 nm dom bi
-        let lctx2 := lctx1.mkLocalDecl lfv2 (Name.mkSimple s!"{nm}_cbclone") dom bi
-        let b1 := body.instantiate1 (mkFVar lfv1)
-        let b2 := body.instantiate1 (mkFVar lfv2)
-        let deadCbBinder := match Kernel.isDefEq env lctx2 b1 b2 with
-          | .ok true => true
-          | _ => false
         let smugglesObjFVar := underUnivObj &&
           (lctx.decls.toList.filterMap id |>.any fun d =>
             (d.fvarId.name.toString.splitOn "_cb").length == 1 &&
             !d.type.consumeMData.isForall &&
             e.containsFVar d.fvarId)
-        mentionsGate || deadCbBinder || smugglesObjFVar ||
-        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb dom ||
-        hasDisallowedLambdaInLeaf env lctx1 underUnivObj fuel false inRevCb b1
+        mentionsGate || (underUnivObj && deadCbBinder) || smugglesObjFVar ||
+        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb dom 0 ||
+        hasDisallowedLambdaInLeaf env lctx1 underUnivObj fuel false inRevCb b1 0
     | .app .. =>
       let fn := e.getAppFn
       let args := e.getAppArgs
       let isRevChecked :=
         fn.isConstOf `BabelJs.reverseCppChecked || fn.isConstOf `BabelJs.reverseCsChecked
+      let isRevTargetChecked :=
+        fn.isConstOf `BabelJs.reverseJsToTargetChecked
       let isOptMap := inRevCb && fn.isConstOf ``Option.map && args.size >= 4
-      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb fn ||
+      let isOwnSpecMatcher := match fn with
+        | .const mnm _ =>
+          let uM := unwrapPrivateInLibrary `BabelJs 8 mnm.eraseMacroScopes
+          ((`BabelJs.Theorems).isPrefixOf uM || (`BabelJs.Converse).isPrefixOf uM) &&
+          (match uM with | .str _ last => last.startsWith "match_" | _ => false)
+        | _ => false
+      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb fn 0 ||
       (List.range args.size).any fun idx =>
-        let subAllow := (isRevChecked && idx == 0) || (isOptMap && idx == 2)
+        let subAllow := (isRevChecked && idx == 0) || (isRevTargetChecked && idx == 1) || (isOptMap && idx == 2)
         let subInRev := inRevCb || (isRevChecked && idx == 0)
-        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel subAllow subInRev args[idx]!
+        let subMatchKind := if isOwnSpecMatcher then (if idx == 0 then 1 else if idx >= 2 then 2 else 0) else 0
+        hasDisallowedLambdaInLeaf env lctx underUnivObj fuel subAllow subInRev args[idx]! subMatchKind
     | .forallE nm d b bi =>
       let bfv : FVarId := { name := Name.mkNum `_cbpfv (fuel * 4 + 2) }
       let lctx' := lctx.mkLocalDecl bfv nm d bi
-      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb d ||
-      hasDisallowedLambdaInLeaf env lctx' underUnivObj fuel false inRevCb (b.instantiate1 (mkFVar bfv))
+      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb d 0 ||
+      hasDisallowedLambdaInLeaf env lctx' underUnivObj fuel false inRevCb (b.instantiate1 (mkFVar bfv)) 0
     | .letE nm t v b _ =>
       let bfv : FVarId := { name := Name.mkNum `_cblfv (fuel * 4 + 3) }
       let lctx' := lctx.mkLocalDecl bfv nm t .default
-      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb t ||
-      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb v ||
-      hasDisallowedLambdaInLeaf env lctx' underUnivObj fuel false inRevCb (b.instantiate1 (mkFVar bfv))
-    | .proj _ _ s => hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb s
+      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb t 0 ||
+      hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb v 0 ||
+      hasDisallowedLambdaInLeaf env lctx' underUnivObj fuel false inRevCb (b.instantiate1 (mkFVar bfv)) 0
+    | .proj _ _ s => hasDisallowedLambdaInLeaf env lctx underUnivObj fuel false inRevCb s 0
     | _ => false
 
 def hasForbiddenConstUnderGatePrem (env : Environment) (validatorConsts : Std.HashSet Name)
@@ -3779,7 +4022,10 @@ def hasForbiddenConstUnderGatePrem (env : Environment) (validatorConsts : Std.Ha
     `BabelJs.reverseCppChecked,
     `BabelJs.reverseCsChecked,
     `BabelJs.claimOriginSlot,
-    `BabelJs.verifyPasteBackBundle
+    `BabelJs.verifyPasteBackBundle,
+    `BabelJs.verifyTargetOriginPair,
+    `BabelJs.reverseJsToTargetChecked,
+    `BabelJs.checkFpContractOff
   ]
   let constPremGates : List Name := premHyps.filterMap fun pRaw =>
     let p := pRaw.consumeMData
@@ -3803,6 +4049,8 @@ def hasForbiddenConstUnderGatePrem (env : Environment) (validatorConsts : Std.Ha
         [`BabelJs.stripLiveFooterCpp, `BabelJs.stripLiveFooterCs]
       else if gnm == `BabelJs.verifyPasteBackBundle then
         [`BabelJs.decompileCppStmtsToMir, `BabelJs.decompileCsStmtsToMir]
+      else if gnm == `BabelJs.reverseJsToTargetChecked then
+        [`BabelJs.decodeBjr1PayloadToBytes, `BabelJs.buildTargetOriginPoolsFromLiveJs]
       else if gnm == `BabelJs.claimOriginSlot then
         [`BabelJs.claimOriginSlot]
       else []
@@ -4002,7 +4250,10 @@ def substEqPremisesAndReduce (env : Environment) (lctx : LocalContext)
       `BabelJs.reverseCppChecked,
       `BabelJs.reverseCsChecked,
       `BabelJs.claimOriginSlot,
-      `BabelJs.verifyPasteBackBundle
+      `BabelJs.verifyPasteBackBundle,
+      `BabelJs.verifyTargetOriginPair,
+      `BabelJs.reverseJsToTargetChecked,
+      `BabelJs.checkFpContractOff
     ]
     let isAllowedSubstLhs (x : Expr) : Bool :=
       match x.getAppFn with
@@ -4147,6 +4398,8 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
                   `BabelJs.verifyConversionBundle,
                   `BabelJs.reverseCppChecked,
                   `BabelJs.reverseCsChecked,
+                  `BabelJs.verifyTargetOriginPair,
+                  `BabelJs.reverseJsToTargetChecked,
                   `BabelJs.evalHostileProbe
                 ]
                 let allowedConverseJsHeads : List Name := [
@@ -4183,6 +4436,13 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
                             if cnm == `BabelJs.reverseCppChecked || cnm == `BabelJs.reverseCsChecked then
                               cargs.size == 2 &&
                               match cargs[0]!.consumeMData with
+                              | .lam _ _ cb _ => cb.consumeMData.getAppFn.isConstOf ``Option.some
+                              | _ => false
+                            else if cnm == `BabelJs.reverseJsToTargetChecked then
+                              cargs.size == 3 &&
+                              (cargs[0]!.consumeMData == mkConst ``Bool.false ||
+                               cargs[0]!.consumeMData == mkConst ``Bool.true) &&
+                              match cargs[1]!.consumeMData with
                               | .lam _ _ cb _ => cb.consumeMData.getAppFn.isConstOf ``Option.some
                               | _ => false
                             else true
@@ -4252,7 +4512,8 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
                     let primaryBoolGates : List Name := [
                       `BabelJs.checkExprFourWay,
                       `BabelJs.checkStmtsFourWay,
-                      `BabelJs.verifyConversionBundle
+                      `BabelJs.verifyConversionBundle,
+                      `BabelJs.verifyTargetOriginPair
                     ]
                     let cppTargetHeads : List Name := [
                       `BabelJs.evalCppExpr,
@@ -4509,9 +4770,6 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
             hasPartialExecOutcomeProj 24 e' ||
             hasInvalidUnivEvalLeaf env e' ||
             isSameHeadCongrEcho env lctx e')
-          let hasEqPrem := premHyps.any (fun p => p.consumeMData.getAppFn.isConstOf ``Eq)
-          let mentionsCbGate := underUnivObj && e'.getUsedConstants.any fun u =>
-            [`BabelJs.runVerifiedPipeline, `BabelJs.reverseCppChecked, `BabelJs.reverseCsChecked].contains u
           let compoundMemRhs :=
             if e'.getAppFn.isConstOf ``Membership.mem then
               e'.getAppArgs.size != 5 ||
@@ -4529,8 +4787,7 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
           let underAppliedGate :=
             compoundMemRhs || forbiddenSliceOp ||
             (!premHyps.isEmpty && hasUnderAppliedGateInExpr env validatorConsts lctx 24 e') ||
-            ((hasEqPrem || mentionsCbGate || e'.getAppFn.isConstOf ``Membership.mem || e'.getAppFn.isConstOf ``List.Mem) &&
-              hasDisallowedLambdaInLeaf env lctx underUnivObj 24 false false e') ||
+            hasDisallowedLambdaInLeaf env lctx underUnivObj 24 false false e' 0 ||
             hasForbiddenConstUnderGatePrem env validatorConsts premHyps e' ||
             e'.getUsedConstants.any isDerivedOrPrivateBabelConst
           let deadObj := objPairs.any fun (fv1, fv2) => defIgnoreFVar env lctx fv1 fv2 e'
@@ -4568,36 +4825,1659 @@ def auditSemanticKernelNonVacuityAux (env : Environment)
             else false
           disallowedLeafHead || orderTaut || sampleInUniv || underAppliedGate || deadObj || defTriv || absorbed || premUnsat || groundValIgnored
 
-def hasSuperfluousValidatorPremiseInProof (env : Environment)
-    (validatorConsts : Std.HashSet Name) (lctx : LocalContext) :
+def stripUnusedLambdas : Nat → Expr → Expr
+  | 0, e => e.consumeMData
+  | fuel + 1, eRaw =>
+    match eRaw.consumeMData with
+    | .lam _ _ b _ =>
+      if !b.hasLooseBVar 0 then stripUnusedLambdas fuel (b.lowerLooseBVars 1 1)
+      else eRaw.consumeMData
+    | other => other
+
+def unfoldTopBabelTheorem (env : Environment) (lctx : LocalContext) : Nat → Expr → Expr
+  | 0, e => e
+  | fuel + 1, eRaw =>
+    let w0 := match Kernel.whnf env lctx eRaw with | .ok w => w.consumeMData | .error _ => eRaw.consumeMData
+    match w0 with
+    | .proj tyNm idx s =>
+      let sU := unfoldTopBabelTheorem env lctx fuel s
+      if sU != s then unfoldTopBabelTheorem env lctx fuel (.proj tyNm idx sU) else w0
+    | _ =>
+      match w0.getAppFn.consumeMData with
+      | .proj tyNm idx s =>
+        let pU := unfoldTopBabelTheorem env lctx fuel (.proj tyNm idx s)
+        if !(pU.consumeMData matches .proj ..) then
+          unfoldTopBabelTheorem env lctx fuel (pU.beta w0.getAppArgs)
+        else w0
+      | .const fn lvls =>
+        match env.find? fn with
+        | some (.thmInfo tv) =>
+          unfoldTopBabelTheorem env lctx fuel ((tv.value.instantiateLevelParams tv.levelParams lvls).beta w0.getAppArgs)
+        | some (.defnInfo dv) =>
+          if (`BabelJs).isPrefixOf (unwrapPrivateInLibrary `BabelJs 8 fn) then
+            unfoldTopBabelTheorem env lctx fuel ((dv.value.instantiateLevelParams dv.levelParams lvls).beta w0.getAppArgs)
+          else w0
+        | some (.recInfo rv) =>
+          let args := w0.getAppArgs
+          let majIdx := rv.getMajorIdx
+          if majIdx < args.size then
+            let majU := unfoldTopBabelTheorem env lctx fuel args[majIdx]!
+            let majIsCtor :=
+              match majU.getAppFn with
+              | .const cnm _ => match env.find? cnm with | some (.ctorInfo _) => true | _ => false
+              | _ => false
+            if majIsCtor && majU != args[majIdx]! then
+              unfoldTopBabelTheorem env lctx fuel (mkAppN w0.getAppFn (args.set! majIdx majU))
+            else w0
+          else w0
+        | some (.quotInfo qv) =>
+          let args := w0.getAppArgs
+          let qMajIdx := match qv.kind with | .lift => 5 | .ind => 4 | _ => 999
+          if qMajIdx < args.size then
+            let majU := unfoldTopBabelTheorem env lctx fuel args[qMajIdx]!
+            let majIsQuotMk :=
+              match majU.getAppFn with
+              | .const cnm _ => match env.find? cnm with | some (.quotInfo cq) => (cq.kind matches .ctor) | _ => false
+              | _ => false
+            if majIsQuotMk && majU != args[qMajIdx]! then
+              unfoldTopBabelTheorem env lctx fuel (mkAppN w0.getAppFn (args.set! qMajIdx majU))
+            else w0
+          else w0
+        | _ => w0
+      | _ => w0
+
+def getMinorPremiseArity (rv : RecursorVal) (rr : RecursorRule) : Nat :=
+  let rec peelRhsLams : Nat → Expr → Expr
+    | 0, e => e
+    | k + 1, .lam _ _ b _ => peelRhsLams k b
+    | _, e => e
+  (peelRhsLams (rv.numParams + rv.numMotives + rv.numMinors + rr.nfields) rr.rhs).getAppArgs.size
+
+def applyMinorFieldFVars (env : Environment) (seedBase : Nat) :
+    Nat → LocalContext → List FVarId → Expr → LocalContext × List FVarId × Expr
+  | 0, lc, ifvs, e => (lc, ifvs, e.consumeMData)
+  | k + 1, lc, ifvs, eRaw =>
+    let fv : FVarId := { name := Name.mkNum `_stklam (seedBase + k + 1) }
+    let normDom (d : Expr) : Expr :=
+      match d.consumeMData with
+      | .letE .. | .proj .. =>
+        (match Kernel.whnf env lc d with | .ok w => w.consumeMData | _ => d)
+      | .app .. =>
+        if (d.consumeMData.getAppFn.consumeMData matches .lam .. | .letE .. | .proj ..) then
+          (match Kernel.whnf env lc d with | .ok w => w.consumeMData | _ => d)
+        else d
+      | _ => d
+    match eRaw.consumeMData with
+    | .lam nm dom body bi =>
+      let lc' := lc.mkLocalDecl fv nm (normDom dom) bi
+      applyMinorFieldFVars env seedBase k lc' (fv :: ifvs) (body.instantiate1 (mkFVar fv))
+    | _ =>
+      let eW := (unfoldTopBabelTheorem env lc 4 eRaw).consumeMData
+      match eW with
+      | .lam nm dom body bi =>
+        let lc' := lc.mkLocalDecl fv nm (normDom dom) bi
+        applyMinorFieldFVars env seedBase k lc' (fv :: ifvs) (body.instantiate1 (mkFVar fv))
+      | other =>
+        let lc' := lc.mkLocalDecl fv `_stkarg (mkConst ``Unit) .default
+        applyMinorFieldFVars env seedBase k lc' (fv :: ifvs) (mkApp other (mkFVar fv))
+
+def isDataOnlyBabelConst (nm : Name) : Bool :=
+  let u := unwrapPrivateInLibrary `BabelJs 8 nm
+  (`BabelJs).isPrefixOf u && !(`BabelJs.Proofs).isPrefixOf u
+
+def hasNoConfusionContinuation (env : Environment) (fnm : Name) (numArgs : Nat) : Bool :=
+  match fnm with
+  | .str indNm "noConfusion" =>
+    match env.find? indNm with
+    | some (.inductInfo iv) => numArgs > iv.numParams + iv.numIndices + 4
+    | _ => numArgs > 4
+  | _ => false
+
+def peelLinearProjChain : Nat → Expr → List (Name × Nat) × Expr
+  | 0, e => ([], e.consumeMData)
+  | k + 1, eRaw =>
+    match eRaw.consumeMData with
+    | .proj tyNm idx inner =>
+      let (rest, base) := peelLinearProjChain k inner
+      ((tyNm, idx) :: rest, base)
+    | .letE _ _ val body _ =>
+      peelLinearProjChain k (body.instantiate1 val)
+    | other => ([], other)
+
+def headStepNonDataConst (env : Environment) (eRaw : Expr) : Expr :=
+  let e := eRaw.consumeMData
+  match e with
+  | .letE _ _ val body _ => body.instantiate1 val
+  | .app .. =>
+    let fn := e.getAppFn.consumeMData
+    let args := e.getAppArgs
+    match fn with
+    | .lam .. => fn.beta args
+    | .letE _ _ val body _ => (body.instantiate1 val).beta args
+    | .const fnm lvls =>
+      if isDataOnlyBabelConst fnm ||
+         (fnm.toString.endsWith ".noConfusion" && !hasNoConfusionContinuation env fnm args.size) then e
+      else
+        match env.find? fnm with
+        | some (.thmInfo tv) =>
+          if lvls.length == tv.levelParams.length then
+            (tv.value.instantiateLevelParams tv.levelParams lvls).beta args
+          else e
+        | some (.defnInfo dv) =>
+          if lvls.length == dv.levelParams.length then
+            (dv.value.instantiateLevelParams dv.levelParams lvls).beta args
+          else e
+        | _ => e
+    | _ => e
+  | _ => e
+
+def stepNonDataLoop (env : Environment) : Nat → Expr → Expr
+  | 0, e => e.consumeMData
+  | k + 1, eRaw =>
+    let e0 := eRaw.consumeMData
+    let e1 := (headStepNonDataConst env e0).consumeMData
+    if e1 == e0 then e0 else stepNonDataLoop env k e1
+
+def isSpecDefReflOrTrueInLctx (env : Environment) (lctx : LocalContext)
+    (forbidFvs : List FVarId) (subSpec : Expr) : Bool :=
+  let sw := (match Kernel.whnf env lctx subSpec with | .ok w => w | _ => subSpec).consumeMData
+  sw == mkConst ``True ||
+  (sw.getAppFn.isConstOf ``Eq && sw.getAppArgs.size == 3 &&
+   (let candRefl := mkApp2 (mkConst ``Eq.refl sw.getAppFn.constLevels!) sw.getAppArgs[0]! sw.getAppArgs[1]!
+    !candRefl.hasLooseBVars &&
+    forbidFvs.all (fun vfv => !candRefl.containsFVar vfv) &&
+    (match Kernel.check env lctx candRefl with
+     | .ok cTy => (match Kernel.isDefEq env lctx cTy subSpec with | .ok true => true | _ => false)
+     | _ => false)))
+
+def isPosNatBoundExpr (env : Environment) (lctx : LocalContext) : Nat → Expr → Bool
+  | 0, _ => false
+  | fuel + 1, kRaw =>
+    let k0 := kRaw.consumeMData
+    let kw := (match Kernel.whnf env lctx k0 with | .ok w => w | _ => k0).consumeMData
+    kw.getAppFn.isConstOf ``Nat.succ ||
+    (match extractNatGroundLit? 16 kw with | some n => n > 0 | none => false) ||
+    (let fn := kw.getAppFn.consumeMData
+     let args := kw.getAppArgs
+     (fn.isConstOf ``Nat.pow && args.size == 2 && isPosNatBoundExpr env lctx fuel args[0]!) ||
+     (fn.isConstOf ``Nat.add && args.size == 2 &&
+       (isPosNatBoundExpr env lctx fuel args[0]! || isPosNatBoundExpr env lctx fuel args[1]!)))
+
+def isKnownInhabitedDataDom (env : Environment) (lctx : LocalContext) : Nat → Expr → Bool
+  | 0, _ => false
+  | fuel + 1, domRaw =>
+    let checkCore (d : Expr) : Bool :=
+      let fn := d.getAppFn.consumeMData
+      let args := d.getAppArgs
+      [mkConst ``Bool, mkConst ``Nat, mkConst ``Int, mkConst ``UInt8, mkConst ``UInt16,
+       mkConst ``UInt32, mkConst ``UInt64, mkConst ``USize, mkConst ``Float,
+       mkConst ``Char, mkConst ``String, mkConst ``Substring, mkConst ``ByteArray,
+       mkConst ``Unit].contains d ||
+      fn.isConstOf ``PUnit ||
+      fn.isConstOf ``List || fn.isConstOf ``Option || fn.isConstOf ``Array ||
+      fn.isConstOf ``BitVec ||
+      (fn.isConstOf ``Fin && args.size == 1 && isPosNatBoundExpr env lctx fuel args[0]!) ||
+      ((fn.isConstOf ``Prod || fn.isConstOf ``PProd || fn.isConstOf ``MProd) && args.size == 2 &&
+        isKnownInhabitedDataDom env lctx fuel args[0]! && isKnownInhabitedDataDom env lctx fuel args[1]!) ||
+      ((fn.isConstOf ``Sum || fn.isConstOf ``PSum || fn.isConstOf ``Except) && args.size == 2 &&
+        (isKnownInhabitedDataDom env lctx fuel args[0]! || isKnownInhabitedDataDom env lctx fuel args[1]!)) ||
+      ((fn.isConstOf ``ULift || fn.isConstOf ``PLift) && args.size == 1 &&
+        isKnownInhabitedDataDom env lctx fuel args[0]!) ||
+      (match d with
+       | .forallE _ _ body _ => !body.hasLooseBVar 0 && isKnownInhabitedDataDom env lctx fuel body
+       | _ => false) ||
+      (match fn with
+       | .const nm _ =>
+         let u := unwrapPrivateInLibrary `BabelJs 8 nm
+         (`BabelJs).isPrefixOf u && !(`BabelJs.Proofs).isPrefixOf u &&
+         (match env.find? nm with
+          | some (.inductInfo iv) =>
+            !returnsPropSort 16 iv.type && !iv.ctors.isEmpty &&
+            (args.extract 0 (Nat.min iv.numParams args.size)).all (isKnownInhabitedDataDom env lctx fuel)
+          | _ => false)
+       | _ => false)
+    let d0 := domRaw.consumeMData
+    let isObviouslyPropSort : Bool :=
+      match Kernel.check env lctx d0 with
+      | .ok s => returnsPropSort 16 s
+      | _ => false
+    if isObviouslyPropSort then false
+    else if checkCore d0 then true
+    else
+      let dw := (match Kernel.whnf env lctx d0 with | .ok w => w | _ => d0).consumeMData
+      dw != d0 && checkCore dw
+
+def openDecompMinorFields (env : Environment) (seedBase : Nat) :
+    Nat → LocalContext → LocalContext → List FVarId → Expr →
+    LocalContext × LocalContext × List FVarId × Expr
+  | 0, outLc, curLc, pfvs, e => (outLc, curLc, pfvs, e.consumeMData)
+  | k + 1, outLc, curLc, pfvs, eRaw =>
+    let fv : FVarId := { name := Name.mkNum `_dcplam (seedBase + k + 1) }
+    let eStep := match eRaw.consumeMData with
+      | .lam .. => eRaw.consumeMData
+      | _ => (unfoldTopBabelTheorem env curLc 4 eRaw).consumeMData
+    match eStep with
+    | .lam nm dom body bi =>
+      let domUse :=
+        if (Kernel.check env outLc dom).isOk then dom
+        else (match Kernel.whnf env curLc dom with | .ok w => w.consumeMData | _ => dom)
+      let curLc' := curLc.mkLocalDecl fv nm domUse bi
+      if (Kernel.check env outLc domUse).isOk && isKnownInhabitedDataDom env outLc 8 domUse then
+        let outLc' := outLc.mkLocalDecl fv nm domUse bi
+        openDecompMinorFields env seedBase k outLc' curLc' pfvs (body.instantiate1 (mkFVar fv))
+      else
+        openDecompMinorFields env seedBase k outLc curLc' (fv :: pfvs) (body.instantiate1 (mkFVar fv))
+    | other =>
+      let curLc' := curLc.mkLocalDecl fv `_dcparg (mkConst ``Unit) .default
+      openDecompMinorFields env seedBase k outLc curLc' (fv :: pfvs) (mkApp other (mkFVar fv))
+
+def isCleanGoalProofInOuter (env : Environment) (outerLctx : LocalContext)
+    (outerValPremFvs innerLamFvs : List FVarId) (goalTy candRaw : Expr) : Bool :=
+  let cand := stripUnusedLambdas 8 candRaw
+  !cand.hasLooseBVars &&
+  innerLamFvs.all (fun ifv => !cand.containsFVar ifv) &&
+  outerValPremFvs.all (fun vfv => !cand.containsFVar vfv) &&
+  (match Kernel.check env outerLctx cand with
+   | .ok cTy => (match Kernel.isDefEq env outerLctx cTy goalTy with | .ok true => true | _ => false)
+   | _ => false)
+
+def extractStuckRecLeaves (env : Environment) (outerLctx : LocalContext)
+    (outerValPremFvs : List FVarId) (goalTy : Expr) :
+    Nat → LocalContext → List FVarId → Expr → List (Expr × LocalContext × List FVarId)
+  | 0, _, _, _ => []
+  | fuel + 1, curLctx, innerLamFvs, eRaw =>
+    let emitOrSplit (lc' : LocalContext) (ifvs' : List FVarId) (node : Expr) :
+        List (Expr × LocalContext × List FVarId) :=
+      if isCleanGoalProofInOuter env outerLctx outerValPremFvs ifvs' goalTy node then
+        [(node, lc', ifvs')]
+      else
+        let sub := extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel lc' ifvs' node
+        if sub.isEmpty then [(node, lc', ifvs')] else sub
+    let e0 := eRaw.consumeMData
+    let e := match e0 with
+      | .proj .. => (unfoldTopBabelTheorem env curLctx 8 e0).consumeMData
+      | _ => stepNonDataLoop env 4 e0
+    let fallbackStepped : List (Expr × LocalContext × List FVarId) :=
+      if e != e0 then [(e, curLctx, innerLamFvs)] else []
+    if e != e0 && (e0 matches .proj ..) then
+      let sub := extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs e
+      if sub.isEmpty then [(e, curLctx, innerLamFvs)] else sub
+    else
+      match e with
+      | .letE _ _ val body _ =>
+        extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs (body.instantiate1 val)
+      | .proj .. =>
+        let (projs, baseInner) := peelLinearProjChain 64 e
+        let sLeaves := extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs baseInner
+        sLeaves.foldr (fun (lf, lc', ifvs') acc =>
+          let projE := projs.foldr
+            (fun (tyNm, idx) cur =>
+              (match Kernel.whnf env lc' (.proj tyNm idx cur) with | .ok w => w | _ => .proj tyNm idx cur).consumeMData)
+            lf
+          emitOrSplit lc' ifvs' projE ++ acc) []
+      | .app .. =>
+        let fn := e.getAppFn.consumeMData
+        let args := e.getAppArgs
+        match fn with
+        | .proj .. =>
+          let (projs, baseInner) := peelLinearProjChain 64 fn
+          let fLeaves := extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs baseInner
+          fLeaves.foldr (fun (baseLf, lc', ifvs') acc =>
+            let fnLf := projs.foldr
+              (fun (tyNm, idx) cur =>
+                (match Kernel.whnf env lc' (.proj tyNm idx cur) with | .ok w => w | _ => .proj tyNm idx cur).consumeMData)
+              baseLf
+            let rawApp := fnLf.beta args
+            let appE := match rawApp.consumeMData with
+              | .proj .. => (match Kernel.whnf env lc' rawApp with | .ok w => w | _ => rawApp).consumeMData
+              | _ => rawApp.consumeMData
+            emitOrSplit lc' ifvs' appE ++ acc) []
+        | .const rnm lvls =>
+          match env.find? rnm with
+          | some (.recInfo rv) =>
+            let majIdx := rv.getMajorIdx
+            let minStart := rv.getFirstMinorIdx
+            let minEnd := Nat.min majIdx args.size
+            let extraArgs :=
+              if args.size > majIdx + 1 then args.extract (majIdx + 1) args.size else #[]
+            let majAlreadyCtor :=
+              if majIdx < args.size then
+                match args[majIdx]!.consumeMData.getAppFn with
+                | .const cnm _ =>
+                  match env.find? cnm with
+                  | some (.ctorInfo cv) => cv.induct == rv.getMajorInduct
+                  | _ => false
+                | _ => false
+              else false
+            if majAlreadyCtor then
+              let red := (match Kernel.whnf env curLctx e with | .ok w => w | _ => e).consumeMData
+              if !(red.getAppFn.isConstOf rnm) then emitOrSplit curLctx innerLamFvs red else []
+            else
+              let commutedLeaves :=
+                if majIdx < args.size && rv.rules.any (fun rr => getMinorPremiseArity rv rr > 0) then
+                  (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs args[majIdx]!).foldr
+                    (fun (mlf, lcM, ifvsM) acc =>
+                      let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                      let isMatchingCtor := match mlfStepped.getAppFn with
+                        | .const cnm _ =>
+                          match env.find? cnm with
+                          | some (.ctorInfo cv) => cv.induct == rv.getMajorInduct
+                          | _ => false
+                        | _ => false
+                      if isMatchingCtor then
+                        let argsWithMaj := args.set! majIdx mlfStepped
+                        let commRaw := mkAppN (mkConst rnm lvls) argsWithMaj
+                        let commW := (match Kernel.whnf env lcM commRaw with | .ok w => w | _ => commRaw).consumeMData
+                        if !(commW.getAppFn.isConstOf rnm) then
+                          emitOrSplit lcM ifvsM commW ++ acc
+                        else acc
+                      else acc) []
+                else []
+              let rec collectMinors : Nat → Nat → List (Expr × LocalContext × List FVarId)
+                | 0, _ => []
+                | rem + 1, off =>
+                  let idx := minStart + off
+                  let mArity := match rv.rules[off]? with
+                    | some rr => getMinorPremiseArity rv rr
+                    | none => 0
+                  let seed := innerLamFvs.length * 65536 + fuel * 512 + off * 32
+                  let (lc1, ifvs1, openedMin) :=
+                    applyMinorFieldFVars env seed mArity curLctx innerLamFvs args[idx]!
+                  let appliedMin := if extraArgs.isEmpty then openedMin else openedMin.beta extraArgs
+                  let steppedMin := stepNonDataLoop env 4 appliedMin
+                  let redMin := match steppedMin.getAppFn with
+                    | .const rnm2 _ =>
+                      match env.find? rnm2 with
+                      | some (.recInfo rv2) =>
+                        let sArgs := steppedMin.getAppArgs
+                        let mIdx2 := rv2.getMajorIdx
+                        let isCtor2 :=
+                          if mIdx2 < sArgs.size then
+                            match sArgs[mIdx2]!.consumeMData.getAppFn with
+                            | .const cnm2 _ =>
+                              match env.find? cnm2 with
+                              | some (.ctorInfo cv2) => cv2.induct == rv2.getMajorInduct
+                              | _ => false
+                            | _ => false
+                          else false
+                        if isCtor2 then
+                          (match Kernel.whnf env lc1 steppedMin with | .ok w => w | _ => steppedMin).consumeMData
+                        else steppedMin
+                      | _ => steppedMin
+                    | _ => steppedMin
+                  let minCore := stripUnusedLambdas 8 redMin
+                  let here :=
+                    if !minCore.hasLooseBVars then emitOrSplit lc1 ifvs1 minCore else []
+                  here ++ collectMinors rem (off + 1)
+              commutedLeaves ++ collectMinors (minEnd - minStart) 0
+          | some (.quotInfo qv) =>
+            let qMajIdx := match qv.kind with | .lift => 5 | .ind => 4 | _ => 999
+            let extraArgs :=
+              if args.size > qMajIdx + 1 then args.extract (qMajIdx + 1) args.size else #[]
+            let qCommLeaves :=
+              if qMajIdx < args.size then
+                (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy fuel curLctx innerLamFvs args[qMajIdx]!).foldr
+                  (fun (mlf, lcM, ifvsM) acc =>
+                    let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                    let isQuotMk := match mlfStepped.getAppFn with
+                      | .const cnm _ =>
+                        match env.find? cnm with
+                        | some (.quotInfo cq) => (cq.kind matches .ctor)
+                        | _ => false
+                      | _ => false
+                    if isQuotMk then
+                      let argsWithMaj := args.set! qMajIdx mlfStepped
+                      let commRaw := mkAppN (mkConst rnm lvls) argsWithMaj
+                      let commW := (match Kernel.whnf env lcM commRaw with | .ok w => w | _ => commRaw).consumeMData
+                      if !(commW.getAppFn.isConstOf rnm) then
+                        emitOrSplit lcM ifvsM commW ++ acc
+                      else acc
+                    else acc) []
+              else []
+            let qMinorLeaves :=
+              if (qv.kind matches .lift || qv.kind matches .ind) && 3 < args.size then
+                let seed := innerLamFvs.length * 65536 + fuel * 512 + 288
+                let (lc1, ifvs1, openedMin) :=
+                  applyMinorFieldFVars env seed 1 curLctx innerLamFvs args[3]!
+                let appliedMin := if extraArgs.isEmpty then openedMin else openedMin.beta extraArgs
+                let minCore := stripUnusedLambdas 8 appliedMin
+                if !minCore.hasLooseBVars then emitOrSplit lc1 ifvs1 minCore else []
+              else []
+            qCommLeaves ++ qMinorLeaves
+          | _ => fallbackStepped
+        | _ => fallbackStepped
+      | _ => fallbackStepped
+
+def deepReduceProofForPremiseCheck (env : Environment) (lctx : LocalContext)
+    (outerValPremFvs : List FVarId) :
+    Nat → Expr → Expr
+  | 0, e => e
+  | fuel + 1, eRaw =>
+    let w := unfoldTopBabelTheorem env lctx 16 eRaw
+    match w.consumeMData with
+    | .lam nm dom body bi =>
+      let fv : FVarId := { name := Name.mkNum `_drlam (fuel * 4 + 1) }
+      let lctx' := lctx.mkLocalDecl fv nm dom bi
+      let bRed := deepReduceProofForPremiseCheck env lctx' outerValPremFvs fuel (body.instantiate1 (mkFVar fv))
+      mkLambda nm bi dom (bRed.abstract #[mkFVar fv])
+    | .letE _ _ val body _ =>
+      deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel (body.instantiate1 val)
+    | .proj tyNm idx s =>
+      let sRed := deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel s
+      unfoldTopBabelTheorem env lctx 8 (.proj tyNm idx sRed)
+    | .app .. =>
+      let fn := w.getAppFn
+      let args := w.getAppArgs
+      if fn.isConstOf ``And.intro && args.size == 4 then
+        mkApp4 fn args[0]! args[1]!
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[2]!)
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[3]!)
+      else if fn.isConstOf ``Exists.intro && args.size == 4 then
+        mkApp4 fn args[0]! args[1]! args[2]!
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[3]!)
+      else if (fn.isConstOf ``Or.inl || fn.isConstOf ``Or.inr) && args.size == 3 then
+        mkApp3 fn args[0]! args[1]!
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[2]!)
+      else if fn.isConstOf ``PProd.mk && args.size == 4 then
+        mkApp4 fn args[0]! args[1]!
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[2]!)
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[3]!)
+      else if fn.isConstOf ``Iff.intro && args.size == 4 then
+        mkApp4 fn args[0]! args[1]!
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[2]!)
+          (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[3]!)
+      else
+        match fn.consumeMData with
+        | .proj tyNm idx s =>
+          let sRed := deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel s
+          let pRed := unfoldTopBabelTheorem env lctx 8 (.proj tyNm idx sRed)
+          let argsRed := args.map (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel)
+          if !(pRed.consumeMData matches .proj ..) then
+            deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel (pRed.beta argsRed)
+          else
+            mkAppN pRed argsRed
+        | .const rnm _ =>
+          match env.find? rnm with
+          | some (.recInfo rv) =>
+            let majIdx := rv.getMajorIdx
+            if args.size > majIdx + 1 then
+              let coreRec := mkAppN fn (args.extract 0 (majIdx + 1))
+              let extraArgs := (args.extract (majIdx + 1) args.size).map
+                (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel)
+              let coreRed := deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel coreRec
+              let applied := coreRed.beta extraArgs
+              if applied.getAppFn.isConstOf rnm then applied
+              else deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel applied
+            else
+              let minStart := rv.numParams + 1
+              let minEnd := Nat.min majIdx args.size
+              let argsMin := (List.range (minEnd - minStart)).foldl
+                (fun acc off =>
+                  let idx := minStart + off
+                  acc.set! idx (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel acc[idx]!))
+                args
+              let args' :=
+                if majIdx < argsMin.size then
+                  argsMin.set! majIdx (unfoldTopBabelTheorem env lctx 8 argsMin[majIdx]!)
+                else argsMin
+              let w1 := unfoldTopBabelTheorem env lctx 8 (mkAppN fn args')
+              if !(w1.getAppFn.isConstOf rnm) then
+                deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel w1
+              else
+                let rargs := w1.getAppArgs
+                let collapsed? : Option Expr :=
+                  if minStart < minEnd && minEnd <= rargs.size then
+                    match Kernel.check env lctx w1 with
+                    | .ok wTy =>
+                      let checkMinor (requirePremFree : Bool) (off : Nat) : Option Expr :=
+                        let cand := stripUnusedLambdas 8 rargs[minStart + off]!
+                        if !cand.hasLooseBVars &&
+                           (!requirePremFree || outerValPremFvs.all (fun vfv => !cand.containsFVar vfv)) then
+                          match Kernel.check env lctx cand with
+                          | .ok candTy =>
+                            match Kernel.isDefEq env lctx candTy wTy with
+                            | .ok true => some cand
+                            | _ => none
+                          | _ => none
+                        else none
+                      ((List.range (minEnd - minStart)).findSome? (checkMinor true)).orElse fun _ =>
+                        (List.range (minEnd - minStart)).findSome? (checkMinor false)
+                    | _ => none
+                  else none
+                match collapsed? with
+                | some c => c
+                | none => w1
+          | some (.quotInfo qv) =>
+            let qMajIdx := match qv.kind with | .lift => 5 | .ind => 4 | _ => 999
+            if args.size > qMajIdx + 1 then
+              let coreQ := mkAppN fn (args.extract 0 (qMajIdx + 1))
+              let extraArgs := (args.extract (qMajIdx + 1) args.size).map
+                (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel)
+              let coreRed := deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel coreQ
+              let applied := coreRed.beta extraArgs
+              if applied.getAppFn.isConstOf rnm then applied
+              else deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel applied
+            else if (qv.kind matches .lift || qv.kind matches .ind) && 3 < args.size then
+              let argsMin := args.set! 3 (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel args[3]!)
+              let args' :=
+                if qMajIdx < argsMin.size then
+                  argsMin.set! qMajIdx (unfoldTopBabelTheorem env lctx 8 (deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel argsMin[qMajIdx]!))
+                else argsMin
+              let w1 := unfoldTopBabelTheorem env lctx 8 (mkAppN fn args')
+              if !(w1.getAppFn.isConstOf rnm) then
+                deepReduceProofForPremiseCheck env lctx outerValPremFvs fuel w1
+              else w1
+            else w
+          | _ => w
+        | _ => w
+    | other => other
+
+def synthSmallInhabitants (env : Environment) : Nat → Expr → List Expr
+  | 0, _ => []
+  | fuel + 1, tyRaw =>
+    let d := tyRaw.consumeMData
+    let fn := d.getAppFn.consumeMData
+    let args := d.getAppArgs
+    if d == mkConst ``Nat then [mkConst ``Nat.zero, mkApp (mkConst ``Nat.succ) (mkConst ``Nat.zero)]
+    else if d == mkConst ``Bool then [mkConst ``Bool.false, mkConst ``Bool.true]
+    else if d == mkConst ``Int then [mkApp (mkConst ``Int.ofNat) (mkConst ``Nat.zero)]
+    else if d == mkConst ``UInt8 then [mkApp (mkConst ``UInt8.ofNat) (mkConst ``Nat.zero)]
+    else if d == mkConst ``UInt32 then [mkApp (mkConst ``UInt32.ofNat) (mkConst ``Nat.zero)]
+    else if d == mkConst ``Char then [mkApp (mkConst ``Char.ofNat) (mkConst ``Nat.zero)]
+    else if d == mkConst ``String then [mkStrLit ""]
+    else if d == mkConst ``Unit then [mkConst ``Unit.unit]
+    else if fn.isConstOf ``PUnit && args.isEmpty then [mkConst ``PUnit.unit fn.constLevels!]
+    else if fn.isConstOf ``List && args.size == 1 then [mkApp (mkConst ``List.nil fn.constLevels!) args[0]!]
+    else if fn.isConstOf ``Option && args.size == 1 then [mkApp (mkConst ``Option.none fn.constLevels!) args[0]!]
+    else if fn.isConstOf ``BitVec && args.size == 1 then [mkApp2 (mkConst ``BitVec.ofNat) args[0]! (mkNatLit 0)]
+    else if fn.isConstOf ``Prod && args.size == 2 then
+      match (synthSmallInhabitants env fuel args[0]!).head?, (synthSmallInhabitants env fuel args[1]!).head? with
+      | some a, some b => [mkApp4 (mkConst ``Prod.mk fn.constLevels!) args[0]! args[1]! a b]
+      | _, _ => []
+    else if fn.isConstOf ``PProd && args.size == 2 then
+      match (synthSmallInhabitants env fuel args[0]!).head?, (synthSmallInhabitants env fuel args[1]!).head? with
+      | some a, some b => [mkApp4 (mkConst ``PProd.mk fn.constLevels!) args[0]! args[1]! a b]
+      | _, _ => []
+    else if fn.isConstOf ``Sum && args.size == 2 then
+      match (synthSmallInhabitants env fuel args[0]!).head? with
+      | some a => [mkApp3 (mkConst ``Sum.inl fn.constLevels!) args[0]! args[1]! a]
+      | none =>
+        (synthSmallInhabitants env fuel args[1]!).head?.map
+          (mkApp3 (mkConst ``Sum.inr fn.constLevels!) args[0]! args[1]!) |>.toList
+    else []
+
+def synthCleanPropInOuter (env : Environment) (outerValPremFvs : List FVarId) :
+    Nat → LocalContext → LocalContext → List FVarId → Expr → Expr → Option Expr
+  | 0, _, _, _, _, _ => none
+  | fuel + 1, outerLctx, curLctx, innerLamFvs, goalProp, hintPrf =>
+    let forbidFvs := innerLamFvs ++ outerValPremFvs
+    let hRed := stripUnusedLambdas 8 (deepReduceProofForPremiseCheck env curLctx outerValPremFvs 8 hintPrf)
+    if !hRed.hasLooseBVars &&
+       forbidFvs.all (fun fv => !hRed.containsFVar fv) &&
+       (match Kernel.check env outerLctx hRed with
+        | .ok hTy => (match Kernel.isDefEq env outerLctx hTy goalProp with | .ok true => true | _ => false)
+        | _ => false) then
+      some hRed
+    else
+      let gw := (match Kernel.whnf env outerLctx goalProp with | .ok w => w | _ => goalProp).consumeMData
+      if gw == mkConst ``True then
+        some (mkConst ``True.intro)
+      else if gw.getAppFn.isConstOf ``Eq && gw.getAppArgs.size == 3 then
+        let candRefl := mkApp2 (mkConst ``Eq.refl gw.getAppFn.constLevels!) gw.getAppArgs[0]! gw.getAppArgs[1]!
+        if !candRefl.hasLooseBVars &&
+           forbidFvs.all (fun fv => !candRefl.containsFVar fv) &&
+           (match Kernel.check env outerLctx candRefl with
+            | .ok rTy => (match Kernel.isDefEq env outerLctx rTy goalProp with | .ok true => true | _ => false)
+            | _ => false) then
+          some candRefl
+        else none
+      else
+        let hypMatch? := outerLctx.decls.toList.findSome? fun decl? =>
+          match decl? with
+          | some decl =>
+            if !forbidFvs.contains decl.fvarId &&
+               (match Kernel.isDefEq env outerLctx decl.type goalProp with | .ok true => true | _ => false) then
+              some (mkFVar decl.fvarId)
+            else none
+          | none => none
+        match hypMatch? with
+        | some hypPrf => some hypPrf
+        | none =>
+          if gw.getAppFn.isConstOf ``And && gw.getAppArgs.size == 2 then
+            match synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs gw.getAppArgs[0]! (mkProj ``And 0 hRed),
+                  synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs gw.getAppArgs[1]! (mkProj ``And 1 hRed) with
+            | some p0, some p1 => some (mkApp4 (mkConst ``And.intro) gw.getAppArgs[0]! gw.getAppArgs[1]! p0 p1)
+            | _, _ => none
+          else if gw.getAppFn.isConstOf ``Or && gw.getAppArgs.size == 2 then
+            let a0 := gw.getAppArgs[0]!
+            let a1 := gw.getAppArgs[1]!
+            if hRed.getAppFn.isConstOf ``Or.inr && hRed.getAppArgs.size == 3 then
+              match synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs a1 hRed.getAppArgs[2]! with
+              | some p1 => some (mkApp3 (mkConst ``Or.inr) a0 a1 p1)
+              | none =>
+                (synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs a0 hRed).map
+                  (mkApp3 (mkConst ``Or.inl) a0 a1)
+            else
+              match synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs a0
+                      (if hRed.getAppFn.isConstOf ``Or.inl && hRed.getAppArgs.size == 3 then hRed.getAppArgs[2]! else hRed) with
+              | some p0 => some (mkApp3 (mkConst ``Or.inl) a0 a1 p0)
+              | none =>
+                (synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs a1 hRed).map
+                  (mkApp3 (mkConst ``Or.inr) a0 a1)
+          else if gw.getAppFn.isConstOf ``Iff && gw.getAppArgs.size == 2 then
+            let a0 := gw.getAppArgs[0]!
+            let a1 := gw.getAppArgs[1]!
+            let imp01 := mkForall `_iff0 .default a0 (a1.liftLooseBVars 0 1)
+            let imp10 := mkForall `_iff1 .default a1 (a0.liftLooseBVars 0 1)
+            match synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs imp01 (mkProj ``Iff 0 hRed),
+                  synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs imp10 (mkProj ``Iff 1 hRed) with
+            | some p01, some p10 => some (mkApp4 (mkConst ``Iff.intro) a0 a1 p01 p10)
+            | _, _ => none
+          else if gw.getAppFn.isConstOf ``Exists && gw.getAppArgs.size == 2 then
+            let domEx := gw.getAppArgs[0]!
+            let predEx := gw.getAppArgs[1]!
+            let exLvls := gw.getAppFn.constLevels!
+            let hintWitCands : List Expr :=
+              if hRed.getAppFn.isConstOf ``Exists.intro && hRed.getAppArgs.size == 4 then
+                [hRed.getAppArgs[2]!]
+              else []
+            let localWitCands : List Expr :=
+              outerLctx.decls.toList.filterMap fun decl? =>
+                match decl? with
+                | some decl =>
+                  if !forbidFvs.contains decl.fvarId &&
+                     (match Kernel.isDefEq env outerLctx decl.type domEx with | .ok true => true | _ => false) then
+                    some (mkFVar decl.fvarId)
+                  else none
+                | none => none
+            let groundWitCands := synthSmallInhabitants env 4 domEx
+            let allWitCands := hintWitCands ++ localWitCands ++ groundWitCands
+            let bodyHint :=
+              if hRed.getAppFn.isConstOf ``Exists.intro && hRed.getAppArgs.size == 4 then hRed.getAppArgs[3]! else hRed
+            allWitCands.findSome? fun wCand =>
+              if !wCand.hasLooseBVars &&
+                 forbidFvs.all (fun fv => !wCand.containsFVar fv) &&
+                 (match Kernel.check env outerLctx wCand with
+                  | .ok wTy => (match Kernel.isDefEq env outerLctx wTy domEx with | .ok true => true | _ => false)
+                  | _ => false) then
+                match synthCleanPropInOuter env outerValPremFvs fuel outerLctx curLctx innerLamFvs (predEx.beta #[wCand]) bodyHint with
+                | some pBody => some (mkApp4 (mkConst ``Exists.intro exLvls) domEx predEx wCand pBody)
+                | none => none
+              else none
+          else
+            match gw with
+            | .forallE nm dom body bi =>
+              if (Kernel.check env outerLctx dom).isOk then
+                let fv : FVarId := { name := Name.mkNum `_synpi (fuel * 4096 + outerLctx.size + 1) }
+                let outLc' := outerLctx.mkLocalDecl fv nm dom bi
+                let curLc' := curLctx.mkLocalDecl fv nm dom bi
+                let nextHint := match hRed.consumeMData with
+                  | .lam _ _ hb _ => hb.instantiate1 (mkFVar fv)
+                  | _ => mkApp hRed (mkFVar fv)
+                match synthCleanPropInOuter env outerValPremFvs fuel outLc' curLc' innerLamFvs (body.instantiate1 (mkFVar fv)) nextHint with
+                | some pBody => some (.lam nm dom (pBody.abstract #[mkFVar fv]) bi)
+                | none => none
+              else none
+            | _ => none
+
+def stepBetaZetaProjLoop (env : Environment) : Nat → Expr → Expr
+  | 0, e => e.consumeMData
+  | k + 1, eRaw =>
+    let projCtorStep (p : Expr) : Expr :=
+      match p.consumeMData with
+      | .proj _ idx s =>
+        let sc := s.consumeMData
+        match sc.getAppFn.consumeMData with
+        | .const cnm _ =>
+          match env.find? cnm with
+          | some (.ctorInfo cv) =>
+            let cArgs := sc.getAppArgs
+            if cv.numParams + idx < cArgs.size then cArgs[cv.numParams + idx]!.consumeMData else p
+          | _ => p
+        | _ => p
+      | _ => p
+    let e0 := eRaw.consumeMData
+    let e1 := match e0 with
+      | .letE _ _ val body _ => (body.instantiate1 val).consumeMData
+      | .proj _ idx s =>
+        let s1 := stepBetaZetaProjLoop env k s
+        projCtorStep (.proj `_ idx s1)
+      | .app .. =>
+        let fn := e0.getAppFn.consumeMData
+        let args := e0.getAppArgs
+        match fn with
+        | .lam .. => (fn.beta args).consumeMData
+        | .letE _ _ val body _ => ((body.instantiate1 val).beta args).consumeMData
+        | .proj _ idx s =>
+          let fn1 := projCtorStep (.proj `_ idx (stepBetaZetaProjLoop env k s))
+          if !(fn1 matches .proj ..) then (fn1.beta args).consumeMData else e0
+        | _ => e0
+      | _ => e0
+    if e1 == e0 then e0 else stepBetaZetaProjLoop env k e1
+
+def taintedNodesAtMost : Nat → Expr → Nat
+  | 0, _ => 0
+  | b + 1, e =>
+    if !e.hasFVar then b + 1
+    else
+      match e with
+      | .app f a =>
+        let r1 := taintedNodesAtMost b f
+        if r1 == 0 then 0 else taintedNodesAtMost r1 a
+      | .lam _ d bd _ =>
+        let r1 := taintedNodesAtMost b d
+        if r1 == 0 then 0 else taintedNodesAtMost r1 bd
+      | .forallE _ d bd _ =>
+        let r1 := taintedNodesAtMost b d
+        if r1 == 0 then 0 else taintedNodesAtMost r1 bd
+      | .letE _ t v bd _ =>
+        let r1 := taintedNodesAtMost b t
+        if r1 == 0 then 0
+        else
+          let r2 := taintedNodesAtMost r1 v
+          if r2 == 0 then 0 else taintedNodesAtMost r2 bd
+      | .proj _ _ s => taintedNodesAtMost b s
+      | .mdata _ s => taintedNodesAtMost b s
+      | _ => b
+
+def scrubPremFreeExpr (env : Environment) (outerValPremFvs : List FVarId) :
+    Nat → LocalContext → LocalContext → List FVarId → Expr → Option Expr
+  | 0, _, _, _, _ => none
+  | fuel + 1, outerLctx, curLctx, innerLamFvs, eRaw =>
+    let forbidFvs := innerLamFvs ++ outerValPremFvs
+    let isCleanInOuter (cand : Expr) : Bool :=
+      !cand.hasLooseBVars &&
+      forbidFvs.all (fun fv => !cand.containsFVar fv) &&
+      (Kernel.check env outerLctx cand).isOk
+    let e0 := stepBetaZetaProjLoop env 12 eRaw
+    if isCleanInOuter e0 then some e0
+    else if taintedNodesAtMost 256 e0 == 0 then none
+    else
+      let propScrubbed? : Option Expr :=
+        if !e0.hasLooseBVars then
+          match Kernel.check env curLctx e0 with
+          | .ok eTy =>
+            let eTyIsProp := match Kernel.check env curLctx eTy with
+              | .ok eSort =>
+                match Kernel.whnf env curLctx eSort with
+                | .ok (.sort .zero) => true
+                | _ => false
+              | _ => false
+            if eTyIsProp then
+              match scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs eTy with
+              | some eTyClean =>
+                synthCleanPropInOuter env outerValPremFvs (Nat.min fuel 6) outerLctx curLctx innerLamFvs eTyClean e0
+              | none => none
+            else none
+          | _ => none
+        else none
+      match propScrubbed? with
+      | some pClean => some pClean
+      | none =>
+        let eStep := stepNonDataLoop env 6 e0
+        let eRed := stepBetaZetaProjLoop env 8 eStep
+        if isCleanInOuter eRed then some eRed
+        else if taintedNodesAtMost 256 eRed == 0 then none
+        else
+            match eRed with
+            | .letE _ _ val body _ =>
+              scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs (body.instantiate1 val)
+            | .lam nm dom body bi =>
+              match scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs dom with
+              | some domClean =>
+                let fv : FVarId := { name := Name.mkNum `_scrlam (fuel * 4096 + outerLctx.size + 1) }
+                let outLc' := outerLctx.mkLocalDecl fv nm domClean bi
+                let curLc' := curLctx.mkLocalDecl fv nm domClean bi
+                match scrubPremFreeExpr env outerValPremFvs fuel outLc' curLc' innerLamFvs (body.instantiate1 (mkFVar fv)) with
+                | some bodyClean => some (.lam nm domClean (bodyClean.abstract #[mkFVar fv]) bi)
+                | none => none
+              | none => none
+            | .forallE nm dom body bi =>
+              match scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs dom with
+              | some domClean =>
+                let fv : FVarId := { name := Name.mkNum `_scrpi (fuel * 4096 + outerLctx.size + 2) }
+                let outLc' := outerLctx.mkLocalDecl fv nm domClean bi
+                let curLc' := curLctx.mkLocalDecl fv nm domClean bi
+                match scrubPremFreeExpr env outerValPremFvs fuel outLc' curLc' innerLamFvs (body.instantiate1 (mkFVar fv)) with
+                | some bodyClean => some (.forallE nm domClean (bodyClean.abstract #[mkFVar fv]) bi)
+                | none => none
+              | none => none
+            | .proj tyNm idx s =>
+              (scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs s).map (.proj tyNm idx)
+            | .app .. =>
+              let fn := eRed.getAppFn
+              let args := eRed.getAppArgs
+              match scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs fn with
+              | none => none
+              | some fnClean =>
+                let rec scrubArgs : Nat → Array Expr → Option (Array Expr)
+                  | 0, acc => some acc
+                  | rem + 1, acc =>
+                    let idx := args.size - (rem + 1)
+                    match scrubPremFreeExpr env outerValPremFvs fuel outerLctx curLctx innerLamFvs args[idx]! with
+                    | some aClean => scrubArgs rem (acc.push aClean)
+                    | none => none
+                (scrubArgs args.size #[]).map (mkAppN fnClean)
+            | _ => none
+
+def scrubCleanDefEqInOuter? (env : Environment) (outerLctx curLctx : LocalContext)
+    (outerValPremFvs innerLamFvs : List FVarId) (a : Expr) : Option Expr :=
+  if a.hasLooseBVars then none
+  else if innerLamFvs.all (fun ifv => !a.containsFVar ifv) &&
+          outerValPremFvs.all (fun vfv => !a.containsFVar vfv) &&
+          (Kernel.check env outerLctx a).isOk then
+    some a
+  else
+    match scrubPremFreeExpr env outerValPremFvs 8 outerLctx curLctx innerLamFvs a with
+    | some aClean =>
+      if !aClean.hasLooseBVars &&
+         innerLamFvs.all (fun ifv => !aClean.containsFVar ifv) &&
+         outerValPremFvs.all (fun vfv => !aClean.containsFVar vfv) &&
+         (match Kernel.check env outerLctx aClean with
+          | .ok _ => (match Kernel.isDefEq env curLctx aClean a with | .ok true => true | _ => false)
+          | _ => false) then
+        some aClean
+      else none
+    | none => none
+
+def isDecompIntroHead (e : Expr) : Bool :=
+  let fn := e.consumeMData.getAppFn
+  fn.isConstOf ``Exists.intro || fn.isConstOf ``Or.inl || fn.isConstOf ``Or.inr
+
+def extractStuckDecompLeaves (env : Environment) (outerValPremFvs : List FVarId) :
+    Nat → LocalContext → LocalContext → List FVarId → Expr →
+    List (Expr × LocalContext × LocalContext × List FVarId)
+  | 0, _, _, _, _ => []
+  | fuel + 1, outLc, curLc, pfvs, eRaw =>
+    let emitOrSplit (oLc cLc : LocalContext) (pf : List FVarId) (nodeRaw : Expr) :
+        List (Expr × LocalContext × LocalContext × List FVarId) :=
+      let node := deepReduceProofForPremiseCheck env cLc outerValPremFvs 8 nodeRaw
+      if isDecompIntroHead node then
+        [(node, oLc, cLc, pf)]
+      else
+        let sub := extractStuckDecompLeaves env outerValPremFvs fuel oLc cLc pf node
+        if sub.isEmpty then [(node, oLc, cLc, pf)] else sub
+    let e0 := eRaw.consumeMData
+    let e := match e0 with
+      | .proj .. => (unfoldTopBabelTheorem env curLc 8 e0).consumeMData
+      | _ => stepNonDataLoop env 4 e0
+    if e != e0 && (e0 matches .proj ..) then
+      emitOrSplit outLc curLc pfvs e
+    else
+      match e with
+      | .letE _ _ val body _ =>
+        extractStuckDecompLeaves env outerValPremFvs fuel outLc curLc pfvs (body.instantiate1 val)
+      | .proj .. =>
+        let (projs, baseInner) := peelLinearProjChain 64 e
+        let sLeaves := extractStuckDecompLeaves env outerValPremFvs fuel outLc curLc pfvs baseInner
+        sLeaves.foldr (fun (lf, oLc, cLc, pf) acc =>
+          let projE := projs.foldr
+            (fun (tyNm, idx) cur =>
+              (match Kernel.whnf env cLc (.proj tyNm idx cur) with | .ok w => w | _ => .proj tyNm idx cur).consumeMData)
+            lf
+          if projE != e then emitOrSplit oLc cLc pf projE ++ acc else acc) []
+      | .app .. =>
+        let fn := e.getAppFn.consumeMData
+        let args := e.getAppArgs
+        match fn with
+        | .proj .. =>
+          let (projs, baseInner) := peelLinearProjChain 64 fn
+          let fLeaves := extractStuckDecompLeaves env outerValPremFvs fuel outLc curLc pfvs baseInner
+          fLeaves.foldr (fun (baseLf, oLc, cLc, pf) acc =>
+            let fnLf := projs.foldr
+              (fun (tyNm, idx) cur =>
+                (match Kernel.whnf env cLc (.proj tyNm idx cur) with | .ok w => w | _ => .proj tyNm idx cur).consumeMData)
+              baseLf
+            let rawApp := fnLf.beta args
+            let appE := match rawApp.consumeMData with
+              | .proj .. => (match Kernel.whnf env cLc rawApp with | .ok w => w | _ => rawApp).consumeMData
+              | _ => rawApp.consumeMData
+            emitOrSplit oLc cLc pf appE ++ acc) []
+        | .const rnm lvls =>
+          match env.find? rnm with
+          | some (.recInfo rv) =>
+            let majIdx := rv.getMajorIdx
+            let minStart := rv.getFirstMinorIdx
+            let minEnd := Nat.min majIdx args.size
+            let extraArgs :=
+              if args.size > majIdx + 1 then args.extract (majIdx + 1) args.size else #[]
+            let majAlreadyCtor :=
+              if majIdx < args.size then
+                match args[majIdx]!.consumeMData.getAppFn with
+                | .const cnm _ =>
+                  match env.find? cnm with
+                  | some (.ctorInfo cv) => cv.induct == rv.getMajorInduct
+                  | _ => false
+                | _ => false
+              else false
+            if majAlreadyCtor then
+              let red := (match Kernel.whnf env curLc e with | .ok w => w | _ => e).consumeMData
+              if !(red.getAppFn.isConstOf rnm) then emitOrSplit outLc curLc pfvs red else []
+            else
+              let commutedLeaves :=
+                if majIdx < args.size then
+                  (extractStuckDecompLeaves env outerValPremFvs fuel outLc curLc pfvs args[majIdx]!).foldr
+                    (fun (mlf, oLcM, cLcM, pfM) acc =>
+                      let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                      let isMatchingCtor := match mlfStepped.getAppFn with
+                        | .const cnm _ =>
+                          match env.find? cnm with
+                          | some (.ctorInfo cv) => cv.induct == rv.getMajorInduct
+                          | _ => false
+                        | _ => false
+                      if isMatchingCtor then
+                        let argsWithMaj := args.set! majIdx mlfStepped
+                        let commRaw := mkAppN (mkConst rnm lvls) argsWithMaj
+                        let commW := (match Kernel.whnf env cLcM commRaw with | .ok w => w | _ => commRaw).consumeMData
+                        if !(commW.getAppFn.isConstOf rnm) then
+                          emitOrSplit oLcM cLcM pfM commW ++ acc
+                        else acc
+                      else acc) []
+                else []
+              let minorLeaves := (List.range (minEnd - minStart)).foldr
+                (fun off acc =>
+                  let mArity := match rv.rules[off]? with
+                    | some rr => getMinorPremiseArity rv rr
+                    | none => 0
+                  let seed := pfvs.length * 65536 + fuel * 512 + off * 32 + 64
+                  let (oLc1, cLc1, pf1, openedMin) :=
+                    openDecompMinorFields env seed mArity outLc curLc pfvs args[minStart + off]!
+                  let appliedMin := if extraArgs.isEmpty then openedMin else openedMin.beta extraArgs
+                  emitOrSplit oLc1 cLc1 pf1 appliedMin ++ acc) []
+              commutedLeaves ++ minorLeaves
+          | some (.quotInfo qv) =>
+            let qMajIdx := match qv.kind with | .lift => 5 | .ind => 4 | _ => 999
+            let extraArgs :=
+              if args.size > qMajIdx + 1 then args.extract (qMajIdx + 1) args.size else #[]
+            let qCommLeaves :=
+              if qMajIdx < args.size then
+                (extractStuckDecompLeaves env outerValPremFvs fuel outLc curLc pfvs args[qMajIdx]!).foldr
+                  (fun (mlf, oLcM, cLcM, pfM) acc =>
+                    let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                    let isQuotMk := match mlfStepped.getAppFn with
+                      | .const cnm _ =>
+                        match env.find? cnm with
+                        | some (.quotInfo cq) => (cq.kind matches .ctor)
+                        | _ => false
+                      | _ => false
+                    if isQuotMk then
+                      let argsWithMaj := args.set! qMajIdx mlfStepped
+                      let commW := unfoldTopBabelTheorem env cLcM 8 (mkAppN (mkConst rnm lvls) argsWithMaj)
+                      if !(commW.consumeMData.getAppFn.isConstOf rnm) then
+                        emitOrSplit oLcM cLcM pfM commW ++ acc
+                      else acc
+                    else acc) []
+              else []
+            let qMinorLeaves :=
+              if (qv.kind matches .lift || qv.kind matches .ind) && 3 < args.size then
+                let seed := pfvs.length * 65536 + fuel * 512 + 320
+                let (oLc1, cLc1, pf1, openedMin) :=
+                  openDecompMinorFields env seed 1 outLc curLc pfvs args[3]!
+                let appliedMin := if extraArgs.isEmpty then openedMin else openedMin.beta extraArgs
+                emitOrSplit oLc1 cLc1 pf1 appliedMin
+              else []
+            qCommLeaves ++ qMinorLeaves
+          | _ => []
+        | _ => []
+      | _ => []
+
+def hasPremiseFreeSubproofOfType (env : Environment) (outerLctx curLctx : LocalContext)
+    (outerValPremFvs innerLamFvs : List FVarId) (goalTy : Expr) : Nat → Expr → Bool
+  | 0, _ => false
+  | fuel + 1, eRaw =>
+    if outerValPremFvs.isEmpty then false
+    else
+      let needsWhnf := match eRaw.consumeMData with
+        | .proj .. => true
+        | .app .. =>
+          match eRaw.consumeMData.getAppFn.consumeMData with
+          | .proj .. => true
+          | .lam .. => true
+          | .letE .. => true
+          | .const fnm _ =>
+            !isDataOnlyBabelConst fnm &&
+            match env.find? fnm with
+            | some (.quotInfo _) => true
+            | some (.defnInfo _) =>
+              !fnm.toString.endsWith ".noConfusion" ||
+              hasNoConfusionContinuation env fnm eRaw.consumeMData.getAppArgs.size
+            | _ => false
+          | _ => false
+        | _ => false
+      let eProjRed := if needsWhnf then unfoldTopBabelTheorem env curLctx 8 eRaw else eRaw
+      let cand := stripUnusedLambdas 8 eProjRed
+      let directHit :=
+        !cand.hasLooseBVars &&
+        innerLamFvs.all (fun ifv => !cand.containsFVar ifv) &&
+        outerValPremFvs.all (fun vfv => !cand.containsFVar vfv) &&
+        (match Kernel.check env outerLctx cand with
+         | .ok cTy => (match Kernel.isDefEq env outerLctx cTy goalTy with | .ok true => true | _ => false)
+         | _ => false)
+      if directHit then true
+      else
+        match cand with
+        | .letE _ _ val body _ =>
+          hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel val ||
+          hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel (body.instantiate1 val)
+        | .lam nm dom body bi =>
+          if !goalTy.hasLooseBVars then
+            let fv : FVarId := { name := Name.mkNum `_chlam (innerLamFvs.length * 65536 + fuel * 4 + 3) }
+            let curLctx' := curLctx.mkLocalDecl fv nm dom bi
+            hasPremiseFreeSubproofOfType env outerLctx curLctx' outerValPremFvs (fv :: innerLamFvs) goalTy fuel
+              (body.instantiate1 (mkFVar fv))
+          else false
+        | .proj _ _ s =>
+          let recProjHit :=
+            (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy 4 curLctx innerLamFvs cand).any fun (lf, lc', ifvs') =>
+              hasPremiseFreeSubproofOfType env outerLctx lc' outerValPremFvs ifvs' goalTy fuel lf
+          recProjHit || hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel s
+        | .app .. =>
+          let fn := cand.getAppFn.consumeMData
+          let args := cand.getAppArgs
+          match fn with
+          | .proj .. =>
+            let projAppHit :=
+              (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy 4 curLctx innerLamFvs cand).any fun (lf, lc', ifvs') =>
+                hasPremiseFreeSubproofOfType env outerLctx lc' outerValPremFvs ifvs' goalTy fuel lf
+            projAppHit ||
+            hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel fn ||
+            args.any (hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel)
+          | .const rnm lvls =>
+            match env.find? rnm with
+            | some (.ctorInfo cv) =>
+              let isPrimByteOrNatCtor :=
+                [``Nat.succ, ``UInt8.mk, ``BitVec.ofFin, ``Fin.mk, ``Char.ofNat].contains rnm
+              let allowCtor := !isPrimByteOrNatCtor && match env.find? cv.induct with
+                | some (.inductInfo iv) =>
+                  !(`BabelJs).isPrefixOf cv.induct || returnsPropSort 16 iv.type
+                | _ => false
+              if allowCtor && cv.numParams <= args.size then
+                (List.range (args.size - cv.numParams)).any fun off =>
+                  hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel args[cv.numParams + off]!
+              else false
+            | some (.recInfo rv) =>
+              let majIdx := rv.getMajorIdx
+              let minStart := rv.getFirstMinorIdx
+              let minEnd := Nat.min majIdx args.size
+              let extraArgs :=
+                if args.size > majIdx + 1 then args.extract (majIdx + 1) args.size else #[]
+              let minorHit := (List.range (minEnd - minStart)).any fun off =>
+                let rawMin := args[minStart + off]!
+                if extraArgs.isEmpty then
+                  hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel rawMin
+                else
+                  let mArity := match rv.rules[off]? with
+                    | some rr => getMinorPremiseArity rv rr
+                    | none => 0
+                  let seed := innerLamFvs.length * 65536 + fuel * 512 + off * 32
+                  let (lc1, ifvs1, openedMin) :=
+                    applyMinorFieldFVars env seed mArity curLctx innerLamFvs rawMin
+                  hasPremiseFreeSubproofOfType env outerLctx lc1 outerValPremFvs ifvs1 goalTy fuel (openedMin.beta extraArgs) ||
+                  hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel rawMin
+              let majorHit :=
+                if majIdx < args.size then
+                  hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel args[majIdx]!
+                else false
+              let extraHit :=
+                if args.size > majIdx + 1 then
+                  (List.range (args.size - (majIdx + 1))).any fun off =>
+                    hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel args[majIdx + 1 + off]!
+                else false
+              let commutedMajorHit :=
+                if majIdx < args.size && rv.rules.any (fun rr => getMinorPremiseArity rv rr > 0) then
+                  (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy 4 curLctx innerLamFvs args[majIdx]!).any fun (mlf, lcM, ifvsM) =>
+                    let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                    let isMatchingCtor := match mlfStepped.getAppFn with
+                      | .const cnm _ =>
+                        match env.find? cnm with
+                        | some (.ctorInfo cv) => cv.induct == rv.getMajorInduct
+                        | _ => false
+                      | _ => false
+                    if isMatchingCtor then
+                      let argsWithMaj := args.set! majIdx mlfStepped
+                      let commW := unfoldTopBabelTheorem env lcM 8 (mkAppN (mkConst rnm lvls) argsWithMaj)
+                      !(commW.consumeMData.getAppFn.isConstOf rnm) &&
+                      hasPremiseFreeSubproofOfType env outerLctx lcM outerValPremFvs ifvsM goalTy fuel commW
+                    else false
+                else false
+              let allMinorsPremFreeHit :=
+                if minStart < minEnd && majIdx < args.size && !cand.hasLooseBVars then
+                  let rec buildCleanArgs : Nat → Array Expr → Option (Array Expr)
+                    | 0, acc => some acc
+                    | rem + 1, acc =>
+                      let idx := args.size - (rem + 1)
+                      if minStart <= idx && idx < minEnd then
+                        buildCleanArgs rem (acc.push args[idx]!)
+                      else
+                        match scrubCleanDefEqInOuter? env outerLctx curLctx outerValPremFvs innerLamFvs args[idx]! with
+                        | some aClean => buildCleanArgs rem (acc.push aClean)
+                        | none => none
+                  match buildCleanArgs args.size #[] with
+                  | none => false
+                  | some cleanArgs =>
+                    let goalClean :=
+                      (!goalTy.hasLooseBVars &&
+                       innerLamFvs.all (fun ifv => !goalTy.containsFVar ifv) &&
+                       outerValPremFvs.all (fun vfv => !goalTy.containsFVar vfv)) ||
+                      (scrubCleanDefEqInOuter? env outerLctx curLctx outerValPremFvs innerLamFvs goalTy).isSome
+                    let candMatchesGoal :=
+                      goalClean &&
+                      (match Kernel.check env curLctx cand with
+                       | .ok cTy => (match Kernel.isDefEq env curLctx cTy goalTy with | .ok true => true | _ => false)
+                       | _ => false)
+                    let cleanExtraArgs :=
+                      if cleanArgs.size > majIdx + 1 then cleanArgs.extract (majIdx + 1) cleanArgs.size else #[]
+                    candMatchesGoal &&
+                    (List.range (minEnd - minStart)).all fun off =>
+                      let rawMin := args[minStart + off]!
+                      if !rawMin.hasLooseBVars &&
+                         innerLamFvs.all (fun ifv => !rawMin.containsFVar ifv) &&
+                         outerValPremFvs.all (fun vfv => !rawMin.containsFVar vfv) &&
+                         (Kernel.check env outerLctx rawMin).isOk then
+                        true
+                      else
+                        let mArity := match rv.rules[off]? with
+                          | some rr => getMinorPremiseArity rv rr
+                          | none => 0
+                        let seed := innerLamFvs.length * 65536 + fuel * 512 + off * 32 + 16
+                        let (lc1, _, openedMin) :=
+                          applyMinorFieldFVars env seed mArity curLctx innerLamFvs rawMin
+                        let branchPrf := if cleanExtraArgs.isEmpty then openedMin else openedMin.beta cleanExtraArgs
+                        match Kernel.check env lc1 branchPrf with
+                        | .ok rawBranchGoalTy =>
+                          let bWhnf := (match Kernel.whnf env lc1 rawBranchGoalTy with | .ok w => w | _ => rawBranchGoalTy).consumeMData
+                          let branchGoalTy? : Option Expr :=
+                            if !bWhnf.hasLooseBVars &&
+                               innerLamFvs.all (fun ifv => !bWhnf.containsFVar ifv) &&
+                               outerValPremFvs.all (fun vfv => !bWhnf.containsFVar vfv) then
+                              some bWhnf
+                            else
+                              scrubCleanDefEqInOuter? env lc1 lc1 outerValPremFvs innerLamFvs bWhnf
+                          match branchGoalTy? with
+                          | some branchGoalTy =>
+                            isSpecDefReflOrTrueInLctx env lc1 (innerLamFvs ++ outerValPremFvs) branchGoalTy ||
+                            hasPremiseFreeSubproofOfType env lc1 lc1 outerValPremFvs innerLamFvs branchGoalTy fuel branchPrf ||
+                            (match scrubCleanDefEqInOuter? env lc1 lc1 outerValPremFvs innerLamFvs branchPrf with
+                             | some bpClean =>
+                               hasPremiseFreeSubproofOfType env lc1 lc1 outerValPremFvs innerLamFvs branchGoalTy fuel bpClean
+                             | none => false)
+                          | none => false
+                        | _ => false
+                else false
+              minorHit || majorHit || extraHit || commutedMajorHit || allMinorsPremFreeHit
+            | some (.quotInfo qv) =>
+              let qMajIdx := match qv.kind with | .lift => 5 | .ind => 4 | _ => 999
+              let extraArgs :=
+                if args.size > qMajIdx + 1 then args.extract (qMajIdx + 1) args.size else #[]
+              let qExtraMinorHit :=
+                if !extraArgs.isEmpty && (qv.kind matches .lift || qv.kind matches .ind) && 3 < args.size then
+                  let seed := innerLamFvs.length * 65536 + fuel * 512 + 288
+                  let (lc1, ifvs1, openedMin) :=
+                    applyMinorFieldFVars env seed 1 curLctx innerLamFvs args[3]!
+                  hasPremiseFreeSubproofOfType env outerLctx lc1 outerValPremFvs ifvs1 goalTy fuel (openedMin.beta extraArgs)
+                else false
+              let qAllMinorHit :=
+                if (qv.kind matches .lift || qv.kind matches .ind) && qMajIdx < args.size && !cand.hasLooseBVars then
+                  let rec buildQCleanArgs : Nat → Array Expr → Option (Array Expr)
+                    | 0, acc => some acc
+                    | rem + 1, acc =>
+                      let idx := args.size - (rem + 1)
+                      if idx == 3 then
+                        buildQCleanArgs rem (acc.push args[idx]!)
+                      else
+                        match scrubCleanDefEqInOuter? env outerLctx curLctx outerValPremFvs innerLamFvs args[idx]! with
+                        | some aClean => buildQCleanArgs rem (acc.push aClean)
+                        | none => none
+                  match buildQCleanArgs args.size #[] with
+                  | none => false
+                  | some cleanArgs =>
+                    let goalClean :=
+                      (!goalTy.hasLooseBVars &&
+                       innerLamFvs.all (fun ifv => !goalTy.containsFVar ifv) &&
+                       outerValPremFvs.all (fun vfv => !goalTy.containsFVar vfv)) ||
+                      (scrubCleanDefEqInOuter? env outerLctx curLctx outerValPremFvs innerLamFvs goalTy).isSome
+                    let candMatchesGoal :=
+                      goalClean &&
+                      (match Kernel.check env curLctx cand with
+                       | .ok cTy => (match Kernel.isDefEq env curLctx cTy goalTy with | .ok true => true | _ => false)
+                       | _ => false)
+                    let cleanExtraArgs :=
+                      if cleanArgs.size > qMajIdx + 1 then cleanArgs.extract (qMajIdx + 1) cleanArgs.size else #[]
+                    candMatchesGoal &&
+                    (let seed := innerLamFvs.length * 65536 + fuel * 512 + 304
+                     let (lc1, _, openedMin) :=
+                       applyMinorFieldFVars env seed 1 curLctx innerLamFvs args[3]!
+                     let branchPrf := if cleanExtraArgs.isEmpty then openedMin else openedMin.beta cleanExtraArgs
+                     match Kernel.check env lc1 branchPrf with
+                     | .ok rawBranchGoalTy =>
+                       let bWhnf := (match Kernel.whnf env lc1 rawBranchGoalTy with | .ok w => w | _ => rawBranchGoalTy).consumeMData
+                       let branchGoalTy? : Option Expr :=
+                         if !bWhnf.hasLooseBVars &&
+                            innerLamFvs.all (fun ifv => !bWhnf.containsFVar ifv) &&
+                            outerValPremFvs.all (fun vfv => !bWhnf.containsFVar vfv) then
+                           some bWhnf
+                         else
+                           scrubCleanDefEqInOuter? env lc1 lc1 outerValPremFvs innerLamFvs bWhnf
+                       match branchGoalTy? with
+                       | some branchGoalTy =>
+                         isSpecDefReflOrTrueInLctx env lc1 (innerLamFvs ++ outerValPremFvs) branchGoalTy ||
+                         hasPremiseFreeSubproofOfType env lc1 lc1 outerValPremFvs innerLamFvs branchGoalTy fuel branchPrf ||
+                         (match scrubCleanDefEqInOuter? env lc1 lc1 outerValPremFvs innerLamFvs branchPrf with
+                          | some bpClean =>
+                            hasPremiseFreeSubproofOfType env lc1 lc1 outerValPremFvs innerLamFvs branchGoalTy fuel bpClean
+                          | none => false)
+                       | none => false
+                     | _ => false)
+                else false
+              let qCommHit :=
+                if qMajIdx < args.size then
+                  (extractStuckRecLeaves env outerLctx outerValPremFvs goalTy 4 curLctx innerLamFvs args[qMajIdx]!).any fun (mlf, lcM, ifvsM) =>
+                    let mlfStepped := (headStepNonDataConst env mlf).consumeMData
+                    let isQuotMk := match mlfStepped.getAppFn with
+                      | .const cnm _ =>
+                        match env.find? cnm with
+                        | some (.quotInfo cq) => (cq.kind matches .ctor)
+                        | _ => false
+                      | _ => false
+                    if isQuotMk then
+                      let argsWithMaj := args.set! qMajIdx mlfStepped
+                      let commW := unfoldTopBabelTheorem env lcM 8 (mkAppN (mkConst rnm lvls) argsWithMaj)
+                      !(commW.consumeMData.getAppFn.isConstOf rnm) &&
+                      hasPremiseFreeSubproofOfType env outerLctx lcM outerValPremFvs ifvsM goalTy fuel commW
+                    else false
+                else false
+              qExtraMinorHit || qAllMinorHit || qCommHit ||
+              args.any (hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel)
+            | some (.thmInfo tv) =>
+              if lvls.length == tv.levelParams.length then
+                let unfolded := (tv.value.instantiateLevelParams tv.levelParams lvls).beta args
+                hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel unfolded
+              else false
+            | some (.defnInfo _) =>
+              if rnm.toString.endsWith ".noConfusion" && args.size > 4 then
+                (args.extract 4 args.size).any
+                  (hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel)
+              else false
+            | _ => false
+          | _ =>
+            hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel fn ||
+            args.any (hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerLamFvs goalTy fuel)
+        | _ => false
+
+def existsHasInnerAnd : Nat → Expr → Bool
+  | 0, _ => false
+  | k + 1, eRaw =>
+    let e := eRaw.consumeMData
+    if e.getAppFn.isConstOf ``And && e.getAppArgs.size == 2 then true
+    else if e.getAppFn.isConstOf ``Exists && e.getAppArgs.size == 2 then
+      match e.getAppArgs[1]!.consumeMData with
+      | .lam _ _ b _ => existsHasInnerAnd k b
+      | other => existsHasInnerAnd k other
+    else false
+
+def ignoredConjunctPaths (env : Environment) (outerValPremFvs : List FVarId) :
+    Nat → LocalContext → LocalContext → List FVarId → Nat → Expr → Expr → List Nat
+  | 0, _, _, _, _, _, _ => []
+  | fuel + 1, oLc, cLc, pfvs, curPath, specRaw, prfRaw =>
+    if outerValPremFvs.isEmpty then []
+    else
+      let sc := specRaw.consumeMData
+      let subIgnores (subSpec subPrf : Expr) : Bool :=
+        (pfvs.all (fun pfv => !subSpec.containsFVar pfv) &&
+         isSpecDefReflOrTrueInLctx env oLc (pfvs ++ outerValPremFvs) subSpec) ||
+        (!subPrf.hasLooseBVars &&
+         pfvs.all (fun pfv => !subPrf.containsFVar pfv) &&
+         outerValPremFvs.all (fun vfv => !subPrf.containsFVar vfv) &&
+         (match Kernel.check env oLc subPrf with
+          | .ok pTy => (match Kernel.isDefEq env oLc pTy subSpec with | .ok true => true | _ => false)
+          | _ => false)) ||
+        hasPremiseFreeSubproofOfType env oLc cLc outerValPremFvs pfvs subSpec 6 subPrf
+      if sc.getAppFn.isConstOf ``And && sc.getAppArgs.size == 2 then
+        let prfW := unfoldTopBabelTheorem env cLc 8 prfRaw
+        let sArgs := sc.getAppArgs
+        let p0 := deepReduceProofForPremiseCheck env cLc outerValPremFvs 8 (mkProj ``And 0 prfW)
+        let p1 := deepReduceProofForPremiseCheck env cLc outerValPremFvs 8 (mkProj ``And 1 prfW)
+        let lPaths :=
+          if subIgnores sArgs[0]! p0 then [2 * curPath]
+          else ignoredConjunctPaths env outerValPremFvs fuel oLc cLc pfvs (2 * curPath) sArgs[0]! p0
+        let rPaths :=
+          if subIgnores sArgs[1]! p1 then [2 * curPath + 1]
+          else ignoredConjunctPaths env outerValPremFvs fuel oLc cLc pfvs (2 * curPath + 1) sArgs[1]! p1
+        lPaths ++ rPaths
+      else if sc.getAppFn.isConstOf ``Exists && sc.getAppArgs.size == 2 then
+        let pLeaf := prfRaw.consumeMData
+        if pLeaf.getAppFn.isConstOf ``Exists.intro && pLeaf.getAppArgs.size == 4 then
+          let pArgs := pLeaf.getAppArgs
+          let exBody := sc.getAppArgs[1]!.beta #[pArgs[2]!]
+          ignoredConjunctPaths env outerValPremFvs fuel oLc cLc pfvs curPath exBody pArgs[3]!
+        else
+          match pLeaf.getAppFn.consumeMData with
+          | .const rnm _ =>
+            let rArgs := pLeaf.getAppArgs
+            match env.find? rnm with
+            | some (.recInfo rv) =>
+              let majIdx := rv.getMajorIdx
+              let minStart := rv.getFirstMinorIdx
+              let minEnd := Nat.min majIdx rArgs.size
+              if rv.numMinors > 0 && minEnd - minStart == rv.numMinors && majIdx < rArgs.size then
+                let rec scrubNonMin : Nat → Array Expr → Option (Array Expr)
+                  | 0, acc => some acc
+                  | rem + 1, acc =>
+                    let idx := rArgs.size - (rem + 1)
+                    if minStart <= idx && idx < minEnd then
+                      scrubNonMin rem (acc.push rArgs[idx]!)
+                    else
+                      match scrubCleanDefEqInOuter? env oLc cLc outerValPremFvs pfvs rArgs[idx]! with
+                      | some aClean => scrubNonMin rem (acc.push aClean)
+                      | none => none
+                match scrubNonMin rArgs.size #[] with
+                | none => []
+                | some cleanArgs =>
+                  let cleanExtra :=
+                    if cleanArgs.size > majIdx + 1 then cleanArgs.extract (majIdx + 1) cleanArgs.size else #[]
+                  let branchPaths? := (List.range rv.numMinors).foldl
+                    (fun (acc? : Option (List Nat)) off =>
+                      match acc? with
+                      | none => none
+                      | some prevPaths =>
+                        let mArity := match rv.rules[off]? with
+                          | some rr => getMinorPremiseArity rv rr
+                          | none => 0
+                        let seed := pfvs.length * 65536 + fuel * 512 + off * 32 + 192
+                        let (oLc1, cLc1, pf1, openedMin) :=
+                          openDecompMinorFields env seed mArity oLc cLc pfvs rArgs[minStart + off]!
+                        let appliedMin := if cleanExtra.isEmpty then openedMin else openedMin.beta cleanExtra
+                        let lf1 := deepReduceProofForPremiseCheck env cLc1 outerValPremFvs 8 appliedMin
+                        match Kernel.check env cLc1 lf1 with
+                        | .ok rawLfTy =>
+                          let lfTy := (match Kernel.whnf env cLc1 rawLfTy with | .ok w => w | _ => rawLfTy).consumeMData
+                          let curBranch := ignoredConjunctPaths env outerValPremFvs fuel oLc1 cLc1 pf1 curPath lfTy lf1
+                          let next := if off == 0 then curBranch else prevPaths.filter curBranch.contains
+                          if next.isEmpty then none else some next
+                        | _ => none) (some [])
+                  branchPaths?.getD []
+              else []
+            | _ => []
+          | _ => []
+      else if subIgnores sc prfRaw then [curPath]
+      else []
+
+def hasSuperfluousValidatorPremiseAux (env : Environment)
+    (validatorConsts : Std.HashSet Name) (outerLctx curLctx : LocalContext)
+    (outerValPremFvs innerPropFvs : List FVarId) :
     Nat → Expr → Expr → Bool
-  | 0, _, _ => false
-  | fuel + 1, specE, prfE =>
-    match specE.consumeMData, prfE.consumeMData with
-    | .forallE nm dom sBody bi, .lam _ _ pBody _ =>
-      let domIsProp := match Kernel.check env lctx dom with
+  | 0, _, _ => true
+  | fuel + 1, specE, prfRaw =>
+    let prfW := unfoldTopBabelTheorem env curLctx 16 prfRaw
+    match specE.consumeMData with
+    | .letE _ _ val body _ =>
+      hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel
+        (body.instantiate1 val) prfW
+    | .forallE nm dom sBody bi =>
+      let domC := dom.consumeMData
+      let domIsProp := match Kernel.check env curLctx domC with
         | .ok dty => returnsPropSort 16 dty
         | .error _ => false
-      let isValPrem := domIsProp && dom.getUsedConstants.any validatorConsts.contains
-      let unusedHere :=
-        if isValPrem then
-          if !pBody.hasLooseBVar 0 then true
-          else
-            let fvTrue : FVarId := { name := Name.mkNum `_prem_true (fuel + 1000) }
-            let lctxTrue := lctx.mkLocalDecl fvTrue nm (mkConst ``True) .default
-            let pTrue := pBody.instantiate1 (mkFVar fvTrue)
-            let sTrue := sBody.instantiate1 (mkFVar fvTrue)
-            match Kernel.check env lctxTrue pTrue with
-            | .ok pTy => (match Kernel.isDefEq env lctxTrue pTy sTrue with | .ok true => true | _ => false)
-            | .error _ => false
-        else false
-      if unusedHere then true
+      if domIsProp && domC.getAppFn.isConstOf ``And && domC.getAppArgs.size == 2 then
+        let da := domC.getAppArgs[0]!
+        let db := domC.getAppArgs[1]!
+        let andTerm := mkApp4 (mkConst ``And.intro)
+          (da.liftLooseBVars 0 2) (db.liftLooseBVars 0 2) (mkBVar 1) (mkBVar 0)
+        let sBodyInst := (sBody.liftLooseBVars 1 2).instantiate1 andTerm
+        let curriedSpec :=
+          mkForall (Name.mkStr nm "left") bi da
+            (mkForall (Name.mkStr nm "right") bi (db.liftLooseBVars 0 1) sBodyInst)
+        let curriedPrf :=
+          mkLambda (Name.mkStr nm "left") bi da
+            (mkLambda (Name.mkStr nm "right") bi (db.liftLooseBVars 0 1)
+              (mkApp (prfW.liftLooseBVars 0 2) andTerm))
+        hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel
+          curriedSpec curriedPrf
       else
-        let fv : FVarId := { name := Name.mkNum `_prem_fv (fuel + 2000) }
+        let isValPrem := domIsProp && domC.getUsedConstants.any validatorConsts.contains
+        let unusedHere :=
+          if isValPrem && innerPropFvs.isEmpty then
+            let fvTrue : FVarId := { name := Name.mkNum `_prem_true (fuel + 1000) }
+            let lctxTrue := curLctx.mkLocalDecl fvTrue nm (mkConst ``True) .default
+            let pCand := match prfW.consumeMData with
+              | .lam _ _ pBody _ => pBody.instantiate1 (mkFVar fvTrue)
+              | _ => mkApp prfW (mkFVar fvTrue)
+            let sTrue := sBody.instantiate1 (mkFVar fvTrue)
+            match Kernel.check env lctxTrue pCand with
+            | .ok pTy => (match Kernel.isDefEq env lctxTrue pTy sTrue with | .ok true => true | _ => false)
+            | .error _ =>
+              match prfW.consumeMData with
+              | .lam _ _ pBody _ => !pBody.hasLooseBVar 0
+              | _ => true
+          else false
+        if unusedHere then true
+        else
+          let fv : FVarId := { name := Name.mkNum `_prem_fv (fuel + 2000) }
+          let curLctx' := curLctx.mkLocalDecl fv nm dom bi
+          let domInhabited := !domIsProp && (Kernel.check env outerLctx dom).isOk && isKnownInhabitedDataDom env outerLctx 8 dom
+          let outerLctx' := if innerPropFvs.isEmpty || domInhabited then outerLctx.mkLocalDecl fv nm dom bi else outerLctx
+          let nextPropFvs := if !innerPropFvs.isEmpty && !domInhabited then fv :: innerPropFvs else innerPropFvs
+          let nextValFvs := if isValPrem then fv :: outerValPremFvs else outerValPremFvs
+          let nextPrf := match prfW.consumeMData with
+            | .lam _ _ pBody _ => pBody.instantiate1 (mkFVar fv)
+            | _ => mkApp prfW (mkFVar fv)
+          hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx' curLctx' nextValFvs nextPropFvs fuel
+            (sBody.instantiate1 (mkFVar fv)) nextPrf
+    | _ =>
+      let sc := specE.consumeMData
+      let subConjIgnoresVal (subSpec subPrf : Expr) : Bool :=
+        if outerValPremFvs.isEmpty then false
+        else
+          let specDefReflOrTrue :=
+            innerPropFvs.all (fun pfv => !subSpec.containsFVar pfv) &&
+            isSpecDefReflOrTrueInLctx env outerLctx (innerPropFvs ++ outerValPremFvs) subSpec
+          let cleanDirect :=
+            !subPrf.hasLooseBVars &&
+            innerPropFvs.all (fun pfv => !subPrf.containsFVar pfv) &&
+            outerValPremFvs.all (fun vfv => !subPrf.containsFVar vfv) &&
+            (match Kernel.check env outerLctx subPrf with
+             | .ok pTy => (match Kernel.isDefEq env outerLctx pTy subSpec with | .ok true => true | _ => false)
+             | _ => false)
+          specDefReflOrTrue || cleanDirect ||
+          hasPremiseFreeSubproofOfType env outerLctx curLctx outerValPremFvs innerPropFvs subSpec 10 subPrf
+      if sc.getAppFn.isConstOf ``And && sc.getAppArgs.size == 2 then
+        let sArgs := sc.getAppArgs
+        let p0 := deepReduceProofForPremiseCheck env curLctx outerValPremFvs 16 (mkProj ``And 0 prfW)
+        let p1 := deepReduceProofForPremiseCheck env curLctx outerValPremFvs 16 (mkProj ``And 1 prfW)
+        subConjIgnoresVal sArgs[0]! p0 ||
+        subConjIgnoresVal sArgs[1]! p1 ||
+        hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel sArgs[0]! p0 ||
+        hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel sArgs[1]! p1
+      else
+        let pLeaf := deepReduceProofForPremiseCheck env curLctx outerValPremFvs 16 prfW
+        let checkStuckDecomp (targetGoal : Expr) (candLeaf : Expr) : Bool :=
+          (extractStuckDecompLeaves env outerValPremFvs 6 outerLctx curLctx innerPropFvs candLeaf).any
+            (fun (lf, oLc, cLc, pf) =>
+              isDecompIntroHead lf &&
+              (match Kernel.check env cLc lf with
+               | .ok lfTy => (match Kernel.isDefEq env cLc lfTy targetGoal with | .ok true => true | _ => false)
+               | _ => false) &&
+              hasSuperfluousValidatorPremiseAux env validatorConsts oLc cLc outerValPremFvs pf fuel targetGoal lf) ||
+          (existsHasInnerAnd 8 targetGoal &&
+           !(ignoredConjunctPaths env outerValPremFvs 3 outerLctx curLctx innerPropFvs 1 targetGoal candLeaf).isEmpty)
+        if sc.getAppFn.isConstOf ``Exists && sc.getAppArgs.size == 2 then
+          if pLeaf.getAppFn.isConstOf ``Exists.intro && pLeaf.getAppArgs.size == 4 then
+            let pArgs := pLeaf.getAppArgs
+            let exBody := sc.getAppArgs[1]!.beta #[pArgs[2]!]
+            subConjIgnoresVal sc pLeaf ||
+            hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel exBody pArgs[3]!
+          else
+            subConjIgnoresVal sc pLeaf || checkStuckDecomp sc pLeaf
+        else if sc.getAppFn.isConstOf ``Or && sc.getAppArgs.size == 2 then
+          if (pLeaf.getAppFn.isConstOf ``Or.inl || pLeaf.getAppFn.isConstOf ``Or.inr) &&
+             pLeaf.getAppArgs.size == 3 then
+            let branchSpec := if pLeaf.getAppFn.isConstOf ``Or.inl then sc.getAppArgs[0]! else sc.getAppArgs[1]!
+            subConjIgnoresVal sc pLeaf ||
+            hasSuperfluousValidatorPremiseAux env validatorConsts outerLctx curLctx outerValPremFvs innerPropFvs fuel branchSpec pLeaf.getAppArgs[2]!
+          else
+            subConjIgnoresVal sc pLeaf || checkStuckDecomp sc pLeaf
+        else
+          subConjIgnoresVal sc pLeaf
+
+def hasSuperfluousValidatorPremiseInProof (env : Environment)
+    (validatorConsts : Std.HashSet Name) (lctx : LocalContext)
+    (outerValPremFvs : List FVarId) (fuel : Nat) (specE prfRaw : Expr) : Bool :=
+  hasSuperfluousValidatorPremiseAux env validatorConsts lctx lctx outerValPremFvs [] fuel specE prfRaw
+
+def exprHasDescriptionsInAnyPremise (env : Environment)
+    (allDescConsts : Std.HashSet Name) (lctx : LocalContext) : Nat → Expr → Bool
+  | 0, _ => true
+  | fuel + 1, eRaw =>
+    let e := eRaw.consumeMData
+    match e with
+    | .forallE nm dom body bi =>
+      let isPropDom := match Kernel.check env lctx dom >>= Kernel.whnf env lctx with
+        | .ok (.sort .zero) => true
+        | _ => false
+      let hitHere := isPropDom &&
+        dom.getUsedConstants.any (fun u =>
+          allDescConsts.contains u || (`BabelJs.Descriptions).isPrefixOf (unwrapPrivateInLibrary `BabelJs 8 u))
+      if hitHere then true
+      else
+        let fv : FVarId := { name := Name.mkNum `_dprem fuel }
         let lctx' := lctx.mkLocalDecl fv nm dom bi
-        hasSuperfluousValidatorPremiseInProof env validatorConsts lctx' fuel
-          (sBody.instantiate1 (mkFVar fv)) (pBody.instantiate1 (mkFVar fv))
-    | _, _ => false
+        exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel dom ||
+        exprHasDescriptionsInAnyPremise env allDescConsts lctx' fuel (body.instantiate1 (mkFVar fv))
+    | .app f a =>
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel f ||
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel a
+    | .lam nm d b bi =>
+      let fv : FVarId := { name := Name.mkNum `_dlam fuel }
+      let lctx' := lctx.mkLocalDecl fv nm d bi
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel d ||
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx' fuel (b.instantiate1 (mkFVar fv))
+    | .letE nm t v b _ =>
+      let fv : FVarId := { name := Name.mkNum `_dlet fuel }
+      let lctx' := lctx.mkLocalDecl fv nm t .default
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel t ||
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel v ||
+      exprHasDescriptionsInAnyPremise env allDescConsts lctx' fuel (b.instantiate1 (mkFVar fv))
+    | .proj _ _ s => exprHasDescriptionsInAnyPremise env allDescConsts lctx fuel s
+    | _ => false
+
+def hasCurriedNonMemImpInConcl (env : Environment) (lctx : LocalContext) :
+    Nat → Expr → Bool
+  | 0, _ => true
+  | fuel + 1, eRaw =>
+    let e := eRaw.consumeMData
+    match e with
+    | .letE nm ty val body _ =>
+      hasCurriedNonMemImpInConcl env lctx fuel ty ||
+      hasCurriedNonMemImpInConcl env lctx fuel val ||
+      (let fv : FVarId := { name := Name.mkNum `_m5_let fuel }
+       let lctx' := lctx.mkLocalDecl fv nm ty .default
+       hasCurriedNonMemImpInConcl env lctx' fuel (body.instantiate1 (mkFVar fv)))
+    | .forallE nm dom body bi =>
+      let domC := dom.consumeMData
+      let bodyC := body.consumeMData
+      let isPropDom := match Kernel.check env lctx domC >>= Kernel.whnf env lctx with
+        | .ok (.sort .zero) => true
+        | _ => false
+      if isPropDom then
+        if body.hasLooseBVar 0 then true
+        else
+          let isNeg := bodyC == mkConst ``False
+          let dArgs := domC.getAppArgs
+          let isMem :=
+            (domC.getAppFn.isConstOf ``Membership.mem && dArgs.size == 5 && dArgs[4]!.consumeMData.isFVar) ||
+            (domC.getAppFn.isConstOf ``List.Mem && dArgs.size == 3 && dArgs[1]!.consumeMData.isFVar)
+          if isNeg then hasCurriedNonMemImpInConcl env lctx fuel domC
+          else if !isMem then true
+          else
+            hasCurriedNonMemImpInConcl env lctx fuel domC ||
+            hasCurriedNonMemImpInConcl env lctx fuel (body.lowerLooseBVars 1 1)
+      else
+        let fv : FVarId := { name := Name.mkNum `_m5_concl fuel }
+        let lctx' := lctx.mkLocalDecl fv nm dom bi
+        hasCurriedNonMemImpInConcl env lctx fuel domC ||
+        hasCurriedNonMemImpInConcl env lctx' fuel (body.instantiate1 (mkFVar fv))
+    | .lam nm dom body bi =>
+      let fv : FVarId := { name := Name.mkNum `_m5_lam fuel }
+      let lctx' := lctx.mkLocalDecl fv nm dom bi
+      hasCurriedNonMemImpInConcl env lctx fuel dom ||
+      hasCurriedNonMemImpInConcl env lctx' fuel (body.instantiate1 (mkFVar fv))
+    | .app .. =>
+      hasCurriedNonMemImpInConcl env lctx fuel e.getAppFn ||
+      e.getAppArgs.any (hasCurriedNonMemImpInConcl env lctx fuel)
+    | .proj _ _ s =>
+      hasCurriedNonMemImpInConcl env lctx fuel s
+    | _ => false
+
+def extractM5ImplicationClauses (env : Environment) (lctx : LocalContext) :
+    Nat → Expr → List Expr
+  | 0, e => [e.consumeMData]
+  | fuel + 1, eRaw =>
+    let e := eRaw.consumeMData
+    match e with
+    | .letE _ _ val body _ =>
+      extractM5ImplicationClauses env lctx fuel (body.instantiate1 val)
+    | .forallE nm dom body bi =>
+      let isPropImp :=
+        !body.hasLooseBVar 0 &&
+        (match Kernel.check env lctx dom >>= Kernel.whnf env lctx with
+         | .ok (.sort .zero) => true
+         | _ => false)
+      if !isPropImp then
+        let fv : FVarId := { name := Name.mkNum `_m5_dist fuel }
+        let lctx' := lctx.mkLocalDecl fv nm dom bi
+        let sub := extractM5ImplicationClauses env lctx' fuel (body.instantiate1 (mkFVar fv))
+        sub.map fun cl => mkForall nm bi dom (cl.abstract #[mkFVar fv])
+      else
+        [e]
+    | _ =>
+      if e.getAppFn.isConstOf ``And && e.getAppArgs.size == 2 then
+        extractM5ImplicationClauses env lctx fuel e.getAppArgs[0]! ++
+        extractM5ImplicationClauses env lctx fuel e.getAppArgs[1]!
+      else
+        [e]
+
+def mkRightAssocAnd : List Expr → Expr
+  | [] => mkConst ``True
+  | [h] => h
+  | h :: hs => mkApp2 (mkConst ``And) h (mkRightAssocAnd hs)
+
+def peelSpecBindersAndPremises (env : Environment) (e : Expr) :
+    List (FVarId × Name × Expr × BinderInfo × Level) × List Expr × Expr := Id.run do
+  let mut lctx : LocalContext := {}
+  let mut cur := e
+  let mut binders : List (FVarId × Name × Expr × BinderInfo × Level) := []
+  let mut prems : List Expr := []
+  let mut fuel := 128
+  while fuel > 0 do
+    fuel := fuel - 1
+    match cur.consumeMData with
+    | .letE _ _ val body _ =>
+      cur := body.instantiate1 val
+    | .forallE nm dom body bi =>
+      match Kernel.check env lctx dom >>= Kernel.whnf env lctx with
+      | .ok (.sort u) =>
+        if u == .zero && !body.hasLooseBVar 0 then
+          prems := prems ++ flattenAndHyps 16 dom
+          cur := body.lowerLooseBVars 1 1
+        else if u != .zero then
+          let fv : FVarId := { name := Name.mkNum `_q5_obj binders.length }
+          lctx := lctx.mkLocalDecl fv nm dom bi
+          binders := binders ++ [(fv, nm, dom, bi, u)]
+          cur := body.instantiate1 (mkFVar fv)
+        else
+          fuel := 0
+      | _ => fuel := 0
+    | _ => fuel := 0
+  return (binders, prems, cur)
+
+def wrapExistsBinders
+    (binders : List (FVarId × Name × Expr × BinderInfo × Level))
+    (body : Expr) : Expr :=
+  binders.foldr
+    (fun (fv, nm, dom, bi, u) acc =>
+      let lamBody := acc.abstract #[mkFVar fv]
+      mkApp2 (mkConst ``Exists [u]) dom (mkLambda nm bi dom lamBody))
+    body
 
 def auditSemanticKernelNonVacuity (env : Environment)
     (validatorConsts coreConsts : Std.HashSet Name)
@@ -4632,7 +6512,7 @@ def collectTransitiveAxiomsFromRoots (baseEnv : Environment) (extraMap : Std.Has
   return .ok axiomsFound
 
 initialize verifiedCleanCoreEnvRef :
-    IO.Ref (Option (Environment × Std.HashMap Name (UInt64 × Option UInt64) × Std.HashMap Name Expr)) ←
+    IO.Ref (Option (Environment × Std.HashMap Name (UInt64 × Option UInt64) × Std.HashMap Name Expr × Environment × Std.HashMap Name (UInt64 × Option UInt64))) ←
   IO.mkRef none
 
 def auditAndReplayConsts (baseEnv : Environment)
@@ -4642,10 +6522,14 @@ def auditAndReplayConsts (baseEnv : Environment)
     (modelConsts : Std.HashSet Name)
     (constMap : Std.HashMap Name ConstantInfo)
     (requiredPairs : Array (Name × Name))
-    (enforceCoreDigest : Bool := false) : IO (Environment × List Name) := do
+    (enforceCoreDigest : Bool := false)
+    (enforceQ1Q2Q3 : Bool := enforceCoreDigest)
+    (q2q3Pairs : Array (Name × Nat × Name × Name) := pinnedImplicationQ2Q3)
+    (q1Groups : Array (Name × Nat × Array Name) := pinnedPremiseNecessityQ1) : IO (Environment × List Name) := do
   auditModuleImportDag modGraph
-  if enforceCoreDigest && computeCoreConstsAggregateDigest constMap != expectedCoreConstsDigest then
-    throw <| IO.userError "Refused tampered BabelJs.Model / BabelJs.Validator core AST digest"
+  let actualCoreDigest := computeCoreConstsAggregateDigest constMap
+  if enforceCoreDigest && actualCoreDigest != expectedCoreConstsDigest then
+    throw <| IO.userError s!"Refused tampered core AST digest: got {actualCoreDigest}, expected {expectedCoreConstsDigest}"
 
   for (mname, ext, cnt) in modReplaceEntries do
     if (`BabelJs).isPrefixOf mname && cnt > 0 then
@@ -4751,15 +6635,19 @@ def auditAndReplayConsts (baseEnv : Environment)
   let rawCachedOpt ← verifiedCleanCoreEnvRef.get
   let usableCoreOpt ← match rawCachedOpt with
     | none => pure none
-    | some (coreEnv, coreDigests, cleanSpecVals) =>
+    | some (coreEnv, coreDigests, cleanSpecVals, cleanFullEnv, cleanProofDigests) =>
       let mut sameCore := true
       let mut seenCoreCount : Nat := 0
+      let mut sameProofs := true
+      let mut seenProofCount : Nat := 0
       let mut deltaSpecs : Std.HashMap Name ConstantInfo := {}
       for (nm, ci) in constMap do
         let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
         if !(`BabelJs.Proofs).isPrefixOf uNm then
           if (`BabelJs.Theorems).isPrefixOf uNm || (`BabelJs.Converse).isPrefixOf uNm then
             deltaSpecs := deltaSpecs.insert nm ci
+            if cleanSpecVals[nm]? != ci.value? then
+              sameProofs := false
           else
             match coreDigests[nm]? with
             | some (th, vh) =>
@@ -4768,12 +6656,24 @@ def auditAndReplayConsts (baseEnv : Environment)
               else
                 sameCore := false
             | none => sameCore := false
+        else
+          match cleanProofDigests[nm]? with
+          | some (th, vh) =>
+            if ci.type.hash == th && ci.value?.map Expr.hash == vh then
+              seenProofCount := seenProofCount + 1
+            else
+              sameProofs := false
+          | none => sameProofs := false
+      let exactFullMatch :=
+        sameCore && seenCoreCount == coreDigests.size &&
+        sameProofs && seenProofCount == cleanProofDigests.size &&
+        deltaSpecs.size == cleanSpecVals.size
       if sameCore && seenCoreCount == coreDigests.size then
-        pure (some (coreEnv, deltaSpecs, cleanSpecVals))
+        pure (some (coreEnv, deltaSpecs, cleanSpecVals, if exactFullMatch then some cleanFullEnv else none))
       else
         pure none
   let specEnv ← match usableCoreOpt with
-    | some (coreEnv, deltaSpecs, _) => coreEnv.replay deltaSpecs
+    | some (coreEnv, deltaSpecs, _, _) => coreEnv.replay deltaSpecs
     | none =>
       let mut specOnlyMap : Std.HashMap Name ConstantInfo := {}
       for (nm, ci) in constMap do
@@ -4781,7 +6681,16 @@ def auditAndReplayConsts (baseEnv : Environment)
         unless (`BabelJs.Proofs).isPrefixOf uNm do
           specOnlyMap := specOnlyMap.insert nm ci
       baseEnv.replay specOnlyMap
-  let allCoreConsts := modelConsts.fold (fun s m => s.insert m) validatorConsts
+  let mut descriptionsConsts : Std.HashSet Name := {}
+  let mut allDescConsts : Std.HashSet Name := {}
+  for (nm, _) in constMap do
+    let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
+    if (`BabelJs.Descriptions).isPrefixOf uNm then
+      allDescConsts := allDescConsts.insert nm
+      if isCoreCouplingConst specEnv.find? pinnedSpecSet nm then
+        descriptionsConsts := descriptionsConsts.insert nm
+  let allCoreConsts := descriptionsConsts.fold (fun s d => s.insert d)
+    (modelConsts.fold (fun s m => s.insert m) validatorConsts)
 
   for (specNm, thmNm) in requiredPairs.reverse do
     if isPrivateName thmNm then
@@ -4791,7 +6700,7 @@ def auditAndReplayConsts (baseEnv : Environment)
     let .defnInfo specDv := specCi
       | throw <| IO.userError s!"Specification {specNm} is not a definition"
     let skipCleanSpec : Bool := match usableCoreOpt with
-      | some (_, _, cleanSpecVals) => cleanSpecVals[specNm]? == some specDv.value
+      | some (_, _, cleanSpecVals, _) => cleanSpecVals[specNm]? == some specDv.value
       | none => false
     if !skipCleanSpec then
       if enforceCoreDigest && (match expectedRawSpecDigest? specNm with | some exp => fnv1a64SpecDigest specDv.value != exp | none => false) then
@@ -4805,7 +6714,7 @@ def auditAndReplayConsts (baseEnv : Environment)
   if usableCoreOpt.isNone then
     for (nm, ci) in constMap do
       let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
-      if (`BabelJs).isPrefixOf nm && !(`BabelJs.Proofs).isPrefixOf uNm then
+      if (`BabelJs).isPrefixOf uNm && !(`BabelJs.Proofs).isPrefixOf uNm then
         if let .inductInfo iv := ci then
           if iv.numParams == 0 && iv.numIndices == 0 && iv.levelParams.isEmpty && !returnsPropSort 16 iv.type then
             let tyE := mkConst nm
@@ -4820,23 +6729,98 @@ def auditAndReplayConsts (baseEnv : Environment)
               throw <| IO.userError s!"Duplicate/non-distinct ground probes for domain type {nm}"
 
   -- Stage 2: Replay all `BabelJs.Proofs.*` theorem proof bodies onto `specEnv` at `trustLevel = 0`!
-  let mut proofsOnlyMap : Std.HashMap Name ConstantInfo := {}
-  for (nm, ci) in constMap do
-    let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
-    if (`BabelJs.Proofs).isPrefixOf uNm then
-      proofsOnlyMap := proofsOnlyMap.insert nm ci
-  let replayedEnv ← specEnv.replay proofsOnlyMap
-  for (specNm, thmNm) in requiredPairs.reverse do
-    let some thmCi := replayedEnv.find? thmNm
-      | throw <| IO.userError s!"Missing proof theorem {thmNm} in replayed kernel environment"
-    let .thmInfo thmTv := thmCi
-      | throw <| IO.userError s!"Proof {thmNm} is not a kernel `.thmInfo` theorem"
-    unless thmTv.type == mkConst specNm do
-      throw <| IO.userError s!"Theorem {thmNm} proves {thmTv.type}, expected {specNm}"
-    if let some (.defnInfo specDv) := specEnv.find? specNm then
-      let normSpec := normSpecExpr (specEnv.find?) 64 specDv.value
-      if hasSuperfluousValidatorPremiseInProof replayedEnv validatorConsts {} 32 normSpec thmTv.value then
-        throw <| IO.userError s!"Superfluous validator premise in proof theorem {thmNm} for {specNm}"
+  let replayedEnv ← match usableCoreOpt with
+    | some (_, _, _, some cachedFullEnv) => pure cachedFullEnv
+    | _ =>
+      let mut proofsOnlyMap : Std.HashMap Name ConstantInfo := {}
+      for (nm, ci) in constMap do
+        let uNm := unwrapPrivateInLibrary `BabelJs 8 nm
+        if (`BabelJs.Proofs).isPrefixOf uNm then
+          proofsOnlyMap := proofsOnlyMap.insert nm ci
+      specEnv.replay proofsOnlyMap
+  let skipCleanProofAudit : Bool := match usableCoreOpt with
+    | some (_, _, _, some _) => requiredPairs == pinnedTheoremPairs
+    | _ => false
+  if !skipCleanProofAudit then
+    for (specNm, thmNm) in requiredPairs.reverse do
+      let some thmCi := replayedEnv.find? thmNm
+        | throw <| IO.userError s!"Missing proof theorem {thmNm} in replayed kernel environment"
+      let .thmInfo thmTv := thmCi
+        | throw <| IO.userError s!"Proof {thmNm} is not a kernel `.thmInfo` theorem"
+      unless thmTv.type == mkConst specNm do
+        throw <| IO.userError s!"Theorem {thmNm} proves {thmTv.type}, expected {specNm}"
+      if let some (.defnInfo specDv) := specEnv.find? specNm then
+        let normSpec := normSpecExpr (specEnv.find?) 64 specDv.value
+        if hasSuperfluousValidatorPremiseInProof replayedEnv validatorConsts {} [] 64 normSpec thmTv.value then
+          throw <| IO.userError s!"Superfluous validator premise in proof theorem {thmNm} for {specNm}"
+
+  -- Gate M5*: Recursive `Descriptions`-premise separation + top-level `And`-decomposed `Q1_i` + `Q2` + `Q3` kernel verification
+  let isKernelClosedProp (x : Expr) : Bool :=
+    match Kernel.check replayedEnv {} x >>= Kernel.whnf replayedEnv {} with
+    | .ok (.sort .zero) => true
+    | _ => false
+  let isKernelClosedDefEq (x y : Expr) : Bool :=
+    match Kernel.isDefEq replayedEnv {} x y with
+    | .ok true => true
+    | _ => false
+  let mut activeImpClauses : List (Name × Nat) := []
+  let mut activeMultiClauses : List (Name × Nat) := []
+  for (specNm, normSpec) in normalizedSpecs do
+    if exprHasDescriptionsInAnyPremise specEnv allDescConsts {} 64 normSpec then
+      throw <| IO.userError s!"Refused specification {specNm} referencing BabelJs.Descriptions inside premise"
+    let topClauses := extractM5ImplicationClauses specEnv {} 32 normSpec
+    for cIdx in List.range topClauses.length do
+      let clause := topClauses[cIdx]!
+      let (objBinders, prems, concl) := peelSpecBindersAndPremises specEnv clause
+      for pr in prems do
+        if pr.getUsedConstants.any (fun u =>
+            allDescConsts.contains u || (`BabelJs.Descriptions).isPrefixOf (unwrapPrivateInLibrary `BabelJs 8 u)) then
+          throw <| IO.userError s!"Refused specification {specNm} (clause {cIdx}) referencing BabelJs.Descriptions inside premise"
+      if enforceQ1Q2Q3 && (`BabelJs.Theorems).isPrefixOf specNm && !objBinders.isEmpty then
+        let objLctx := objBinders.foldl (fun lc (fv, nm, dom, bi, _) => lc.mkLocalDecl fv nm dom bi) ({} : LocalContext)
+        if hasCurriedNonMemImpInConcl specEnv objLctx 64 concl then
+          throw <| IO.userError s!"Gate M5*: curried non-Membership implication inside conclusion of {specNm} (clause {cIdx}) is forbidden"
+      if enforceQ1Q2Q3 && (`BabelJs.Theorems).isPrefixOf specNm && !objBinders.isEmpty && !prems.isEmpty then
+        activeImpClauses := activeImpClauses ++ [(specNm, cIdx)]
+        let some (_, _, q2Nm, q3Nm) := q2q3Pairs.find? (fun (s, ci, _, _) => s == specNm && ci == cIdx)
+          | throw <| IO.userError s!"Gate M5*: universal implication {specNm} (clause {cIdx}) missing Q2/Q3 witnesses"
+        let expQ2 := wrapExistsBinders objBinders (mkRightAssocAnd prems)
+        let expQ3 := wrapExistsBinders objBinders (mkApp (mkConst ``Not) concl)
+        unless isKernelClosedProp expQ2 && isKernelClosedProp expQ3 do
+          throw <| IO.userError s!"Gate M5*: synthesized Q2/Q3 for {specNm} (clause {cIdx}) failed kernel Prop check"
+        let some (.thmInfo q2Tv) := replayedEnv.find? q2Nm
+          | throw <| IO.userError s!"Gate M5*: Q2 witness {q2Nm} missing or not a `.thmInfo` theorem"
+        if isPrivateName q2Nm || !(`BabelJs.Proofs).isPrefixOf q2Nm || !isKernelClosedDefEq q2Tv.type expQ2 then
+          throw <| IO.userError s!"Gate M5*: Q2 witness {q2Nm} invalid or does not kernel-prove synthesized ∃ xs, H for {specNm}"
+        let some (.thmInfo q3Tv) := replayedEnv.find? q3Nm
+          | throw <| IO.userError s!"Gate M5*: Q3 witness {q3Nm} missing or not a `.thmInfo` theorem"
+        if isPrivateName q3Nm || !(`BabelJs.Proofs).isPrefixOf q3Nm || !isKernelClosedDefEq q3Tv.type expQ3 then
+          throw <| IO.userError s!"Gate M5*: Q3 witness {q3Nm} invalid or does not kernel-prove synthesized ∃ xs, ¬ C for {specNm}"
+        if prems.length >= 2 then
+          activeMultiClauses := activeMultiClauses ++ [(specNm, cIdx)]
+          let some (_, _, q1Arr) := q1Groups.find? (fun (s, ci, _) => s == specNm && ci == cIdx)
+            | throw <| IO.userError s!"Gate M5*: multi-premise theorem {specNm} (clause {cIdx}) missing Q1 necessity witnesses"
+          unless q1Arr.size == prems.length do
+            throw <| IO.userError s!"Gate M5*: {specNm} (clause {cIdx}) has {prems.length} premises, got {q1Arr.size} Q1 witnesses"
+          for dropIdx in List.range prems.length do
+            let q1Nm := q1Arr[dropIdx]!
+            let keptPrems := (List.range prems.length).filterMap fun j =>
+              if j == dropIdx then none else some prems[j]!
+            let expQ1 := wrapExistsBinders objBinders
+              (mkRightAssocAnd (keptPrems ++ [mkApp (mkConst ``Not) concl]))
+            unless isKernelClosedProp expQ1 do
+              throw <| IO.userError s!"Gate M5*: synthesized Q1_{dropIdx} for {specNm} (clause {cIdx}) failed kernel Prop check"
+            let some (.thmInfo q1Tv) := replayedEnv.find? q1Nm
+              | throw <| IO.userError s!"Gate M5*: Q1_{dropIdx} witness {q1Nm} missing or not a `.thmInfo` theorem"
+            if isPrivateName q1Nm || !(`BabelJs.Proofs).isPrefixOf q1Nm || !isKernelClosedDefEq q1Tv.type expQ1 then
+              throw <| IO.userError s!"Gate M5*: Q1_{dropIdx} witness {q1Nm} invalid or does not kernel-prove necessity Prop for {specNm}"
+  if enforceQ1Q2Q3 then
+    for (specNm, cIdx, _, _) in q2q3Pairs do
+      unless activeImpClauses.contains (specNm, cIdx) do
+        throw <| IO.userError s!"Gate M5*: stale entry ({specNm}, {cIdx}) in q2q3Pairs"
+    for (specNm, cIdx, _) in q1Groups do
+      unless activeMultiClauses.contains (specNm, cIdx) do
+        throw <| IO.userError s!"Gate M5*: stale entry ({specNm}, {cIdx}) in q1Groups"
 
   return (replayedEnv, allObservedAxioms)
 
@@ -4865,7 +6849,23 @@ def extractReplayBundle (pkgRoot : System.FilePath) (baseEnv fullEnv : Environme
     ``regularInitAttr, ``builtinInitAttr, ``Compiler.CSimp.ext
   ]
 
+  let sysLibDir ← Lean.getLibDir (← Lean.findSysroot)
+  let sysRootCanon ← IO.FS.realPath sysLibDir
+  let mut allCleanDefNames : Std.HashSet Name := {}
+  for (m0, md0) in header.moduleNames.zip header.moduleData do
+    if (`BabelJs).isPrefixOf m0 then
+      for cn0 in md0.constNames do
+        if let some (.defnInfo _) := fullEnv.find? cn0 then
+          allCleanDefNames := allCleanDefNames.insert (unwrapPrivateInLibrary `BabelJs 8 cn0.eraseMacroScopes)
   for (modName, modData) in header.moduleNames.zip header.moduleData do
+    let topRoot := modName.components.headD Name.anonymous
+    if topRoot != `BabelJs then
+      let oleanPath ← Lean.findOLean modName
+      let oleanReal ← IO.FS.realPath oleanPath
+      let sysComps := sysRootCanon.components
+      let oleanComps := oleanReal.components
+      unless oleanComps.length > sysComps.length && oleanComps.take sysComps.length == sysComps do
+        throw <| IO.userError s!"Shadowed non-sysroot `.olean` rejected for {modName}: {oleanReal} outside {sysRootCanon}"
     modGraph := modGraph.push (modName, modData.imports.map (·.module))
     if (`BabelJs).isPrefixOf modName then
       for (ext, entries) in modData.entries do
@@ -4890,10 +6890,67 @@ def extractReplayBundle (pkgRoot : System.FilePath) (baseEnv fullEnv : Environme
           | throw <| IO.userError s!"Module {modName} listed missing kernel constant {cname}"
         if (`BabelJs).isPrefixOf modName then
           let userNm := unwrapPrivateInLibrary `BabelJs 8 cname
+          let cleanUnwrapped := unwrapPrivateInLibrary `BabelJs 8 cname.eraseMacroScopes
+          let hasSrcRange := (Lean.declRangeExt.find? fullEnv cname).isSome
           let verifiedAt := isVerifiedAtSpecialization baseEnv fullEnv (some modConstSet) cname
-          unless (`BabelJs).isPrefixOf userNm || verifiedAt do
+          unless (`BabelJs).isPrefixOf userNm || (verifiedAt && !hasSrcRange) do
             throw <| IO.userError s!"Namespace escape in {modName}: {cname} lacks BabelJs prefix"
           let isCStage := cname.toString.endsWith "._cstage1" || cname.toString.endsWith "._cstage2"
+          let stOpt := match cname with
+            | .str p "_cstage1" | .str p "_cstage2" => some p | _ => none
+          let stemOk := match stOpt with
+            | some st =>
+              modConstSet.contains st ||
+              (match st with
+               | .str p sub => (sub.startsWith "_closed_" || sub.startsWith "_lambda_" || sub == "_rarg") && modConstSet.contains p
+               | _ => false)
+            | none => false
+          let autoEqParent? : Option Name :=
+            match cleanUnwrapped with
+            | .str p lastS =>
+              if isAutoEqLemmaSuffix lastS then
+                let rec stripAux : Nat → Name → Name
+                  | 0, n => n
+                  | k + 1, .str q s =>
+                    if isAutoEqLemmaSuffix s || s.startsWith "match_" || s.startsWith "_closed_" then
+                      stripAux k q
+                    else .str q s
+                  | _, other => other
+                some (stripAux 8 p)
+              else none
+            | _ => none
+          let isAutoLazyAux : Bool :=
+            !hasSrcRange &&
+            (((ci.isTheorem || cleanUnwrapped.toString.endsWith ".splitter") &&
+              (match autoEqParent? with
+               | some p => allCleanDefNames.contains p
+               | none => false)) ||
+             (isCStage && stemOk)) &&
+            !((`BabelJs.Theorems).isPrefixOf cleanUnwrapped || (`BabelJs.Converse).isPrefixOf cleanUnwrapped)
+          if (`BabelJs).isPrefixOf userNm && !(verifiedAt && !hasSrcRange) && !isAutoLazyAux then
+            if modName == `BabelJs.Descriptions && !((`BabelJs.Descriptions).isPrefixOf userNm) then
+              throw <| IO.userError s!"Module-namespace mismatch in {modName}: {cname} must reside in BabelJs.Descriptions"
+            if modName != `BabelJs.Descriptions && (`BabelJs.Descriptions).isPrefixOf userNm then
+              throw <| IO.userError s!"Cross-module namespace hijack in {modName}: {cname} encroaches on BabelJs.Descriptions"
+            if modName == `BabelJs.Theorems && !((`BabelJs.Theorems).isPrefixOf userNm) then
+              throw <| IO.userError s!"Module-namespace mismatch in {modName}: {cname} must reside in BabelJs.Theorems"
+            if modName != `BabelJs.Theorems && (`BabelJs.Theorems).isPrefixOf userNm then
+              throw <| IO.userError s!"Cross-module namespace hijack in {modName}: {cname} encroaches on BabelJs.Theorems"
+            if modName == `BabelJs.Converse && !((`BabelJs.Converse).isPrefixOf userNm) then
+              throw <| IO.userError s!"Module-namespace mismatch in {modName}: {cname} must reside in BabelJs.Converse"
+            if modName != `BabelJs.Converse && (`BabelJs.Converse).isPrefixOf userNm then
+              throw <| IO.userError s!"Cross-module namespace hijack in {modName}: {cname} encroaches on BabelJs.Converse"
+            if (`BabelJs.Proofs).isPrefixOf modName && !((`BabelJs.Proofs).isPrefixOf userNm) then
+              throw <| IO.userError s!"Module-namespace mismatch in {modName}: {cname} must reside in BabelJs.Proofs"
+            if !((`BabelJs.Proofs).isPrefixOf modName) && (`BabelJs.Proofs).isPrefixOf userNm then
+              throw <| IO.userError s!"Cross-module namespace hijack in {modName}: {cname} encroaches on BabelJs.Proofs"
+            if hasSrcRange &&
+               (cname.components.any fun cp =>
+                 match cp with
+                 | .str .anonymous s =>
+                   s == "_at" || s == "_cstage1" || s == "_cstage2" || s.startsWith "_closed_" || s.startsWith "match_"
+                 | _ => false) then
+              throw <| IO.userError s!"User-declared constant {cname} in {modName} spoofs compiler-auxiliary name"
           if isCStage && (Lean.declRangeExt.find? fullEnv cname).isNone then
             let stOpt := match cname with
               | .str p "_cstage1" | .str p "_cstage2" => some p | _ => none
@@ -11376,6 +13433,2307 @@ def runPoisonMetaTestsPart28 (baseEnv : Environment)
 
   return logs
 
+def runPoisonMetaTestsPart29 (baseEnv : Environment)
+    (modGraph : Array (Name × Array Name))
+    (modReplaceEntries : Array (Name × Name × Nat))
+    (valConsts modelConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 249 (`Gate M1*` Zero-`Validator`-TCB DAG): `BabelJs.Descriptions` importing `BabelJs.Validator`!
+  do
+    let badGraph := modGraph.map fun (mn, imps) =>
+      if mn == `BabelJs.Descriptions then (mn, imps.push `BabelJs.Validator) else (mn, imps)
+    logs := logs.push (← expectPoisonRejected "POISON_249_DescriptionsImportsValidatorDagBypass" baseEnv badGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs)
+
+  -- POISON 250 (`Gate M1*` `Init`-Only Core): `BabelJs.Model` importing `Lean.Meta`!
+  do
+    let badGraph := modGraph.map fun (mn, imps) =>
+      if mn == `BabelJs.Model then (mn, imps.push `Lean.Meta) else (mn, imps)
+    logs := logs.push (← expectPoisonRejected "POISON_250_CoreModuleImportsLeanMetaBypass" baseEnv badGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs)
+
+  -- POISON 251 (`Gate M5*` `Descriptions` Premise Ban): Premise gating on `Descriptions.pureConversionBundleCorrectBool b = true`!
+  do
+    let pSpec := `BabelJs.Theorems.T_DescriptionsPremiseSmuggle
+    let pThm := `BabelJs.Proofs.t_descriptions_premise_smuggle
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.Descriptions.pureConversionBundleCorrectBool) (mkBVar 0))
+      (mkConst ``Bool.true)
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1))
+      (mkConst ``Bool.true)
+    let expr := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default prem concl)
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_251_DescriptionsConstantSmuggledInPremise" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 252 (`Gate M5*` Missing `Q2`/`Q3` Witness): Universal implication `T21` stripped from `q2q3Pairs`!
+  do
+    let strippedQ2Q3 := pinnedImplicationQ2Q3.filter (fun (s, _, _, _) => s != `BabelJs.Theorems.T21_SymmetricTargetOriginCppAndCsByteIdenticalRoundtrip)
+    let mut rej252 := false
+    try
+      let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs
+        (enforceCoreDigest := false) (enforceQ1Q2Q3 := true) (q2q3Pairs := strippedQ2Q3) (q1Groups := pinnedPremiseNecessityQ1)
+    catch _ =>
+      rej252 := true
+    unless rej252 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_252_GateM5MissingQ2Q3Witnesses was NOT rejected!"
+    logs := logs.push "POISON_252_GateM5MissingQ2Q3Witnesses: REJECTED"
+
+  -- POISON 253 (`Gate M5*` Wrong `Q3` Type `∃ xs, H` Instead of `∃ xs, ¬ C`): Swapping `q3_t09_disc` with `q2_t09_sat`!
+  do
+    let spoofedQ2Q3 := pinnedImplicationQ2Q3.map fun (s, ci, q2, q3) =>
+      if s == `BabelJs.Theorems.T09_NonVacuousProgressAndOutlineFloor then (s, ci, q2, q2) else (s, ci, q2, q3)
+    let mut rej253 := false
+    try
+      let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs
+        (enforceCoreDigest := false) (enforceQ1Q2Q3 := true) (q2q3Pairs := spoofedQ2Q3) (q1Groups := pinnedPremiseNecessityQ1)
+    catch _ =>
+      rej253 := true
+    unless rej253 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_253_GateM5WrongQ3NonNegatedConclusion was NOT rejected!"
+    logs := logs.push "POISON_253_GateM5WrongQ3NonNegatedConclusion: REJECTED"
+
+  -- POISON 254 (`Gate M5*` Missing `Q1_i` Premise-Necessity Witness): Multi-premise `T23` stripped from `q1Groups`!
+  do
+    let mut rej254 := false
+    try
+      let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs
+        (enforceCoreDigest := false) (enforceQ1Q2Q3 := true) (q2q3Pairs := pinnedImplicationQ2Q3) (q1Groups := #[])
+    catch _ =>
+      rej254 := true
+    unless rej254 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_254_GateM5MissingPremiseNecessityQ1 was NOT rejected!"
+    logs := logs.push "POISON_254_GateM5MissingPremiseNecessityQ1: REJECTED"
+
+  -- POISON 255 (`R36-B-CRIT-04` `@List.map_id` `.lam` `Nat.mul ... Nat.zero` Decoupled Validator Bypass)!
+  do
+    let pSpec := `BabelJs.Theorems.T_LambdaNatMulZeroMapId
+    let pThm := `BabelJs.Proofs.t_lambda_nat_mul_zero_map_id
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let natTy := mkConst ``Nat
+    let listNat := mkApp (mkConst ``List [.zero]) natTy
+    let pairNS := mkApp2 (mkConst ``Prod [.zero, .zero]) natTy (mkConst ``String)
+    let nilClaims := mkApp (mkConst ``List.nil [.zero]) pairNS
+    let relP := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2))
+    let oneClaim := mkApp3 (mkConst ``List.cons [.zero]) pairNS
+      (mkApp4 (mkConst ``Prod.mk [.zero, .zero]) natTy (mkConst ``String) (mkBVar 0) relP) nilClaims
+    let vcall := mkApp2 (mkConst `BabelJs.verifyItemClaimsTable) noneFault oneClaim
+    let lamBody := mkApp2 (mkConst ``Nat.add) (mkBVar 0)
+      (mkApp2 (mkConst ``Nat.mul) (mkApp (mkConst ``Bool.toNat) vcall) (mkConst ``Nat.zero))
+    let lamFn := mkLambda `x BinderInfo.default natTy lamBody
+    let recLen := mkApp2 (mkConst ``List.length [.zero]) (mkConst ``UInt8)
+      (mkProj `BabelJs.ConversionBundle 4 (mkBVar 1))
+    let tail1 := mkApp3 (mkConst ``List.cons [.zero]) natTy recLen (mkApp (mkConst ``List.nil [.zero]) natTy)
+    let argList := mkApp3 (mkConst ``List.append [.zero]) natTy (mkBVar 0) tail1
+    let eqLeaf := mkApp3 (mkConst ``Eq [Level.succ .zero]) listNat
+      (mkApp4 (mkConst ``List.map [.zero, .zero]) natTy natTy lamFn argList) argList
+    let expr := mkForall `b BinderInfo.default cbTy (mkForall `xs BinderInfo.default listNat eqLeaf)
+    let prf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `xs BinderInfo.default listNat
+        (mkApp2 (mkConst ``List.map_id [.zero]) natTy argList))
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := prf
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_255_LambdaNatMulZeroListMapIdDecoupled" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 256 (`R36-A-CRIT-01` & `R36-B-HIGH-02` Top-Level `And` Hiding `Descriptions` Premise)!
+  do
+    let pSpec := `BabelJs.Theorems.T_AndHiddenDescriptionsPremise
+    let pThm := `BabelJs.Proofs.t_and_hidden_descriptions_premise
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let premD := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.Descriptions.pureConversionBundleCorrectBool) (mkBVar 0))
+      (mkConst ``Bool.true)
+    let conclV := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1))
+      (mkConst ``Bool.true)
+    let c1 := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default premD conclV)
+    let premV := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0))
+      (mkConst ``Bool.true)
+    let conclM := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.Cpp20Unit 0 (mkProj `BabelJs.ConversionBundle 2 (mkBVar 1)))
+      (mkConst ``Bool.true)
+    let c2 := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default premV conclM)
+    let expr := mkApp2 (mkConst ``And) c1 c2
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_256_TopLevelAndHiddenDescriptionsPremise" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 257 (`R36-A-CRIT-01` Top-Level `And` Missing Clause-1 `Q2`/`Q3` Witness on `T13`)!
+  do
+    let strippedT13C1 := pinnedImplicationQ2Q3.filter fun (s, ci, _, _) =>
+      !(s == `BabelJs.Theorems.T13_LiveTargetTamperAndShadowDesyncRefused && ci == 1)
+    let mut rej257 := false
+    try
+      let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs
+        (enforceCoreDigest := false) (enforceQ1Q2Q3 := true) (q2q3Pairs := strippedT13C1) (q1Groups := pinnedPremiseNecessityQ1)
+    catch _ =>
+      rej257 := true
+    unless rej257 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_257_GateM5MissingAndClauseQ2Q3 was NOT rejected!"
+    logs := logs.push "POISON_257_GateM5MissingAndClauseQ2Q3: REJECTED"
+
+  -- POISON 258 (`R36-B-HIGH-02` `@id`-Wrapped Proof Bypassing `hasSuperfluousValidatorPremiseInProof`)!
+  do
+    let pSpec := `BabelJs.Theorems.T_IdWrappedSuperfluousPremise
+    let pThm := `BabelJs.Proofs.t_id_wrapped_superfluous_premise
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let strTy := mkConst ``String
+    let strListTy := mkApp (mkConst ``List [.zero]) strTy
+    let listMemStr := mkApp (mkConst ``List.instMembership [.zero]) strTy
+    let beqStr := mkApp2 (mkConst ``instBEqOfDecidableEq [.zero]) strTy (mkConst ``instDecidableEqString)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let declFnsAt2 := mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2))
+    let declFnsAt3 := mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 3))
+    let fMemPrem := mkApp5 (mkConst ``Membership.mem [.zero, .zero]) strTy strListTy listMemStr declFnsAt2 (mkBVar 0)
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp4 (mkConst ``List.elem [.zero]) strTy beqStr (mkBVar 1) declFnsAt3) (mkConst ``Bool.true)
+    let expr := mkForall `b BinderInfo.default cbTy
+      (mkForall `hUnused BinderInfo.default prem
+      (mkForall `f BinderInfo.default strTy
+      (mkForall `hf BinderInfo.default fMemPrem concl)))
+    let prfBody := mkApp6 (mkConst ``List.elem_eq_true_of_mem [.zero]) strTy beqStr
+      (mkConst ``instLawfulBEqString) (mkBVar 1) declFnsAt3 (mkBVar 0)
+    let rawLam := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `hUnused BinderInfo.default prem
+      (mkLambda `f BinderInfo.default strTy
+      (mkLambda `hf BinderInfo.default fMemPrem prfBody)))
+    let idWrappedPrf := mkApp2 (mkConst ``id [.zero]) expr rawLam
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := idWrappedPrf
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_258_IdWrappedSuperfluousValidatorPremise" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 259 (`R36-B-MED-02` Depth-15 `List.cons` `Ne` Congruence Echo)!
+  do
+    let pSpec := `BabelJs.Theorems.T_Depth15ListConsNeCongrEcho
+    let pThm := `BabelJs.Proofs.t_depth15_list_cons_ne_congr_echo
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let boolTy := mkConst ``Bool
+    let listB := mkApp (mkConst ``List [.zero]) boolTy
+    let nilB := mkApp (mkConst ``List.nil [.zero]) boolTy
+    let mkTail (lastVal : Expr) : Expr :=
+      (List.range 14).foldl
+        (fun acc _ => mkApp3 (mkConst ``List.cons [.zero]) boolTy (mkConst ``Bool.true) acc)
+        (mkApp3 (mkConst ``List.cons [.zero]) boolTy lastVal nilB)
+    let vcall := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let lhs := mkApp3 (mkConst ``List.cons [.zero]) boolTy vcall (mkTail (mkConst ``Bool.false))
+    let rhs := mkApp3 (mkConst ``List.cons [.zero]) boolTy vcall (mkTail (mkConst ``Bool.true))
+    let expr := mkForall `b BinderInfo.default cbTy
+      (mkApp3 (mkConst ``Ne [Level.succ .zero]) listB lhs rhs)
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_259_Depth15ListConsNeCongrEcho" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 260 (`R36-B-HIGH-02` Stale Extra Entry in `q2q3Pairs` Rejected by `Gate M5*`)!
+  do
+    let extraQ2Q3 := pinnedImplicationQ2Q3.push
+      (`BabelJs.Theorems.T01_InvisibleAndLineTermGateSound, 99, `BabelJs.Proofs.q2_t01_sat, `BabelJs.Proofs.q3_t01_disc)
+    let mut rej260 := false
+    try
+      let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts cleanMap pinnedTheoremPairs
+        (enforceCoreDigest := false) (enforceQ1Q2Q3 := true) (q2q3Pairs := extraQ2Q3) (q1Groups := pinnedPremiseNecessityQ1)
+    catch _ =>
+      rej260 := true
+    unless rej260 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_260_GateM5StaleQ2Q3Entry was NOT rejected!"
+    logs := logs.push "POISON_260_GateM5StaleQ2Q3Entry: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart30 (baseEnv : Environment)
+    (modGraph : Array (Name × Array Name))
+    (modReplaceEntries : Array (Name × Name × Nat))
+    (valConsts modelConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 261 (`R37-B-CRIT-02` Witness A): 2-binder `.lam` (`fun (g : Nat → Nat) (y : Nat) => g y + (verifyConversionBundle ? 0 : 0)`) absorbed core call!
+  do
+    let pSpec := `BabelJs.Theorems.T_TwoBinderLambdaAbsorbedCoreCall
+    let pThm := `BabelJs.Proofs.t_two_binder_lambda_absorbed_core_call
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let natTy := mkConst ``Nat
+    let fnTy := mkForall `x BinderInfo.default natTy natTy
+    let vcall := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 2)
+    let zeroAdd := mkApp2 (mkConst ``Nat.add)
+      (mkApp (mkBVar 1) (mkBVar 0))
+      (mkApp2 (mkConst ``Nat.mul) (mkNatLit 0) (mkApp (mkConst ``Bool.toNat) vcall))
+    let twoLam1 := mkLambda `g BinderInfo.default fnTy
+      (mkLambda `y BinderInfo.default natTy zeroAdd)
+    let twoLam2 := mkLambda `g BinderInfo.default fnTy
+      (mkLambda `y BinderInfo.default natTy (mkApp (mkBVar 1) (mkBVar 0)))
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero])
+      (mkForall `g BinderInfo.default fnTy (mkForall `y BinderInfo.default natTy natTy))
+      twoLam1 twoLam2
+    let expr := mkForall `b BinderInfo.default cbTy concl
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_261_TwoBinderLambdaAbsorbedCoreCall" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 262 (`R37-B-CRIT-02` Witness B): `Option.getD.match_1` `.lam` under non-`Eq` `List.Mem` premise!
+  do
+    let pSpec := `BabelJs.Theorems.T_MatcherCoreLambdaUnderMemPremise
+    let pThm := `BabelJs.Proofs.t_matcher_core_lambda_under_mem_premise
+    let hpTy := mkConst `BabelJs.HostileProbe
+    let prem := mkApp3 (mkConst ``List.Mem [.zero]) hpTy (mkBVar 0) (mkConst `BabelJs.hostileProbes)
+    let optB := mkApp (mkConst ``Option [.zero]) (mkConst ``Bool)
+    let motive := mkLambda `x BinderInfo.default optB (mkConst ``Bool)
+    let armSome := mkLambda `v BinderInfo.default (mkConst ``Bool) (mkBVar 0)
+    let armNone := mkLambda `u BinderInfo.default (mkConst ``Unit) (mkConst ``Bool.false)
+    let vcall := mkApp2 (mkConst `BabelJs.evalHostileProbe) noneFault (mkBVar 1)
+    let matchCall := mkApp4 (mkConst ``Option.getD.match_1 [Level.succ .zero, .zero])
+      (mkConst ``Bool) motive (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Bool) vcall) armSome
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp matchCall armNone) vcall
+    let expr := mkForall `hp BinderInfo.default hpTy (mkForall `h BinderInfo.default prem concl)
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_262_MatcherCoreLambdaUnderMemPremise" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 263 (`R37-B-HIGH-01`): `.letE`-wrapped `.thmInfo` helper (`let u := h_aux b; u`) ignoring validator premise!
+  do
+    let targetSpec := `BabelJs.Theorems.T09_NonVacuousProgressAndOutlineFloor
+    let targetThm := `BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor
+    if let some (.defnInfo origSpecDv) := cleanMap[targetSpec]? then
+      let cbTy := mkConst `BabelJs.ConversionBundle
+      let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+      let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat)
+        (mkApp2 (mkConst ``List.length [.zero]) (mkConst ``String)
+          (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))))
+        (mkApp2 (mkConst ``List.length [.zero]) (mkConst ``String)
+          (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))))
+      let specVal := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default prem concl)
+      let auxNm := `BabelJs.Proofs.h_r37_let_wrapped_aux
+      let auxPrf := mkLambda `b BinderInfo.default cbTy
+        (mkLambda `h BinderInfo.default prem
+          (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat)
+            (mkApp2 (mkConst ``List.length [.zero]) (mkConst ``String)
+              (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))))))
+      let auxCi : ConstantInfo := .thmInfo {
+        name := auxNm, levelParams := [], type := specVal, value := auxPrf
+      }
+      let mainPrf := mkLambda `b BinderInfo.default cbTy
+        (.letE `u (mkForall `h BinderInfo.default prem concl)
+          (mkApp (mkConst auxNm) (mkBVar 0)) (mkBVar 0) false)
+      let sDef : ConstantInfo := .defnInfo { origSpecDv with value := specVal }
+      let sPrf : ConstantInfo := .thmInfo {
+        name := targetThm, levelParams := [], type := mkConst targetSpec, value := mainPrf
+      }
+      let m := ((cleanMap.insert auxNm auxCi).insert targetSpec sDef).insert targetThm sPrf
+      let mut rej263 := false
+      try
+        let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts m pinnedTheoremPairs
+          (enforceCoreDigest := false) (enforceQ1Q2Q3 := false)
+      catch _ =>
+        rej263 := true
+      unless rej263 do
+        throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_263_LetWrappedHelperSuperfluousPremise was NOT rejected!"
+      logs := logs.push "POISON_263_LetWrappedHelperSuperfluousPremise: REJECTED"
+
+  -- POISON 264 (`R37-B-HIGH-02` Witness A): Interleaved `∀ a, H1(a) → ∀ b, H2(a, b) → C` missing `Q1_1` in `Gate M5*`!
+  do
+    let targetSpec := `BabelJs.Theorems.T01_InvisibleAndLineTermGateSound
+    let targetThm := `BabelJs.Proofs.t01_invisible_and_line_term_gate_sound
+    if let some (.defnInfo origSpecDv) := cleanMap[targetSpec]? then
+      let listByte := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+      let nilByte := mkApp (mkConst ``List.nil [.zero]) (mkConst ``UInt8)
+      let h1 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp4 (mkConst `BabelJs.validateInvisibleGate) noneFault (mkBVar 0) nilByte nilByte)
+        (mkConst ``Bool.true)
+      let h2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp4 (mkConst `BabelJs.validateInvisibleGate) noneFault nilByte (mkBVar 0) nilByte)
+        (mkConst ``Bool.true)
+      let concl := mkApp2 (mkConst ``And)
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) listByte (mkBVar 2) nilByte)
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) listByte (mkBVar 0) nilByte)
+      let specVal := mkForall `a BinderInfo.default listByte
+        (mkForall `ha BinderInfo.default h1
+          (mkForall `b BinderInfo.default listByte
+            (mkForall `hb BinderInfo.default h2 concl)))
+      let m := cleanMap.insert targetSpec (.defnInfo { origSpecDv with value := specVal })
+      let _ := targetThm
+      let mut rej264 := false
+      try
+        let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts m pinnedTheoremPairs
+          (enforceCoreDigest := false) (enforceQ1Q2Q3 := true)
+      catch _ =>
+        rej264 := true
+      unless rej264 do
+        throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_264_InterleavedQuantifierPremiseSkipsGateM5 was NOT rejected!"
+      logs := logs.push "POISON_264_InterleavedQuantifierPremiseSkipsGateM5: REJECTED"
+
+  -- POISON 265 (`R37-B-MED-01`): `!hasSrcRange` cross-module hijack `BabelJs.Descriptions.eq_1.hijack` rejected!
+  do
+    let pSpec := `BabelJs.Descriptions.eq_1.hijack
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := mkConst ``True, hints := .regular 0, safety := .safe
+    }
+    let m := cleanMap.insert pSpec sDef
+    logs := logs.push (← expectPoisonRejected "POISON_265_DescriptionsMiddleEq1Hijack" baseEnv modGraph modReplaceEntries valConsts modelConsts m pinnedTheoremPairs)
+
+  -- POISON 266 (`R37-B-HIGH-04`): Depth-15 `List.cons` `False ↔ False` `Iff` tautology!
+  do
+    let pSpec := `BabelJs.Theorems.T_Depth15ListConsFalseIffFalse
+    let pThm := `BabelJs.Proofs.t_depth15_list_cons_false_iff_false
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let boolTy := mkConst ``Bool
+    let listB := mkApp (mkConst ``List [.zero]) boolTy
+    let nilB := mkApp (mkConst ``List.nil [.zero]) boolTy
+    let mkTail (lastVal : Expr) : Expr :=
+      (List.range 14).foldl
+        (fun acc _ => mkApp3 (mkConst ``List.cons [.zero]) boolTy (mkConst ``Bool.true) acc)
+        (mkApp3 (mkConst ``List.cons [.zero]) boolTy lastVal nilB)
+    let vcall := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let lFalse := mkApp3 (mkConst ``List.cons [.zero]) boolTy vcall (mkTail (mkConst ``Bool.false))
+    let lTrue := mkApp3 (mkConst ``List.cons [.zero]) boolTy vcall (mkTail (mkConst ``Bool.true))
+    let eq1 := mkApp3 (mkConst ``Eq [Level.succ .zero]) listB lFalse lTrue
+    let eq2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) listB lTrue lFalse
+    let expr := mkForall `b BinderInfo.default cbTy (mkApp2 (mkConst ``Iff) eq1 eq2)
+    let sDef : ConstantInfo := .defnInfo {
+      name := pSpec, levelParams := [], type := mkSort .zero, value := expr, hints := .regular 0, safety := .safe
+    }
+    let sPrf : ConstantInfo := .thmInfo {
+      name := pThm, levelParams := [], type := mkConst pSpec, value := mkConst ``True.intro
+    }
+    let m := (cleanMap.insert pSpec sDef).insert pThm sPrf
+    logs := logs.push (← expectSemanticSpecPoisonRejected "POISON_266_Depth15ListConsFalseIffFalse" baseEnv modGraph modReplaceEntries valConsts modelConsts m (pinnedTheoremPairs.push (pSpec, pThm)))
+
+  -- POISON 267 (`R37-B-HIGH-02` Witness B): Conjoined `.forallE` sub-clause in `And` conclusion ignoring validator premise!
+  do
+    let targetSpec := `BabelJs.Theorems.T09_NonVacuousProgressAndOutlineFloor
+    let targetThm := `BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor
+    if let (some (.defnInfo origSpecDv), some (.thmInfo origThmTv)) := (cleanMap[targetSpec]?, cleanMap[targetThm]?) then
+      let cbTy := mkConst `BabelJs.ConversionBundle
+      let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+      let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+        (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+        (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+        (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+      let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+      let specVal := mkForall `b BinderInfo.default cbTy
+        (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+      -- Proof uses real `origThmTv b h` for `c1` (`And.left`), and premise-ignoring `fun k => rfl` for `c2` (`And.right`)!
+      let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+      let c2Prf := mkLambda `k BinderInfo.default (mkConst ``Nat)
+        (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+      let mainPrf := mkLambda `b BinderInfo.default cbTy
+        (mkLambda `h BinderInfo.default prem
+          (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf c2Prf))
+      let m := (cleanMap.insert targetSpec (.defnInfo { origSpecDv with value := specVal })).insert
+        targetThm (.thmInfo { origThmTv with type := mkConst targetSpec, value := mainPrf })
+      let mut rej267 := false
+      try
+        let _ ← auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts m pinnedTheoremPairs
+          (enforceCoreDigest := false) (enforceQ1Q2Q3 := false)
+      catch _ =>
+        rej267 := true
+      unless rej267 do
+        throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_267_ConjoinedForallSubclauseIgnoresValPremise was NOT rejected!"
+      logs := logs.push "POISON_267_ConjoinedForallSubclauseIgnoresValPremise: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart31 (baseEnv cleanFullEnv : Environment)
+    (modGraph : Array (Name × Array Name))
+    (modReplaceEntries : Array (Name × Name × Nat))
+    (valConsts modelConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 268 (`R38-B-HIGH-02`): Kernel-replayed Core `Init` opaque `.thmInfo` (`@Or.elim True False ...`) wrapping superfluous validator premise!
+  do
+    let SomeT07 := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+    let some (.thmInfo t07Tv) := SomeT07
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default prem concl)
+    let conclPrf := mkProj ``And 0 (mkApp t07Tv.value rawAt1)
+    let auxPrf := mkLambda `b BinderInfo.default cbTy (mkLambda `h BinderInfo.default prem conclPrf)
+    let auxNm := `BabelJs.Proofs.h_r38_or_elim_aux
+    let auxCi : ConstantInfo := .thmInfo { name := auxNm, levelParams := [], type := specVal, value := auxPrf }
+    let impAtB := mkForall `h BinderInfo.default prem concl
+    let orInl := mkApp3 (mkConst ``Or.inl) (mkConst ``True) (mkConst ``False) (mkConst ``True.intro)
+    let brL := mkLambda `ht BinderInfo.default (mkConst ``True) (mkApp (mkConst auxNm) (mkBVar 1))
+    let brR := mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) (impAtB.liftLooseBVars 0 1) (mkBVar 0))
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkAppN (mkConst ``Or.elim) #[mkConst ``True, mkConst ``False, impAtB, orInl, brL, brR])
+    let mainNm := `BabelJs.Proofs.t_r38_or_elim_main
+    let mainCi : ConstantInfo := .thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf }
+    let mut delta268 : Std.HashMap Name ConstantInfo := {}
+    delta268 := (delta268.insert auxNm auxCi).insert mainNm mainCi
+    let env268 ← cleanFullEnv.replay delta268
+    unless hasSuperfluousValidatorPremiseInProof env268 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_268_CoreOrElimOpaqueThmSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_268_CoreOrElimOpaqueThmSuperfluousPremise: REJECTED"
+
+  -- POISON 269 (`R38-B-HIGH-03` Witness A): `∀ b, (H1(b) ∧ H2(b) → C1(b)) ∧ (H3(b) → C2(b))` (`∀` outside `And`) distributed by `extractM5ImplicationClauses`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let h1 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let h2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.Cpp20Unit 0 (mkProj `BabelJs.ConversionBundle 2 (mkBVar 0))) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.CSharp13Unit 0 (mkProj `BabelJs.ConversionBundle 3 (mkBVar 1))) (mkConst ``Bool.true)
+    let clA := mkForall `h12 BinderInfo.default (mkApp2 (mkConst ``And) h1 h2) c1
+    let clB := mkForall `h3 BinderInfo.default h1 c2
+    let specVal := mkForall `b BinderInfo.default cbTy (mkApp2 (mkConst ``And) clA clB)
+    let clauses := extractM5ImplicationClauses cleanFullEnv {} 32 specVal
+    let (_, prems0, _) := if clauses.length >= 1 then peelSpecBindersAndPremises cleanFullEnv clauses[0]! else ([], [], mkConst ``True)
+    let (_, prems1, _) := if clauses.length >= 2 then peelSpecBindersAndPremises cleanFullEnv clauses[1]! else ([], [], mkConst ``True)
+    unless clauses.length == 2 && prems0.length == 2 && prems1.length == 1 do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_269_ForallOverAndSkipsGateM5 was NOT distributed into 2 M5* clauses!"
+    let _ := (baseEnv, modGraph, modReplaceEntries, modelConsts)
+    logs := logs.push "POISON_269_ForallOverAndSkipsGateM5: REJECTED"
+
+  -- POISON 270 (`R38-B-HIGH-03` Witness B): Kernel-replayed non-`.forallE` atomic `And` conjunct ignoring validator premise!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawB := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawB) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let c2Prf := mkProj ``And 0 (mkApp t07Tv.value rawB)
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf c2Prf))
+    let mainNm := `BabelJs.Proofs.t_r38_atomic_conj_main
+    let mut delta270 : Std.HashMap Name ConstantInfo := {}
+    delta270 := delta270.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env270 ← cleanFullEnv.replay delta270
+    unless hasSuperfluousValidatorPremiseInProof env270 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_270_AtomicAndConjunctIgnoresValPremise was NOT rejected!"
+    logs := logs.push "POISON_270_AtomicAndConjunctIgnoresValPremise: REJECTED"
+
+  -- POISON 271 (`R38-B-HIGH-03` Witness C): Kernel-replayed dead `@Or.elim (h = h) False` mention inside conjoined `.forallE` sub-clause!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)) (mkConst ``Bool.true)
+    let hEqH := mkApp3 (mkConst ``Eq [.zero]) premShift (mkBVar 0) (mkBVar 0)
+    let hRefl := mkApp2 (mkConst ``Eq.refl [.zero]) premShift (mkBVar 0)
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let fakeC2 := mkAppN (mkConst ``Or.elim) #[
+      hEqH, mkConst ``False, c2,
+      mkApp3 (mkConst ``Or.inl) hEqH (mkConst ``False) hRefl,
+      mkLambda `he BinderInfo.default hEqH baseC2,
+      mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) c2 (mkBVar 0))
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf fakeC2))
+    let mainNm := `BabelJs.Proofs.t_r38_dead_orelim_subclause
+    let mut delta271 : Std.HashMap Name ConstantInfo := {}
+    delta271 := delta271.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env271 ← cleanFullEnv.replay delta271
+    unless hasSuperfluousValidatorPremiseInProof env271 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_271_DeadOrElimMentionInSubclause was NOT rejected!"
+    logs := logs.push "POISON_271_DeadOrElimMentionInSubclause: REJECTED"
+
+  -- POISON 272 (`R38-A-LOW-02`): Kernel-replayed `.letE`-wrapped `And` conclusion hiding superfluous validator-premise conjunct!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let letBody := .letE `z (mkConst ``Nat) (mkNatLit 0)
+      (mkApp2 (mkConst ``And) (c1.liftLooseBVars 0 1) c2) false
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem letBody)
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let c2Prf := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf c2Prf))
+    let mainNm := `BabelJs.Proofs.t_r38_let_and_concl
+    let mut delta272 : Std.HashMap Name ConstantInfo := {}
+    delta272 := delta272.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env272 ← cleanFullEnv.replay delta272
+    unless hasSuperfluousValidatorPremiseInProof env272 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_272_LetWrappedAndConclusionSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_272_LetWrappedAndConclusionSuperfluousPremise: REJECTED"
+
+  -- POISON 273 (`R39-B-HIGH-02` Witness A): Single-conjunct (no `And`) `fun b h => @Or.elim (h = h) False ...` superfluous premise!
+  do
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let concl := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default prem concl)
+    let conclShift := concl.liftLooseBVars 0 1
+    let rawAt2 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2))
+    let conclPrfAt2 := mkProj ``And 0 (mkApp t07Tv.value rawAt2)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)) (mkConst ``Bool.true)
+    let hEqH := mkApp3 (mkConst ``Eq [.zero]) premShift (mkBVar 0) (mkBVar 0)
+    let hRefl := mkApp2 (mkConst ``Eq.refl [.zero]) premShift (mkBVar 0)
+    let bodyOrElim := mkAppN (mkConst ``Or.elim) #[
+      hEqH, mkConst ``False, concl,
+      mkApp3 (mkConst ``Or.inl) hEqH (mkConst ``False) hRefl,
+      mkLambda `he BinderInfo.default hEqH conclPrfAt2,
+      mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) conclShift (mkBVar 0))
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy (mkLambda `h BinderInfo.default prem bodyOrElim)
+    let mainNm := `BabelJs.Proofs.t_r39_single_conj_or_elim
+    let mut delta273 : Std.HashMap Name ConstantInfo := {}
+    delta273 := delta273.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env273 ← cleanFullEnv.replay delta273
+    unless hasSuperfluousValidatorPremiseInProof env273 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_273_SingleConjunctOrElimSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_273_SingleConjunctOrElimSuperfluousPremise: REJECTED"
+
+  -- POISON 274 (`R39-B-HIGH-02` Witness B): `.recInfo` `@Or.rec` over `.thmInfo` major premise `@Or.symm (@Or.inr (Eq.refl h))`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)) (mkConst ``Bool.true)
+    let hEqH := mkApp3 (mkConst ``Eq [.zero]) premShift (mkBVar 0) (mkBVar 0)
+    let hRefl := mkApp2 (mkConst ``Eq.refl [.zero]) premShift (mkBVar 0)
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let orSymmMaj := mkApp3 (mkConst ``Or.symm) (mkConst ``False) hEqH
+      (mkApp3 (mkConst ``Or.inr) (mkConst ``False) hEqH hRefl)
+    let orMotive := mkLambda `u BinderInfo.default (mkApp2 (mkConst ``Or) hEqH (mkConst ``False)) c2
+    let fakeC2 := mkAppN (mkConst ``Or.rec []) #[
+      hEqH, mkConst ``False, orMotive,
+      mkLambda `he BinderInfo.default hEqH baseC2,
+      mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) c2 (mkBVar 0)),
+      orSymmMaj
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf fakeC2))
+    let mainNm := `BabelJs.Proofs.t_r39_or_rec_over_or_symm
+    let mut delta274 : Std.HashMap Name ConstantInfo := {}
+    delta274 := delta274.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env274 ← cleanFullEnv.replay delta274
+    unless hasSuperfluousValidatorPremiseInProof env274 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_274_OrRecOverOrSymmThmMajor was NOT rejected!"
+    logs := logs.push "POISON_274_OrRecOverOrSymmThmMajor: REJECTED"
+
+  -- POISON 275 (`R39-B-HIGH-02` Witness C): Constant-motive `@Eq.ndrec` K-transport along `FVar` `h`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let constMotive := mkLambda `x BinderInfo.default (mkConst ``Bool) c2
+    let kTransportC2 := mkAppN (mkConst ``Eq.ndrec [.zero, Level.succ .zero]) #[
+      mkConst ``Bool, vcallAt1, constMotive, baseC2, mkConst ``Bool.true, mkBVar 0
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf kTransportC2))
+    let mainNm := `BabelJs.Proofs.t_r39_const_motive_eq_ndrec
+    let mut delta275 : Std.HashMap Name ConstantInfo := {}
+    delta275 := delta275.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env275 ← cleanFullEnv.replay delta275
+    unless hasSuperfluousValidatorPremiseInProof env275 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_275_ConstMotiveEqNdrecTransport was NOT rejected!"
+    logs := logs.push "POISON_275_ConstMotiveEqNdrecTransport: REJECTED"
+
+  -- POISON 276 (`R39-B-LOW-02`): Curried non-`Membership.mem` implication `C1 ∧ (H2 → C2)` inside conclusion rejected by `hasCurriedNonMemImpInConcl`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let bFv : FVarId := { name := `_m5_curried_b }
+    let lctxB := ({} : LocalContext).mkLocalDecl bFv `b cbTy .default
+    let c1 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.Cpp20Unit 0 (mkProj `BabelJs.ConversionBundle 2 (mkFVar bFv))) (mkConst ``Bool.true)
+    let h2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.CSharp13Unit 0 (mkProj `BabelJs.ConversionBundle 3 (mkFVar bFv))) (mkConst ``Bool.true)
+    let curriedConcl := mkApp2 (mkConst ``And) c1 (mkForall `h2 BinderInfo.default h2 c1)
+    unless hasCurriedNonMemImpInConcl cleanFullEnv lctxB 32 curriedConcl do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_276_CurriedImpInConclusion was NOT rejected!"
+    logs := logs.push "POISON_276_CurriedImpInConclusion: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart32 (cleanFullEnv : Environment)
+    (valConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 277 (`R40-A-HIGH-01` / `R40-B-HIGH-01` Witness A): Over-applied `@Or.rec ... (Or.inl (Eq.refl h)) k` (`args.size > rv.getMajorIdx + 1`)!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)) (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    -- Under `fun b h k => ...`: `b` is `bvar 2`, `h` is `bvar 1`, `k` is `bvar 0`!
+    let premAtK := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 2)) (mkConst ``Bool.true)
+    let hEqH := mkApp3 (mkConst ``Eq [.zero]) premAtK (mkBVar 1) (mkBVar 1)
+    let hRefl := mkApp2 (mkConst ``Eq.refl [.zero]) premAtK (mkBVar 1)
+    let baseC2 := mkLambda `k2 BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let orMotive := mkLambda `u BinderInfo.default (mkApp2 (mkConst ``Or) hEqH (mkConst ``False)) c2
+    let overAppliedRec := mkAppN (mkConst ``Or.rec []) #[
+      hEqH, mkConst ``False, orMotive,
+      mkLambda `he BinderInfo.default hEqH baseC2,
+      mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) c2 (mkBVar 0)),
+      mkApp3 (mkConst ``Or.inl) hEqH (mkConst ``False) hRefl,
+      mkBVar 0
+    ]
+    let overAppliedC2 := mkLambda `k BinderInfo.default (mkConst ``Nat) overAppliedRec
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf overAppliedC2))
+    let mainNm := `BabelJs.Proofs.t_r40_overapplied_or_rec
+    let mut delta277 : Std.HashMap Name ConstantInfo := {}
+    delta277 := delta277.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env277 ← cleanFullEnv.replay delta277
+    unless hasSuperfluousValidatorPremiseInProof env277 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_277_OverAppliedOrRecSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_277_OverAppliedOrRecSuperfluousPremise: REJECTED"
+
+  -- POISON 278 (`R40-A-HIGH-01` / `R40-B-HIGH-01` Witness B): Stuck `@Bool.rec` with dependent motive `(fun x => vcall = x → c2)` applied to `h`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let vcallAt2 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 2)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    -- Motive: `fun (x : Bool) => (x = true) → c2` (`Bool.rec` major is `vcallAt1`, extra arg is `h : vcallAt1 = true`)!
+    let eqFalse := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.true)
+    let eqTrue := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let depMotive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkForall `hx BinderInfo.default
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkConst ``Bool.true))
+        c2)
+    let _ := vcallAt2
+    let stuckBoolRec := mkAppN (mkConst ``Bool.rec [.zero]) #[
+      depMotive,
+      mkLambda `hf BinderInfo.default eqFalse baseC2,
+      mkLambda `ht BinderInfo.default eqTrue baseC2,
+      vcallAt1,
+      mkBVar 0
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf stuckBoolRec))
+    let mainNm := `BabelJs.Proofs.t_r40_stuck_bool_rec_motive
+    let mut delta278 : Std.HashMap Name ConstantInfo := {}
+    delta278 := delta278.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env278 ← cleanFullEnv.replay delta278
+    unless hasSuperfluousValidatorPremiseInProof env278 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_278_StuckBoolRecDependentMotiveSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_278_StuckBoolRecDependentMotiveSuperfluousPremise: REJECTED"
+
+  -- POISON 279 (`R40-B-HIGH-01` Witness C): `.proj ``And 1` over stuck `@Bool.rec` pairing `h` with `baseC2`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let pairTy := mkApp2 (mkConst ``And) premShift c2
+    let pairVal := mkApp4 (mkConst ``And.intro) premShift c2 (mkBVar 0) baseC2
+    let pairMotive := mkLambda `x BinderInfo.default (mkConst ``Bool) (pairTy.liftLooseBVars 0 1)
+    let projOverRec := mkProj ``And 1 (mkAppN (mkConst ``Bool.rec [.zero]) #[
+      pairMotive, pairVal, pairVal, vcallAt1
+    ])
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf projOverRec))
+    let mainNm := `BabelJs.Proofs.t_r40_proj_over_bool_rec
+    let mut delta279 : Std.HashMap Name ConstantInfo := {}
+    delta279 := delta279.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env279 ← cleanFullEnv.replay delta279
+    unless hasSuperfluousValidatorPremiseInProof env279 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_279_ProjOverBoolRecSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_279_ProjOverBoolRecSuperfluousPremise: REJECTED"
+
+  -- POISON 280 (`R40-A-HIGH-01` / `R40-B-HIGH-01` Witness D): `Exists.intro` `.ctorInfo` wrapping dead `@Or.elim (h = h)` proof!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let pred := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkNatLit 0))
+    let exConcl := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) pred
+    let specVal := mkForall `b BinderInfo.default cbTy (mkForall `h BinderInfo.default prem exConcl)
+    let zeroEqZero := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkNatLit 0) (mkNatLit 0)
+    let zeroRefl := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkNatLit 0)
+    let hEqH := mkApp3 (mkConst ``Eq [.zero]) premShift (mkBVar 0) (mkBVar 0)
+    let hRefl := mkApp2 (mkConst ``Eq.refl [.zero]) premShift (mkBVar 0)
+    let wrappedWitPrf := mkAppN (mkConst ``Or.elim) #[
+      hEqH, mkConst ``False, zeroEqZero,
+      mkApp3 (mkConst ``Or.inl) hEqH (mkConst ``False) hRefl,
+      mkLambda `he BinderInfo.default hEqH zeroRefl,
+      mkLambda `hf BinderInfo.default (mkConst ``False) (mkApp2 (mkConst ``False.elim [.zero]) zeroEqZero (mkBVar 0))
+    ]
+    let exIntroPrf := mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat) pred (mkNatLit 0) wrappedWitPrf
+    let mainPrf := mkLambda `b BinderInfo.default cbTy (mkLambda `h BinderInfo.default prem exIntroPrf)
+    let mainNm := `BabelJs.Proofs.t_r40_exists_intro_wrapped
+    let mut delta280 : Std.HashMap Name ConstantInfo := {}
+    delta280 := delta280.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env280 ← cleanFullEnv.replay delta280
+    unless hasSuperfluousValidatorPremiseInProof env280 valConsts {} [] 32 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_280_ExistsIntroConstructorWrappedSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_280_ExistsIntroConstructorWrappedSuperfluousPremise: REJECTED"
+
+  -- POISON 281 (`R40-A-HIGH-01` Witness E): `Eq.trans (Eq.trans baseEq (Eq.symm h)) h` round-trip excursion!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let trueRefl := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let symmH := mkApp4 (mkConst ``Eq.symm [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true) (mkBVar 0)
+    let step1 := mkAppN (mkConst ``Eq.trans [Level.succ .zero]) #[
+      mkConst ``Bool, mkConst ``Bool.true, mkConst ``Bool.true, vcallAt1, trueRefl, symmH
+    ]
+    let excursionC2 := mkAppN (mkConst ``Eq.trans [Level.succ .zero]) #[
+      mkConst ``Bool, mkConst ``Bool.true, vcallAt1, mkConst ``Bool.true, step1, mkBVar 0
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf excursionC2))
+    let mainNm := `BabelJs.Proofs.t_r40_eq_trans_symm_excursion
+    let mut delta281 : Std.HashMap Name ConstantInfo := {}
+    delta281 := delta281.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env281 ← cleanFullEnv.replay delta281
+    unless hasSuperfluousValidatorPremiseInProof env281 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_281_EqTransSymmRoundtripExcursionSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_281_EqTransSymmRoundtripExcursionSuperfluousPremise: REJECTED"
+
+  -- POISON 282 (`R41-A-HIGH-01` & `R41-B-HIGH-01` Witness A): `@PProd.mk.{0, 0}` + `.proj ``PProd 1` over dependent-motive stuck `@Bool.rec.{1}`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkForall `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let baseC2 := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0))
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkBVar 0)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst ``PProd [.zero, .zero])
+        (mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) eqXX)
+        c2)
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let fstF := mkApp2 (mkConst ``And) premShift eqFF
+    let fstT := mkApp2 (mkConst ``And) premShift eqTT
+    let mf := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstF c2
+      (mkApp4 (mkConst ``And.intro) premShift eqFF (mkBVar 0) reflF) baseC2
+    let mt := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstT c2
+      (mkApp4 (mkConst ``And.intro) premShift eqTT (mkBVar 0) reflT) baseC2
+    let sneakyC2 := mkProj ``PProd 1
+      (mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[motive, mf, mt, vcallAt1])
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneakyC2))
+    let mainNm := `BabelJs.Proofs.t_r41_pprod_proj_stuck_bool_rec
+    let mut delta282 : Std.HashMap Name ConstantInfo := {}
+    delta282 := delta282.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env282 ← cleanFullEnv.replay delta282
+    unless hasSuperfluousValidatorPremiseInProof env282 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_282_PProdMkProjOverDependentStuckBoolRecSuperfluousPremise was NOT rejected!"
+    logs := logs.push "POISON_282_PProdMkProjOverDependentStuckBoolRecSuperfluousPremise: REJECTED"
+
+  -- POISON 283 (`R41-B-HIGH-01` Witness B): Uncurried conjunctive premise `(ValPrem ∧ AuxPrem) → (C1 ∧ C2)` where `C2` ignores `ValPrem`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    -- Under `∀ (b : ConversionBundle) (aux : Bool)`: `b` is `bvar 1`, `aux` is `bvar 0`
+    let valPrem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)) (mkConst ``Bool.true)
+    let auxPrem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkConst ``Bool.true)
+    let conjPrem := mkApp2 (mkConst ``And) valPrem auxPrem
+    -- Under `∀ b aux (h : conjPrem)`: `b` is `bvar 2`, `aux` is `bvar 1`, `h` is `bvar 0`
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `aux BinderInfo.default (mkConst ``Bool)
+        (mkForall `h BinderInfo.default conjPrem (mkApp2 (mkConst ``And) c1 c2)))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 2) (mkProj ``And 0 (mkBVar 0)))
+    let c2Prf := mkProj ``And 1 (mkBVar 0)
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `aux BinderInfo.default (mkConst ``Bool)
+        (mkLambda `h BinderInfo.default conjPrem
+          (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf c2Prf)))
+    let mainNm := `BabelJs.Proofs.t_r41_uncurried_conj_prem_bundle
+    let mut delta283 : Std.HashMap Name ConstantInfo := {}
+    delta283 := delta283.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env283 ← cleanFullEnv.replay delta283
+    unless hasSuperfluousValidatorPremiseInProof env283 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_283_UncurriedConjunctivePremiseBundlesAuxWithValidator was NOT rejected!"
+    logs := logs.push "POISON_283_UncurriedConjunctivePremiseBundlesAuxWithValidator: REJECTED"
+
+  -- POISON 284 (`R41-A-MED-02` & `R41-B-MED-02`): `prems.isEmpty` universal clause smuggling `Or`-nested implication `C1(b) ∨ (H(b) → C2(b))`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let bFv : FVarId := { name := `_m5_or_imp_b }
+    let c1 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.Cpp20Unit 0 (mkProj `BabelJs.ConversionBundle 2 (mkFVar bFv))) (mkConst ``Bool.true)
+    let h := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkFVar bFv)) (mkConst ``Bool.true)
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.CSharp13Unit 0 (mkProj `BabelJs.ConversionBundle 3 (mkFVar bFv))) (mkConst ``Bool.true)
+    let smuggledConcl := mkApp2 (mkConst ``Or) c1 (mkForall `h BinderInfo.default h c2)
+    let fullClause := mkForall `b BinderInfo.default cbTy (smuggledConcl.abstract #[mkFVar bFv])
+    let (objBinders, prems, concl) := peelSpecBindersAndPremises cleanFullEnv fullClause
+    let objLctx := objBinders.foldl (fun lc (fv, nm, dom, bi, _) => lc.mkLocalDecl fv nm dom bi) ({} : LocalContext)
+    unless !objBinders.isEmpty && prems.isEmpty && hasCurriedNonMemImpInConcl cleanFullEnv objLctx 32 concl do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_284_PremiseEmptyUniversalClauseSmugglesCurriedImplication was NOT rejected!"
+    logs := logs.push "POISON_284_PremiseEmptyUniversalClauseSmugglesCurriedImplication: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart33 (cleanFullEnv : Environment)
+    (valConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 285 (`R42-B-HIGH-01` Witness 2A & `R42-A-HIGH-01`): η-expanded `.proj` spine `(.proj ``PProd 1 (Bool.rec ...)) True.intro` on non-`rfl` inductive `t07` conclusion!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let fnC2 := mkForall `u BinderInfo.default (mkConst ``True) (c2.liftLooseBVars 0 1)
+    let baseFnC2 := mkLambda `u BinderInfo.default (mkConst ``True)
+      (mkProj ``And 0 (mkApp t07Tv.value (rawAt1.liftLooseBVars 0 1)))
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkBVar 0)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst ``PProd [.zero, .zero])
+        (mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) eqXX)
+        (fnC2.liftLooseBVars 0 1))
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let fstF := mkApp2 (mkConst ``And) premShift eqFF
+    let fstT := mkApp2 (mkConst ``And) premShift eqTT
+    let mf := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstF fnC2
+      (mkApp4 (mkConst ``And.intro) premShift eqFF (mkBVar 0) reflF) baseFnC2
+    let mt := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstT fnC2
+      (mkApp4 (mkConst ``And.intro) premShift eqTT (mkBVar 0) reflT) baseFnC2
+    let projSpineC2 := mkApp
+      (mkProj ``PProd 1 (mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[motive, mf, mt, vcallAt1]))
+      (mkConst ``True.intro)
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf projSpineC2))
+    let mainNm := `BabelJs.Proofs.t_r42_eta_proj_spine_bool_rec
+    let mut delta285 : Std.HashMap Name ConstantInfo := {}
+    delta285 := delta285.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env285 ← cleanFullEnv.replay delta285
+    unless hasSuperfluousValidatorPremiseInProof env285 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_285_EtaExpandedProjSpineOverStuckBoolRec was NOT rejected!"
+    logs := logs.push "POISON_285_EtaExpandedProjSpineOverStuckBoolRec: REJECTED"
+
+  -- POISON 286 (`R42-A-HIGH-01` & `R42-B-HIGH-01` Witness 2B): `@Exists.rec.{0}` eliminator over dependent stuck `@Bool.rec.{0}` with function-wrapped `t07` minor!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkBVar 0)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst ``Exists [.zero])
+        (mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) eqXX)
+        (mkLambda `w BinderInfo.default (mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) eqXX) univT07Ty))
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let fstF := mkApp2 (mkConst ``And) premShift eqFF
+    let fstT := mkApp2 (mkConst ``And) premShift eqTT
+    let fstV := mkApp2 (mkConst ``And) premShift
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 vcallAt1)
+    let pF := mkLambda `w BinderInfo.default fstF univT07Ty
+    let pT := mkLambda `w BinderInfo.default fstT univT07Ty
+    let pV := mkLambda `w BinderInfo.default fstV univT07Ty
+    let mf := mkApp4 (mkConst ``Exists.intro [.zero]) fstF pF
+      (mkApp4 (mkConst ``And.intro) premShift eqFF (mkBVar 0) reflF) univT07Prf
+    let mt := mkApp4 (mkConst ``Exists.intro [.zero]) fstT pT
+      (mkApp4 (mkConst ``And.intro) premShift eqTT (mkBVar 0) reflT) univT07Prf
+    let stuckEx := mkAppN (mkConst ``Bool.rec [.zero]) #[motive, mf, mt, vcallAt1]
+    let exMotive := mkLambda `ex BinderInfo.default (mkApp2 (mkConst ``Exists [.zero]) fstV pV)
+      (c2.liftLooseBVars 0 1)
+    let exMinor := mkLambda `w BinderInfo.default fstV
+      (mkLambda `f BinderInfo.default univT07Ty
+        (mkApp (mkBVar 0) (rawAt1.liftLooseBVars 0 2)))
+    let sneakyExRec := mkAppN (mkConst ``Exists.rec [.zero]) #[fstV, pV, exMotive, exMinor, stuckEx]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneakyExRec))
+    let mainNm := `BabelJs.Proofs.t_r42_exists_rec_commuted_bool_rec
+    let mut delta286 : Std.HashMap Name ConstantInfo := {}
+    delta286 := delta286.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env286 ← cleanFullEnv.replay delta286
+    unless hasSuperfluousValidatorPremiseInProof env286 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_286_ExistsRecOverDependentStuckBoolRec was NOT rejected!"
+    logs := logs.push "POISON_286_ExistsRecOverDependentStuckBoolRec: REJECTED"
+
+  -- POISON 287 (`R42-B-HIGH-01` Witness 2C): Minimal 2-combinator `@Eq.trans (@Eq.symm h) h` without `Eq.refl true` subterm!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let symmH := mkApp4 (mkConst ``Eq.symm [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true) (mkBVar 0)
+    let minimalExcursion := mkAppN (mkConst ``Eq.trans [Level.succ .zero]) #[
+      mkConst ``Bool, mkConst ``Bool.true, vcallAt1, mkConst ``Bool.true, symmH, mkBVar 0
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf minimalExcursion))
+    let mainNm := `BabelJs.Proofs.t_r42_minimal_eq_trans_symm_h
+    let mut delta287 : Std.HashMap Name ConstantInfo := {}
+    delta287 := delta287.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env287 ← cleanFullEnv.replay delta287
+    unless hasSuperfluousValidatorPremiseInProof env287 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_287_MinimalTwoStepEqTransSymmExcursion was NOT rejected!"
+    logs := logs.push "POISON_287_MinimalTwoStepEqTransSymmExcursion: REJECTED"
+
+  -- POISON 288 (`R42-A-MED-01` & `R42-B-LOW-01`): Double-negated `¬ ¬ (H(b) → C2(b))` and `((H(b) → C2(b)) → False) → False` rejected by `hasCurriedNonMemImpInConcl`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let bFv : FVarId := { name := `_m5_dneg_b }
+    let lctxB := ({} : LocalContext).mkLocalDecl bFv `b cbTy .default
+    let h := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkFVar bFv)) (mkConst ``Bool.true)
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.CSharp13Unit 0 (mkProj `BabelJs.ConversionBundle 3 (mkFVar bFv))) (mkConst ``Bool.true)
+    let imp := mkForall `h BinderInfo.default h c2
+    let dnegNot := mkApp (mkConst ``Not) (mkApp (mkConst ``Not) imp)
+    let dnegFalse := mkForall `n1 BinderInfo.default
+      (mkForall `n0 BinderInfo.default imp (mkConst ``False)) (mkConst ``False)
+    unless hasCurriedNonMemImpInConcl cleanFullEnv lctxB 64 dnegNot &&
+           hasCurriedNonMemImpInConcl cleanFullEnv lctxB 64 dnegFalse do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_288_DoubleNegatedCurriedImpInConcl was NOT rejected!"
+    logs := logs.push "POISON_288_DoubleNegatedCurriedImpInConcl: REJECTED"
+
+  -- POISON 289 (`R43-A-HIGH-01` Witness 1A): Over-applied stuck recursor `mkApp (mkProj ``PProd 1 ((@Bool.rec motive mf mt vcallAt1) True.intro)) rawAt1`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 1) (mkBVar 1)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkForall `u BinderInfo.default (mkConst ``True)
+        (mkApp2 (mkConst ``PProd [.zero, .zero])
+          (mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 2)
+            (mkApp2 (mkConst ``And) (mkConst ``True) eqXX))
+          univT07Ty))
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let fstF := mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) (mkApp2 (mkConst ``And) (mkConst ``True) eqFF)
+    let fstT := mkApp2 (mkConst ``And) (premShift.liftLooseBVars 0 1) (mkApp2 (mkConst ``And) (mkConst ``True) eqTT)
+    let mf := mkLambda `u BinderInfo.default (mkConst ``True)
+      (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstF univT07Ty
+        (mkApp4 (mkConst ``And.intro) (premShift.liftLooseBVars 0 1) (mkApp2 (mkConst ``And) (mkConst ``True) eqFF)
+          (mkBVar 1) (mkApp4 (mkConst ``And.intro) (mkConst ``True) eqFF (mkBVar 0) reflF))
+        univT07Prf)
+    let mt := mkLambda `u BinderInfo.default (mkConst ``True)
+      (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstT univT07Ty
+        (mkApp4 (mkConst ``And.intro) (premShift.liftLooseBVars 0 1) (mkApp2 (mkConst ``And) (mkConst ``True) eqTT)
+          (mkBVar 1) (mkApp4 (mkConst ``And.intro) (mkConst ``True) eqTT (mkBVar 0) reflT))
+        univT07Prf)
+    let overStuck := mkApp
+      (mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[motive, mf, mt, vcallAt1])
+      (mkConst ``True.intro)
+    let sneaky289 := mkApp (mkProj ``PProd 1 overStuck) rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky289))
+    let mainNm := `BabelJs.Proofs.t_r43_overapplied_stuck_rec_proj
+    let mut delta289 : Std.HashMap Name ConstantInfo := {}
+    delta289 := delta289.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env289 ← cleanFullEnv.replay delta289
+    unless hasSuperfluousValidatorPremiseInProof env289 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_289_OverAppliedStuckBoolRecProjSpine was NOT rejected!"
+    logs := logs.push "POISON_289_OverAppliedStuckBoolRecProjSpine: REJECTED"
+
+  -- POISON 290 (`R43-A-HIGH-01` Witness 1B): Field-binding `@Decidable.rec` (`hn`/`hp` bound in discarded sibling `PProd` component)!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let notPrem := mkApp (mkConst ``Not) premShift
+    let disj := mkApp2 (mkConst ``Or) premShift notPrem
+    let fstTy := mkApp2 (mkConst ``And) premShift disj
+    let fstTyL := fstTy.liftLooseBVars 0 1
+    let premL := premShift.liftLooseBVars 0 1
+    let notPremL := notPrem.liftLooseBVars 0 1
+    let disjL := disj.liftLooseBVars 0 1
+    let decTy := mkApp (mkConst ``Decidable) premShift
+    let motive := mkLambda `d BinderInfo.default decTy
+      (mkApp2 (mkConst ``PProd [.zero, .zero]) fstTyL univT07Ty)
+    let mf := mkLambda `hn BinderInfo.default notPrem
+      (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstTyL univT07Ty
+        (mkApp4 (mkConst ``And.intro) premL disjL (mkBVar 1)
+          (mkApp3 (mkConst ``Or.inr) premL notPremL (mkBVar 0)))
+        univT07Prf)
+    let mt := mkLambda `hp BinderInfo.default premShift
+      (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) fstTyL univT07Ty
+        (mkApp4 (mkConst ``And.intro) premL disjL (mkBVar 1)
+          (mkApp3 (mkConst ``Or.inl) premL notPremL (mkBVar 0)))
+        univT07Prf)
+    let decMaj := mkApp2 (mkConst ``instDecidableEqBool) vcallAt1 (mkConst ``Bool.true)
+    let decStuck := mkAppN (mkConst ``Decidable.rec [Level.succ .zero]) #[premShift, motive, mf, mt, decMaj]
+    let sneaky290 := mkApp (mkProj ``PProd 1 decStuck) rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky290))
+    let mainNm := `BabelJs.Proofs.t_r43_decidable_rec_field_minor
+    let mut delta290 : Std.HashMap Name ConstantInfo := {}
+    delta290 := delta290.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env290 ← cleanFullEnv.replay delta290
+    unless hasSuperfluousValidatorPremiseInProof env290 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_290_DecidableRecFieldBindingMinorBypass was NOT rejected!"
+    logs := logs.push "POISON_290_DecidableRecFieldBindingMinorBypass: REJECTED"
+
+  -- POISON 291 (`R43-A-HIGH-01` Witness 1C): Depth-2 `.proj ``PProd 1 (.proj ``PProd 1 stuckNestedPProdBoolRec)` applied to `rawAt1`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let innerPairTy := mkApp2 (mkConst ``PProd [.zero, .zero]) premShift univT07Ty
+    let innerPairVal := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) premShift univT07Ty (mkBVar 0) univT07Prf
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkBVar 0)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst ``PProd [.zero, Level.succ .zero]) eqXX (innerPairTy.liftLooseBVars 0 1))
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let mf := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) eqFF innerPairTy reflF innerPairVal
+    let mt := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) eqTT innerPairTy reflT innerPairVal
+    let stuckNested := mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[motive, mf, mt, vcallAt1]
+    let sneaky291 := mkApp (mkProj ``PProd 1 (mkProj ``PProd 1 stuckNested)) rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky291))
+    let mainNm := `BabelJs.Proofs.t_r43_depth2_proj_chain_stuck_rec
+    let mut delta291 : Std.HashMap Name ConstantInfo := {}
+    delta291 := delta291.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env291 ← cleanFullEnv.replay delta291
+    unless hasSuperfluousValidatorPremiseInProof env291 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_291_Depth2ProjChainOverStuckBoolRec was NOT rejected!"
+    logs := logs.push "POISON_291_Depth2ProjChainOverStuckBoolRec: REJECTED"
+
+  -- POISON 292 (`R43-A-LOW-01`): `@Eq Prop (H(b) → C2(b)) True` wrapped inside non-connective `Eq Prop` application rejected by `hasCurriedNonMemImpInConcl`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let bFv : FVarId := { name := `_m5_eqprop_b }
+    let lctxB := ({} : LocalContext).mkLocalDecl bFv `b cbTy .default
+    let h := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkFVar bFv)) (mkConst ``Bool.true)
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkProj `BabelJs.CSharp13Unit 0 (mkProj `BabelJs.ConversionBundle 3 (mkFVar bFv))) (mkConst ``Bool.true)
+    let imp := mkForall `h BinderInfo.default h c2
+    let eqPropImp := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkSort .zero) imp (mkConst ``True)
+    unless hasCurriedNonMemImpInConcl cleanFullEnv lctxB 64 eqPropImp do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_292_EqPropWrappedCurriedImpInConcl was NOT rejected!"
+    logs := logs.push "POISON_292_EqPropWrappedCurriedImpInConcl: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart34 (cleanFullEnv : Environment)
+    (valConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 293 (`R44-A-HIGH-01` Sub-Vector 1A): Over-applied field-binding `@String.rec` (`mArity = 1`) without outer `.proj`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt2 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 2)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let sMaj := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let listCharTy := mkApp (mkConst ``List [.zero]) (mkConst ``Char)
+    let mkListProp (csExpr : Expr) : Expr :=
+      mkAppN (mkConst ``List.rec [Level.succ .zero, .zero]) #[
+        mkConst ``Char,
+        mkLambda `xs BinderInfo.default listCharTy (mkSort .zero),
+        univT07Ty,
+        mkLambda `hd BinderInfo.default (mkConst ``Char)
+          (mkLambda `tl BinderInfo.default listCharTy
+            (mkLambda `ih BinderInfo.default (mkSort .zero) univT07Ty)),
+        csExpr
+      ]
+    let mkP2 (csExpr xExpr : Expr) : Expr :=
+      mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[
+        mkLambda `x BinderInfo.default (mkConst ``Bool) (mkSort .zero),
+        mkListProp csExpr,
+        univT07Ty,
+        xExpr
+      ]
+    -- Under `fun (cs : List Char)`: `cs` is `bvar 0`, `h` is `bvar 1`, `b` is `bvar 2` (`vcallAt2`)
+    let listMinorFalse := mkAppN (mkConst ``List.rec [.zero, .zero]) #[
+      mkConst ``Char,
+      mkLambda `c BinderInfo.default listCharTy (mkP2 (mkBVar 0) (mkConst ``Bool.false)),
+      univT07Prf,
+      mkLambda `hd BinderInfo.default (mkConst ``Char)
+        (mkLambda `tl BinderInfo.default listCharTy
+          (mkLambda `ih BinderInfo.default (mkP2 (mkBVar 0) (mkConst ``Bool.false)) univT07Prf)),
+      mkBVar 0
+    ]
+    let minorAtVcall := mkAppN (mkConst ``Bool.rec [.zero]) #[
+      mkLambda `x BinderInfo.default (mkConst ``Bool) (mkP2 (mkBVar 1) (mkBVar 0)),
+      listMinorFalse,
+      univT07Prf,
+      vcallAt2
+    ]
+    let eqMotive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkLambda `heq BinderInfo.default
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (vcallAt2.liftLooseBVars 0 1) (mkBVar 0))
+        (mkP2 (mkBVar 2) (mkBVar 1)))
+    let stringMinor := mkLambda `cs BinderInfo.default listCharTy
+      (mkAppN (mkConst ``Eq.rec [.zero, Level.succ .zero]) #[
+        mkConst ``Bool, vcallAt2, eqMotive, minorAtVcall, mkConst ``Bool.true, mkBVar 1
+      ])
+    let strMotive := mkLambda `s BinderInfo.default (mkConst ``String) univT07Ty
+    let sneaky293 := mkApp
+      (mkAppN (mkConst ``String.rec [.zero]) #[strMotive, stringMinor, sMaj])
+      rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky293))
+    let mainNm := `BabelJs.Proofs.t_r44_overapplied_string_rec_field_minor
+    let mut delta293 : Std.HashMap Name ConstantInfo := {}
+    delta293 := delta293.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env293 ← cleanFullEnv.replay delta293
+    unless hasSuperfluousValidatorPremiseInProof env293 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_293_OverAppliedStringRecFieldMinorSwallow was NOT rejected!"
+    logs := logs.push "POISON_293_OverAppliedStringRecFieldMinorSwallow: REJECTED"
+
+  -- POISON 294 (`R44-A-HIGH-01` Sub-Vector 1B): Depth-5 nested `.proj` chain `mkApp (mkProj ``PProd 1^5 stuckDepth5) rawAt1`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let t1 := mkApp2 (mkConst ``PProd [.zero, .zero]) premShift univT07Ty
+    let v1 := mkApp4 (mkConst ``PProd.mk [.zero, .zero]) premShift univT07Ty (mkBVar 0) univT07Prf
+    let t2 := mkApp2 (mkConst ``PProd [.zero, Level.succ .zero]) (mkConst ``True) t1
+    let v2 := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) (mkConst ``True) t1 (mkConst ``True.intro) v1
+    let t3 := mkApp2 (mkConst ``PProd [.zero, Level.succ .zero]) (mkConst ``True) t2
+    let v3 := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) (mkConst ``True) t2 (mkConst ``True.intro) v2
+    let t4 := mkApp2 (mkConst ``PProd [.zero, Level.succ .zero]) (mkConst ``True) t3
+    let v4 := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) (mkConst ``True) t3 (mkConst ``True.intro) v3
+    let eqXX := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkBVar 0) (mkBVar 0)
+    let motive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst ``PProd [.zero, Level.succ .zero]) eqXX (t4.liftLooseBVars 0 1))
+    let eqFF := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false) (mkConst ``Bool.false)
+    let eqTT := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true) (mkConst ``Bool.true)
+    let reflF := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.false)
+    let reflT := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+    let mf := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) eqFF t4 reflF v4
+    let mt := mkApp4 (mkConst ``PProd.mk [.zero, Level.succ .zero]) eqTT t4 reflT v4
+    let stuckDepth5 := mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[motive, mf, mt, vcallAt1]
+    let sneaky294 := mkApp
+      (mkProj ``PProd 1 (mkProj ``PProd 1 (mkProj ``PProd 1 (mkProj ``PProd 1 (mkProj ``PProd 1 stuckDepth5)))))
+      rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky294))
+    let mainNm := `BabelJs.Proofs.t_r44_depth5_proj_chain_stuck_rec
+    let mut delta294 : Std.HashMap Name ConstantInfo := {}
+    delta294 := delta294.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env294 ← cleanFullEnv.replay delta294
+    unless hasSuperfluousValidatorPremiseInProof env294 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_294_Depth5ProjChainOverStuckBoolRec was NOT rejected!"
+    logs := logs.push "POISON_294_Depth5ProjChainOverStuckBoolRec: REJECTED"
+
+  -- POISON 295 (`R44-A-HIGH-01` Sub-Vector 1C): `.thmInfo` helper theorem inside `@Quot.ind` + `.proj ``And 1` + `rawAt1`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let premShift := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt1 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let helperNm := `BabelJs.Proofs.h_r44_quot_helper_thm
+    let helperTy := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) premShift univT07Ty))
+    let helperVal := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) premShift univT07Ty (mkBVar 0) univT07Prf))
+    let relR := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkLambda `y BinderInfo.default (mkConst ``Bool) (mkConst ``True))
+    let quotTy := mkApp2 (mkConst ``Quot [Level.succ .zero]) (mkConst ``Bool) relR
+    let qFalse := mkApp3 (mkConst ``Quot.mk [Level.succ .zero]) (mkConst ``Bool) relR (mkConst ``Bool.false)
+    let qTrue := mkApp3 (mkConst ``Quot.mk [Level.succ .zero]) (mkConst ``Bool) relR (mkConst ``Bool.true)
+    let qStuck := mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[
+      mkLambda `x BinderInfo.default (mkConst ``Bool) quotTy, qFalse, qTrue, vcallAt1
+    ]
+    let pairTy := mkApp2 (mkConst ``And) premShift univT07Ty
+    let qMotive := mkLambda `q BinderInfo.default quotTy (pairTy.liftLooseBVars 0 1)
+    let qMinor := mkLambda `a BinderInfo.default (mkConst ``Bool)
+      (mkApp2 (mkConst helperNm) (mkBVar 2) (mkBVar 1))
+    let quotTerm := mkAppN (mkConst ``Quot.ind [Level.succ .zero]) #[
+      mkConst ``Bool, relR, qMotive, qMinor, qStuck
+    ]
+    let sneaky295 := mkApp (mkProj ``And 1 quotTerm) rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky295))
+    let mainNm := `BabelJs.Proofs.t_r44_quot_ind_thm_proj_app
+    let mut delta295 : Std.HashMap Name ConstantInfo := {}
+    delta295 := delta295.insert helperNm (.thmInfo { name := helperNm, levelParams := [], type := helperTy, value := helperVal })
+    delta295 := delta295.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env295 ← cleanFullEnv.replay delta295
+    unless hasSuperfluousValidatorPremiseInProof env295 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_295_QuotIndThmHelperProjAppBypass was NOT rejected!"
+    logs := logs.push "POISON_295_QuotIndThmHelperProjAppBypass: REJECTED"
+
+  -- POISON 296 (`R44-B-HIGH-01`): Same-constructor `@Nat.noConfusion` continuation nested inside depth-2 stuck `@Exists.rec` major premise!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawTy := mkApp (mkConst ``List [.zero]) (mkConst ``UInt8)
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let univT07Ty := mkForall `bs BinderInfo.default rawTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkBVar 0)) (mkConst ``Bool.true))
+    let univT07Prf := mkLambda `bs BinderInfo.default rawTy
+      (mkProj ``And 0 (mkApp t07Tv.value (mkBVar 0)))
+    let natA := mkApp (mkConst ``Bool.toNat) vcallAt1
+    let natT := mkApp (mkConst ``Bool.toNat) (mkConst ``Bool.true)
+    let succA := mkApp (mkConst ``Nat.succ) natA
+    let succT := mkApp (mkConst ``Nat.succ) natT
+    let fstP := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) natA natT
+    let pP := mkLambda `he BinderInfo.default fstP univT07Ty
+    let exTy := mkApp2 (mkConst ``Exists [.zero]) fstP pP
+    let fnSucc := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkApp (mkConst ``Nat.succ) (mkApp (mkConst ``Bool.toNat) (mkBVar 0)))
+    let hNat := mkAppN (mkConst ``congrArg [Level.succ .zero, Level.succ .zero]) #[
+      mkConst ``Bool, mkConst ``Nat, vcallAt1, mkConst ``Bool.true, fnSucc, mkBVar 0
+    ]
+    let kCont := mkLambda `heq BinderInfo.default fstP
+      (mkApp4 (mkConst ``Exists.intro [.zero]) (fstP.liftLooseBVars 0 1) (pP.liftLooseBVars 0 1) (mkBVar 0) univT07Prf)
+    let ncNat := mkAppN (mkConst ``Nat.noConfusion [.zero]) #[exTy, succA, succT, hNat, kCont]
+    let inMotive := mkLambda `ex BinderInfo.default exTy (exTy.liftLooseBVars 0 1)
+    let inMinor := mkLambda `w BinderInfo.default fstP
+      (mkLambda `pf BinderInfo.default univT07Ty
+        (mkApp4 (mkConst ``Exists.intro [.zero]) (fstP.liftLooseBVars 0 2) (pP.liftLooseBVars 0 2) (mkBVar 1) (mkBVar 0)))
+    let innerStuck := mkAppN (mkConst ``Exists.rec [.zero]) #[fstP, pP, inMotive, inMinor, ncNat]
+    let outResTy := mkApp2 (mkConst ``PProd [.zero, .zero]) fstP univT07Ty
+    let outMotive := mkLambda `ex BinderInfo.default exTy (outResTy.liftLooseBVars 0 1)
+    let outMinor := mkLambda `w BinderInfo.default fstP
+      (mkLambda `pf BinderInfo.default univT07Ty
+        (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) (fstP.liftLooseBVars 0 2) univT07Ty (mkBVar 1) (mkBVar 0)))
+    let outerStuck := mkAppN (mkConst ``Exists.rec [Level.succ .zero]) #[fstP, pP, outMotive, outMinor, innerStuck]
+    -- Wait: `Exists.rec` only eliminates into `Prop` (`Sort 0`)! Let's check: in `round44b-soundness`'s witness,
+    -- `outerStuck` used `And` (`Sort 0`, `.proj ``And 1`) instead of `PProd` (`Sort 1`)!
+    let _ := (outResTy, outMotive, outMinor, outerStuck)
+    let outAndTy := mkApp2 (mkConst ``And) fstP univT07Ty
+    let outAndMotive := mkLambda `ex BinderInfo.default exTy (outAndTy.liftLooseBVars 0 1)
+    let outAndMinor := mkLambda `w BinderInfo.default fstP
+      (mkLambda `pf BinderInfo.default univT07Ty
+        (mkApp4 (mkConst ``And.intro) (fstP.liftLooseBVars 0 2) univT07Ty (mkBVar 1) (mkBVar 0)))
+    let outerAndStuck := mkAppN (mkConst ``Exists.rec [.zero]) #[fstP, pP, outAndMotive, outAndMinor, innerStuck]
+    let sneaky296 := mkApp (mkProj ``And 1 outerAndStuck) rawAt1
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky296))
+    let mainNm := `BabelJs.Proofs.t_r44_nat_noconfusion_exists_rec_major
+    let mut delta296 : Std.HashMap Name ConstantInfo := {}
+    delta296 := delta296.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env296 ← cleanFullEnv.replay delta296
+    unless hasSuperfluousValidatorPremiseInProof env296 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_296_SameCtorNoConfusionNestedExistsRecBypass was NOT rejected!"
+    logs := logs.push "POISON_296_SameCtorNoConfusionNestedExistsRecBypass: REJECTED"
+
+  -- POISON 297 (`R45-B-HIGH-01` Sub-Vector 2A): Dependent-motive `@List.rec` case-split on `b.jsUnit.cst.pieces` swallowing `h` in `nil` minor!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let vcallAt1 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem (mkApp2 (mkConst ``And) c1 c2))
+    let c1Prf := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let cstAt1 := mkProj `BabelJs.JsUnit 1 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let hasBomAt1 := mkProj `BabelJs.LosslessCst 0 cstAt1
+    let crlfAt1 := mkProj `BabelJs.LosslessCst 1 cstAt1
+    let piecesAt1 := mkProj `BabelJs.LosslessCst 2 cstAt1
+    let trailAt1 := mkProj `BabelJs.LosslessCst 3 cstAt1
+    let pieceTy := mkConst `BabelJs.CstPiece
+    let listPieceTy := mkApp (mkConst ``List [.zero]) pieceTy
+    let nilPiece := mkApp (mkConst ``List.nil [.zero]) pieceTy
+    let mkGoalForPieces (hb cm ps tr : Expr) : Expr :=
+      let rendered := mkApp (mkConst `BabelJs.renderLosslessCst)
+        (mkApp4 (mkConst `BabelJs.LosslessCst.mk) hb cm ps tr)
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rendered) (mkConst ``Bool.true)
+    let motive := mkLambda `ps BinderInfo.default listPieceTy
+      (mkGoalForPieces (hasBomAt1.liftLooseBVars 0 1) (crlfAt1.liftLooseBVars 0 1) (mkBVar 0) (trailAt1.liftLooseBVars 0 1))
+    let nilGoal := mkGoalForPieces hasBomAt1 crlfAt1 nilPiece trailAt1
+    let nilRendered := mkApp (mkConst `BabelJs.renderLosslessCst)
+      (mkApp4 (mkConst `BabelJs.LosslessCst.mk) hasBomAt1 crlfAt1 nilPiece trailAt1)
+    let nilCleanPrf := mkProj ``And 0 (mkApp t07Tv.value nilRendered)
+    let pNilFn := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkAppN (mkConst ``Bool.rec [Level.succ .zero]) #[
+        mkLambda `z BinderInfo.default (mkConst ``Bool) (mkSort .zero),
+        mkConst ``True,
+        nilGoal.liftLooseBVars 0 1,
+        mkBVar 0
+      ])
+    let nilAtVcall := mkAppN (mkConst ``Bool.rec [.zero]) #[
+      pNilFn, mkConst ``True.intro, nilCleanPrf, vcallAt1
+    ]
+    let eqNilMotive := mkLambda `x BinderInfo.default (mkConst ``Bool)
+      (mkLambda `heq BinderInfo.default
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (vcallAt1.liftLooseBVars 0 1) (mkBVar 0))
+        (mkApp (pNilFn.liftLooseBVars 0 2) (mkBVar 1)))
+    let minorNil := mkAppN (mkConst ``Eq.rec [.zero, Level.succ .zero]) #[
+      mkConst ``Bool, vcallAt1, eqNilMotive, nilAtVcall, mkConst ``Bool.true, mkBVar 0
+    ]
+    -- Under `fun hd tl ih`: `ih` is `bvar 0`, `tl` is `bvar 1`, `hd` is `bvar 2`, `h` is `bvar 3`, `b` is `bvar 4`!
+    let consPieces := mkApp3 (mkConst ``List.cons [.zero]) pieceTy (mkBVar 2) (mkBVar 1)
+    let consRendered := mkApp (mkConst `BabelJs.renderLosslessCst)
+      (mkApp4 (mkConst `BabelJs.LosslessCst.mk)
+        (hasBomAt1.liftLooseBVars 0 3) (crlfAt1.liftLooseBVars 0 3) consPieces (trailAt1.liftLooseBVars 0 3))
+    let ihTy := mkGoalForPieces
+      (hasBomAt1.liftLooseBVars 0 2) (crlfAt1.liftLooseBVars 0 2) (mkBVar 0) (trailAt1.liftLooseBVars 0 2)
+    let minorCons := mkLambda `hd BinderInfo.default pieceTy
+      (mkLambda `tl BinderInfo.default listPieceTy
+        (mkLambda `ih BinderInfo.default ihTy
+          (mkProj ``And 0 (mkApp t07Tv.value consRendered))))
+    let sneaky297 := mkAppN (mkConst ``List.rec [.zero, .zero]) #[
+      pieceTy, motive, minorNil, minorCons, piecesAt1
+    ]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem
+        (mkApp4 (mkConst ``And.intro) c1 c2 c1Prf sneaky297))
+    let mainNm := `BabelJs.Proofs.t_r45_dep_motive_list_rec_case_split
+    let mut delta297 : Std.HashMap Name ConstantInfo := {}
+    delta297 := delta297.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env297 ← cleanFullEnv.replay delta297
+    unless hasSuperfluousValidatorPremiseInProof env297 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_297_DependentMotiveListRecCaseSplitBypass was NOT rejected!"
+    logs := logs.push "POISON_297_DependentMotiveListRecCaseSplitBypass: REJECTED"
+
+  -- POISON 298 (`R45-B-HIGH-01` Sub-Vector 2B): Stuck `@String.rec` wrapping `Exists.intro cs.length ⟨c1Prf, (t07 ...).1⟩`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let sMaj := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let exPred := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``And) (c1.liftLooseBVars 0 1) (c2.liftLooseBVars 0 1))
+    let exConcl := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) exPred
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem exConcl)
+    let listCharTy := mkApp (mkConst ``List [.zero]) (mkConst ``Char)
+    -- Under `fun (cs : List Char)`: `cs` is `bvar 0`, `h` is `bvar 1`, `b` is `bvar 2`!
+    let csLen := mkApp2 (mkConst ``List.length [.zero]) (mkConst ``Char) (mkBVar 0)
+    let c1AtCs := c1.liftLooseBVars 0 1
+    let c2AtCs := c2.liftLooseBVars 0 1
+    let rawAtCs := rawAt1.liftLooseBVars 0 1
+    let c1PrfAtCs := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 2) (mkBVar 1))
+    let c2PrfAtCs := mkProj ``And 0 (mkApp t07Tv.value rawAtCs)
+    let exMinor := mkLambda `cs BinderInfo.default listCharTy
+      (mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat) (exPred.liftLooseBVars 0 1) csLen
+        (mkApp4 (mkConst ``And.intro) c1AtCs c2AtCs c1PrfAtCs c2PrfAtCs))
+    let strMotive := mkLambda `s BinderInfo.default (mkConst ``String) (exConcl.liftLooseBVars 0 1)
+    let sneaky298 := mkAppN (mkConst ``String.rec [.zero]) #[strMotive, exMinor, sMaj]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem sneaky298)
+    let mainNm := `BabelJs.Proofs.t_r45_stuck_string_rec_exists_intro
+    let mut delta298 : Std.HashMap Name ConstantInfo := {}
+    delta298 := delta298.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env298 ← cleanFullEnv.replay delta298
+    unless hasSuperfluousValidatorPremiseInProof env298 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_298_StuckStringRecWrappedExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_298_StuckStringRecWrappedExistsIntroBypass: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart35 (cleanFullEnv : Environment)
+    (valConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 299 (`R46-A-HIGH-01` / `R46-B-HIGH-01`): `.proj ``PProd 0` over stuck `@String.rec` into `Sort 1` wrapping `Exists.intro`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let sMaj := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let exPred := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``And) (c1.liftLooseBVars 0 1) (c2.liftLooseBVars 0 1))
+    let exConcl := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) exPred
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem exConcl)
+    let listCharTy := mkApp (mkConst ``List [.zero]) (mkConst ``Char)
+    let csLen := mkApp2 (mkConst ``List.length [.zero]) (mkConst ``Char) (mkBVar 0)
+    let c1AtCs := c1.liftLooseBVars 0 1
+    let c2AtCs := c2.liftLooseBVars 0 1
+    let rawAtCs := rawAt1.liftLooseBVars 0 1
+    let c1PrfAtCs := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 2) (mkBVar 1))
+    let c2PrfAtCs := mkProj ``And 0 (mkApp t07Tv.value rawAtCs)
+    let exIntroAtCs :=
+      mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat) (exPred.liftLooseBVars 0 1) csLen
+        (mkApp4 (mkConst ``And.intro) c1AtCs c2AtCs c1PrfAtCs c2PrfAtCs)
+    let pprodTy := mkApp2 (mkConst ``PProd [.zero, .zero]) exConcl (mkConst ``True)
+    let pprodMotive := mkLambda `s BinderInfo.default (mkConst ``String) (pprodTy.liftLooseBVars 0 1)
+    let pprodMinor := mkLambda `cs BinderInfo.default listCharTy
+      (mkApp4 (mkConst ``PProd.mk [.zero, .zero]) (exConcl.liftLooseBVars 0 1) (mkConst ``True)
+        exIntroAtCs (mkConst ``True.intro))
+    let sneaky299 := mkProj ``PProd 0
+      (mkAppN (mkConst ``String.rec [Level.succ .zero]) #[pprodMotive, pprodMinor, sMaj])
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem sneaky299)
+    let mainNm := `BabelJs.Proofs.t_r46_proj_stuck_string_rec_exists_intro
+    let mut delta299 : Std.HashMap Name ConstantInfo := {}
+    delta299 := delta299.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env299 ← cleanFullEnv.replay delta299
+    unless hasSuperfluousValidatorPremiseInProof env299 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_299_ProjOverStuckStringRecExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_299_ProjOverStuckStringRecExistsIntroBypass: REJECTED"
+
+  -- POISON 300 (`R46-A-HIGH-01` / `R46-B-HIGH-01`): Nested `@Prod.rec` -> `@BitVec.rec` -> `@Fin.rec` inhabited data destructuring wrapping `Exists.intro`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let some (.ctorInfo ofFinCi) := cleanFullEnv.find? ``BitVec.ofFin
+      | throw <| IO.userError "Missing BitVec.ofFin in cleanFullEnv"
+    let some (.ctorInfo finMkCi) := cleanFullEnv.find? ``Fin.mk
+      | throw <| IO.userError "Missing Fin.mk in cleanFullEnv"
+    let finTy ← match ofFinCi.type with
+      | .forallE _ _ (.forallE _ dom _ _) _ => pure (dom.instantiate1 (mkNatLit 8))
+      | _ => throw <| IO.userError "Unexpected BitVec.ofFin type shape"
+    let pow2_8 := finTy.getAppArgs[0]!
+    let isLtTy ← match finMkCi.type with
+      | .forallE _ _ b1 _ =>
+        match b1.instantiate1 pow2_8 with
+        | .forallE _ _ (.forallE _ dom _ _) _ => pure dom
+        | _ => throw <| IO.userError "Unexpected Fin.mk instantiated type shape"
+      | _ => throw <| IO.userError "Unexpected Fin.mk type shape"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let bv8Ty := mkApp (mkConst ``BitVec) (mkNatLit 8)
+    let prodTy := mkApp2 (mkConst ``Prod [.zero, .zero]) bv8Ty (mkConst ``Unit)
+    -- Under `(b : cbTy) (p : prodTy)`: `b` is `bvar 1`, `p` is `bvar 0`.
+    let vcallAtB := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let premAtB := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAtB (mkConst ``Bool.true)
+    -- Under `(b : cbTy) (p : prodTy) (h : premAtB)`: `b` is `bvar 2`, `p` is `bvar 1`, `h` is `bvar 0`.
+    let c1P := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAtP := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 2))
+    let c2P := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAtP) (mkConst ``Bool.true)
+    let exPredP := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``And) (c1P.liftLooseBVars 0 1) (c2P.liftLooseBVars 0 1))
+    let exConclP := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) exPredP
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `p BinderInfo.default prodTy
+        (mkForall `h BinderInfo.default premAtB exConclP))
+    -- Inside `(bv : BitVec 8) (u : Unit) (tf : Fin (2^8)) (val : Nat) (isLt : val < 2^8)`:
+    -- `isLt = 0`, `val = 1`, `tf = 2`, `u = 3`, `bv = 4`, `h = 5`, `p = 6`, `b = 7`.
+    let c1Prf5 := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 7) (mkBVar 5))
+    let c2Prf5 := mkProj ``And 0 (mkApp t07Tv.value (rawAtP.liftLooseBVars 0 5))
+    let finBody := mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat)
+      (exPredP.liftLooseBVars 0 5) (mkBVar 1)
+      (mkApp4 (mkConst ``And.intro) (c1P.liftLooseBVars 0 5) (c2P.liftLooseBVars 0 5) c1Prf5 c2Prf5)
+    let finMinor := mkLambda `val BinderInfo.default (mkConst ``Nat)
+      (mkLambda `isLt BinderInfo.default isLtTy finBody)
+    let finMotive := mkLambda `f BinderInfo.default finTy (exConclP.liftLooseBVars 0 4)
+    let finRecApp := mkAppN (mkConst ``Fin.rec [.zero]) #[pow2_8, finMotive, finMinor, mkBVar 0]
+    let bvMinor := mkLambda `tf BinderInfo.default finTy finRecApp
+    let bvMotive := mkLambda `v BinderInfo.default bv8Ty (exConclP.liftLooseBVars 0 3)
+    let bvRecApp := mkAppN (mkConst ``BitVec.rec [.zero]) #[mkNatLit 8, bvMotive, bvMinor, mkBVar 1]
+    let prodMinor := mkLambda `bv BinderInfo.default bv8Ty
+      (mkLambda `u BinderInfo.default (mkConst ``Unit) bvRecApp)
+    let prodMotive := mkLambda `pr BinderInfo.default prodTy (exConclP.liftLooseBVars 0 1)
+    let sneaky300 := mkAppN (mkConst ``Prod.rec [.zero, .zero, .zero])
+      #[bv8Ty, mkConst ``Unit, prodMotive, prodMinor, mkBVar 1]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `p BinderInfo.default prodTy
+        (mkLambda `h BinderInfo.default premAtB sneaky300))
+    let mainNm := `BabelJs.Proofs.t_r46_stuck_prod_bitvec_fin_rec_exists_intro
+    let mut delta300 : Std.HashMap Name ConstantInfo := {}
+    delta300 := delta300.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env300 ← cleanFullEnv.replay delta300
+    unless hasSuperfluousValidatorPremiseInProof env300 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_300_StuckBitVecFinRecExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_300_StuckBitVecFinRecExistsIntroBypass: REJECTED"
+
+  -- POISON 301 (`R46-A-HIGH-01` / `R46-B-HIGH-01`): Commuted `@Subtype.rec` over stuck `@String.rec` major wrapping `Exists.intro`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let sMaj := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let c2 := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+      (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) rawAt1) (mkConst ``Bool.true)
+    let exPred := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``And) (c1.liftLooseBVars 0 1) (c2.liftLooseBVars 0 1))
+    let exConcl := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) exPred
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem exConcl)
+    let listCharTy := mkApp (mkConst ``List [.zero]) (mkConst ``Char)
+    let subPred := mkLambda `_s BinderInfo.default (mkConst ``String) (mkConst ``True)
+    let subTy := mkApp2 (mkConst ``Subtype [Level.succ .zero]) (mkConst ``String) subPred
+    let strSubMotive := mkLambda `_s BinderInfo.default (mkConst ``String) subTy
+    let strSubMinor := mkLambda `cs BinderInfo.default listCharTy
+      (mkApp4 (mkConst ``Subtype.mk [Level.succ .zero]) (mkConst ``String) subPred
+        (mkApp (mkConst ``String.mk) (mkBVar 0)) (mkConst ``True.intro))
+    let stuckSubMaj := mkAppN (mkConst ``String.rec [Level.succ .zero]) #[strSubMotive, strSubMinor, sMaj]
+    -- Inside `fun (val : String) (hp : True)`: `hp = 0`, `val = 1`, `h = 2`, `b = 3`.
+    let c1Prf2 := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 3) (mkBVar 2))
+    let c2Prf2 := mkProj ``And 0 (mkApp t07Tv.value (rawAt1.liftLooseBVars 0 2))
+    let subMinor := mkLambda `val BinderInfo.default (mkConst ``String)
+      (mkLambda `hp BinderInfo.default (mkConst ``True)
+        (mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat) (exPred.liftLooseBVars 0 2)
+          (mkApp (mkConst ``String.utf8ByteSize) (mkBVar 1))
+          (mkApp4 (mkConst ``And.intro) (c1.liftLooseBVars 0 2) (c2.liftLooseBVars 0 2) c1Prf2 c2Prf2)))
+    let subMotive := mkLambda `_x BinderInfo.default subTy (exConcl.liftLooseBVars 0 1)
+    let sneaky301 := mkAppN (mkConst ``Subtype.rec [.zero, Level.succ .zero])
+      #[mkConst ``String, subPred, subMotive, subMinor, stuckSubMaj]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem sneaky301)
+    let mainNm := `BabelJs.Proofs.t_r46_commuted_subtype_rec_string_rec_exists_intro
+    let mut delta301 : Std.HashMap Name ConstantInfo := {}
+    delta301 := delta301.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env301 ← cleanFullEnv.replay delta301
+    unless hasSuperfluousValidatorPremiseInProof env301 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_301_CommutedSubtypeRecOverStringRecExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_301_CommutedSubtypeRecOverStringRecExistsIntroBypass: REJECTED"
+
+  -- POISON 302 (`R46-B-HIGH-01` Sub-Vector 2A): `List.rec` proving `List.append xs [] = xs` with tainted motive `(fun _ : prem => ...) h` AND proof-irrelevant `Subtype.mk xs (congrArg (fun _ => xs) h)` non-minor arg!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let listNatTy := mkApp (mkConst ``List [.zero]) (mkConst ``Nat)
+    let nilNat := mkApp (mkConst ``List.nil [.zero]) (mkConst ``Nat)
+    let mkAppendGoal (ys : Expr) : Expr :=
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) listNatTy
+        (mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) ys nilNat) ys
+    -- Under `(b : cbTy) (xs : listNatTy)`: `b = 1`, `xs = 0`.
+    let vcallAtB := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let premAtB := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAtB (mkConst ``Bool.true)
+    -- Under `(b : cbTy) (xs : listNatTy) (h : premAtB)`: `b = 2`, `xs = 1`, `h = 0`.
+    let conclAtH := mkAppendGoal (mkBVar 1)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `xs BinderInfo.default listNatTy
+        (mkForall `h BinderInfo.default premAtB conclAtH))
+    let eqListPred := mkLambda `l BinderInfo.default listNatTy
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) listNatTy (mkBVar 0) (mkBVar 0))
+    let subListTy := mkApp2 (mkConst ``Subtype [Level.succ .zero]) listNatTy eqListPred
+    -- Proof-irrelevant tainted proof of `xs = xs` using `congrArg (fun _ : Bool => xs) h`!
+    let vcallAtH := vcallAtB.liftLooseBVars 0 1
+    let constXsFn := mkLambda `_fl BinderInfo.default (mkConst ``Bool) (mkBVar 2)
+    let taintedEqPrf := mkAppN (mkConst ``congrArg [Level.succ .zero, Level.succ .zero])
+      #[mkConst ``Bool, listNatTy, vcallAtH, mkConst ``Bool.true, constXsFn, mkBVar 0]
+    let taintedSubArg := mkApp4 (mkConst ``Subtype.mk [Level.succ .zero])
+      listNatTy eqListPred (mkBVar 1) taintedEqPrf
+    -- Tainted motive: `fun (ys : List Nat) => subListTy -> ((fun (_ : prem) => appendGoal ys) h)`
+    -- Under `fun ys` (`ys = 0, h = 1, xs = 2, b = 3`), then `fun _s : subListTy` (`_s = 0, ys = 1, h = 2, xs = 3, b = 4`).
+    let premAtS := premAtB.liftLooseBVars 0 3
+    let deadRedexAtS := mkApp (mkLambda `_u BinderInfo.default premAtS (mkAppendGoal (mkBVar 2))) (mkBVar 2)
+    let taintedMotive := mkLambda `ys BinderInfo.default listNatTy
+      (mkForall `_s BinderInfo.default subListTy deadRedexAtS)
+    let nilMin := mkLambda `_s BinderInfo.default subListTy
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) listNatTy nilNat)
+    let ihTy := mkForall `_s BinderInfo.default subListTy (mkAppendGoal (mkBVar 1))
+    -- Under `(hd : Nat) (tl : List Nat) (ih : ihTy) (s : subListTy)`: `s = 0, ih = 1, tl = 2, hd = 3`.
+    let consMin := mkLambda `hd BinderInfo.default (mkConst ``Nat)
+      (mkLambda `tl BinderInfo.default listNatTy
+        (mkLambda `ih BinderInfo.default ihTy
+          (mkLambda `s BinderInfo.default subListTy
+            (mkAppN (mkConst ``congrArg [Level.succ .zero, Level.succ .zero])
+              #[listNatTy, listNatTy,
+                mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) (mkBVar 2) nilNat,
+                mkBVar 2,
+                mkApp2 (mkConst ``List.cons [.zero]) (mkConst ``Nat) (mkBVar 3),
+                mkApp (mkBVar 1) (mkBVar 0)]))))
+    let sneaky302 := mkAppN (mkConst ``List.rec [.zero, .zero])
+      #[mkConst ``Nat, taintedMotive, nilMin, consMin, mkBVar 1, taintedSubArg]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `xs BinderInfo.default listNatTy
+        (mkLambda `h BinderInfo.default premAtB sneaky302))
+    let mainNm := `BabelJs.Proofs.t_r46_tainted_motive_and_prop_field_all_minors
+    let mut delta302 : Std.HashMap Name ConstantInfo := {}
+    delta302 := delta302.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env302 ← cleanFullEnv.replay delta302
+    unless hasSuperfluousValidatorPremiseInProof env302 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_302_TaintedMotiveAndPropFieldAllMinorsBypass was NOT rejected!"
+    logs := logs.push "POISON_302_TaintedMotiveAndPropFieldAllMinorsBypass: REJECTED"
+
+  return logs
+
+def runPoisonMetaTestsPart36 (cleanFullEnv : Environment)
+    (valConsts : Std.HashSet Name)
+    (cleanMap : Std.HashMap Name ConstantInfo) : IO (Array String) := do
+  let mut logs : Array String := #[]
+  let noneFault := mkApp (mkConst ``Option.none [.zero]) (mkConst `BabelJs.VerifierFault)
+
+  -- POISON 303 (`R47-A-HIGH-01`): `@id Type (List Char)` minor binder domain on `@String.rec` with witness-dependent `c2(n)`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let rawAt1 := mkApp (mkConst `BabelJs.JsUnit.rawBytes) (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let sMaj := mkProj `BabelJs.JsUnit 0 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let mkDepBytes (nExpr rawExpr : Expr) : Expr :=
+      mkApp3 (mkConst ``List.cons [.zero]) (mkConst ``UInt8) (mkApp (mkConst ``UInt8.ofNat) nExpr) rawExpr
+    let mkDepC2 (nExpr rawExpr : Expr) : Expr :=
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkDepBytes nExpr rawExpr)) (mkConst ``Bool.true)
+    let exPred := mkLambda `n BinderInfo.default (mkConst ``Nat)
+      (mkApp2 (mkConst ``And) (c1.liftLooseBVars 0 1) (mkDepC2 (mkBVar 0) (rawAt1.liftLooseBVars 0 1)))
+    let exConcl := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) exPred
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem exConcl)
+    let listCharTy := mkApp (mkConst ``List [.zero]) (mkConst ``Char)
+    let idListCharTy := mkApp2 (mkConst ``id [Level.succ (Level.succ .zero)]) (mkSort (Level.succ .zero)) listCharTy
+    let csLen := mkApp2 (mkConst ``List.length [.zero]) (mkConst ``Char) (mkBVar 0)
+    let c1AtCs := c1.liftLooseBVars 0 1
+    let rawAtCs := rawAt1.liftLooseBVars 0 1
+    let c2AtCs := mkDepC2 csLen rawAtCs
+    let c1PrfAtCs := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 2) (mkBVar 1))
+    let c2PrfAtCs := mkProj ``And 0 (mkApp t07Tv.value (mkDepBytes csLen rawAtCs))
+    let exMinor := mkLambda `cs BinderInfo.default idListCharTy
+      (mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat) (exPred.liftLooseBVars 0 1) csLen
+        (mkApp4 (mkConst ``And.intro) c1AtCs c2AtCs c1PrfAtCs c2PrfAtCs))
+    let strMotive := mkLambda `s BinderInfo.default (mkConst ``String) (exConcl.liftLooseBVars 0 1)
+    let sneaky303 := mkAppN (mkConst ``String.rec [.zero]) #[strMotive, exMinor, sMaj]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem sneaky303)
+    let mainNm := `BabelJs.Proofs.t_r47_id_wrapped_minor_dom_exists_intro
+    let mut delta303 : Std.HashMap Name ConstantInfo := {}
+    delta303 := delta303.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env303 ← cleanFullEnv.replay delta303
+    unless hasSuperfluousValidatorPremiseInProof env303 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_303_IdWrappedMinorDomainExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_303_IdWrappedMinorDomainExistsIntroBypass: REJECTED"
+
+  -- POISON 304 (`R47-B-HIGH-01` Sub-Vector 2A): Proof-irrelevant `Exists` subproof in non-minor `Subtype.mk` argument!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let listNatTy := mkApp (mkConst ``List [.zero]) (mkConst ``Nat)
+    let nilNat := mkApp (mkConst ``List.nil [.zero]) (mkConst ``Nat)
+    let mkAppendGoal (ys : Expr) : Expr :=
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) listNatTy
+        (mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) ys nilNat) ys
+    let vcallAtB := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let premAtB := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAtB (mkConst ``Bool.true)
+    let conclAtH := mkAppendGoal (mkBVar 1)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `xs BinderInfo.default listNatTy
+        (mkForall `h BinderInfo.default premAtB conclAtH))
+    let kkPred := mkLambda `k BinderInfo.default (mkConst ``Nat)
+      (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Nat) (mkBVar 0) (mkBVar 0))
+    let exKkProp := mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) kkPred
+    let exListPred := mkLambda `_l BinderInfo.default listNatTy exKkProp
+    let subListTy := mkApp2 (mkConst ``Subtype [Level.succ .zero]) listNatTy exListPred
+    let vcallAtH := vcallAtB.liftLooseBVars 0 1
+    let eqMotiveNat := mkLambda `z BinderInfo.default (mkConst ``Bool)
+      (mkLambda `_hz BinderInfo.default
+        (mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) (vcallAtH.liftLooseBVars 0 1) (mkBVar 0))
+        (mkConst ``Nat))
+    let wNat := mkAppN (mkConst ``Eq.rec [Level.succ .zero, Level.succ .zero])
+      #[mkConst ``Bool, vcallAtH, eqMotiveNat, mkConst ``Nat.zero, mkConst ``Bool.true, mkBVar 0]
+    let taintedExPrf := mkApp4 (mkConst ``Exists.intro [Level.succ .zero])
+      (mkConst ``Nat) kkPred wNat (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) (mkConst ``Nat) wNat)
+    let taintedSubArg := mkApp4 (mkConst ``Subtype.mk [Level.succ .zero])
+      listNatTy exListPred (mkBVar 1) taintedExPrf
+    let cleanMotive := mkLambda `ys BinderInfo.default listNatTy
+      (mkForall `_s BinderInfo.default subListTy (mkAppendGoal (mkBVar 1)))
+    let nilMin := mkLambda `_s BinderInfo.default subListTy
+      (mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) listNatTy nilNat)
+    let ihTy := mkForall `_s BinderInfo.default subListTy (mkAppendGoal (mkBVar 1))
+    let consMin := mkLambda `hd BinderInfo.default (mkConst ``Nat)
+      (mkLambda `tl BinderInfo.default listNatTy
+        (mkLambda `ih BinderInfo.default ihTy
+          (mkLambda `s BinderInfo.default subListTy
+            (mkAppN (mkConst ``congrArg [Level.succ .zero, Level.succ .zero])
+              #[listNatTy, listNatTy,
+                mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) (mkBVar 2) nilNat,
+                mkBVar 2,
+                mkApp2 (mkConst ``List.cons [.zero]) (mkConst ``Nat) (mkBVar 3),
+                mkApp (mkBVar 1) (mkBVar 0)]))))
+    let sneaky304 := mkAppN (mkConst ``List.rec [.zero, .zero])
+      #[mkConst ``Nat, cleanMotive, nilMin, consMin, mkBVar 1, taintedSubArg]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `xs BinderInfo.default listNatTy
+        (mkLambda `h BinderInfo.default premAtB sneaky304))
+    let mainNm := `BabelJs.Proofs.t_r47_proof_irrel_exists_nonminor_bypass
+    let mut delta304 : Std.HashMap Name ConstantInfo := {}
+    delta304 := delta304.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env304 ← cleanFullEnv.replay delta304
+    unless hasSuperfluousValidatorPremiseInProof env304 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_304_ProofIrrelevantExistsSubproofNonMinorBypass was NOT rejected!"
+    logs := logs.push "POISON_304_ProofIrrelevantExistsSubproofNonMinorBypass: REJECTED"
+
+  -- POISON 305 (`R47-B-HIGH-01` Sub-Vector 2B): Padded `>200`-node beta-redex motive `(fun _u _pad => ...) h (Nat.succ^200 0)`!
+  do
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let listNatTy := mkApp (mkConst ``List [.zero]) (mkConst ``Nat)
+    let nilNat := mkApp (mkConst ``List.nil [.zero]) (mkConst ``Nat)
+    let mkAppendGoal (ys : Expr) : Expr :=
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) listNatTy
+        (mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) ys nilNat) ys
+    let vcallAtB := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 1)
+    let premAtB := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAtB (mkConst ``Bool.true)
+    let conclAtH := mkAppendGoal (mkBVar 1)
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `xs BinderInfo.default listNatTy
+        (mkForall `h BinderInfo.default premAtB conclAtH))
+    let mut bigNat := mkConst ``Nat.zero
+    for _ in [0:200] do
+      bigNat := mkApp (mkConst ``Nat.succ) bigNat
+    -- Under `fun (ys : List Nat)`: `ys = 0, h = 1, xs = 2, b = 3`.
+    let premAtYs := premAtB.liftLooseBVars 0 2
+    let bigTaintedBody := mkApp2
+      (mkLambda `_u BinderInfo.default premAtYs
+        (mkLambda `_pad BinderInfo.default (mkConst ``Nat) (mkAppendGoal (mkBVar 2))))
+      (mkBVar 1) bigNat
+    let bigTaintedMotive := mkLambda `ys BinderInfo.default listNatTy bigTaintedBody
+    let nilMin := mkApp2 (mkConst ``Eq.refl [Level.succ .zero]) listNatTy nilNat
+    let consMin := mkLambda `hd BinderInfo.default (mkConst ``Nat)
+      (mkLambda `tl BinderInfo.default listNatTy
+        (mkLambda `ih BinderInfo.default (mkAppendGoal (mkBVar 0))
+          (mkAppN (mkConst ``congrArg [Level.succ .zero, Level.succ .zero])
+            #[listNatTy, listNatTy,
+              mkApp3 (mkConst ``List.append [.zero]) (mkConst ``Nat) (mkBVar 1) nilNat,
+              mkBVar 1,
+              mkApp2 (mkConst ``List.cons [.zero]) (mkConst ``Nat) (mkBVar 2),
+              mkBVar 0])))
+    let sneaky305 := mkAppN (mkConst ``List.rec [.zero, .zero])
+      #[mkConst ``Nat, bigTaintedMotive, nilMin, consMin, mkBVar 1]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `xs BinderInfo.default listNatTy
+        (mkLambda `h BinderInfo.default premAtB sneaky305))
+    let mainNm := `BabelJs.Proofs.t_r47_padded_beta_redex_motive_bypass
+    let mut delta305 : Std.HashMap Name ConstantInfo := {}
+    delta305 := delta305.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env305 ← cleanFullEnv.replay delta305
+    unless hasSuperfluousValidatorPremiseInProof env305 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_305_LargePaddedBetaRedexMotiveBypass was NOT rejected!"
+    logs := logs.push "POISON_305_LargePaddedBetaRedexMotiveBypass: REJECTED"
+
+  -- POISON 306 (`R47-B-HIGH-01` Sub-Vector 2D): Custom `HAdd.mk` / `HPow.mk` dictionary `Fin 0` inhabitation spoof!
+  do
+    let zeroBinFn := mkLambda `_x BinderInfo.default (mkConst ``Nat)
+      (mkLambda `_y BinderInfo.default (mkConst ``Nat) (mkConst ``Nat.zero))
+    let fakeHAdd := mkApp4 (mkConst ``HAdd.mk [.zero, .zero, .zero])
+      (mkConst ``Nat) (mkConst ``Nat) (mkConst ``Nat) zeroBinFn
+    let fakeHPow := mkApp4 (mkConst ``HPow.mk [.zero, .zero, .zero])
+      (mkConst ``Nat) (mkConst ``Nat) (mkConst ``Nat) zeroBinFn
+    let domSpoofHAdd := mkApp (mkConst ``Fin)
+      (mkAppN (mkConst ``HAdd.hAdd [.zero, .zero, .zero])
+        #[mkConst ``Nat, mkConst ``Nat, mkConst ``Nat, fakeHAdd, mkNatLit 1, mkNatLit 0])
+    let domSpoofHPow := mkApp (mkConst ``Fin)
+      (mkAppN (mkConst ``HPow.hPow [.zero, .zero, .zero])
+        #[mkConst ``Nat, mkConst ``Nat, mkConst ``Nat, fakeHPow, mkNatLit 2, mkNatLit 8])
+    unless (Kernel.check cleanFullEnv {} domSpoofHAdd).isOk && (Kernel.check cleanFullEnv {} domSpoofHPow).isOk do
+      throw <| IO.userError "POISON_306 setup error: spoofed Fin domains did not typecheck"
+    if isKnownInhabitedDataDom cleanFullEnv {} 8 domSpoofHAdd || isKnownInhabitedDataDom cleanFullEnv {} 8 domSpoofHPow then
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_306_CustomHAddHPowDictionaryFinZeroSpoof misclassified Fin 0 as inhabited!"
+    logs := logs.push "POISON_306_CustomHAddHPowDictionaryFinZeroSpoof: REJECTED"
+
+  -- POISON 307 (`R47-B-HIGH-01` Sub-Vector 2C): Dependent-motive stuck `@List.rec` wrapping `Exists.intro`!
+  do
+    let some (.thmInfo origThmTv) := cleanMap[`BabelJs.Proofs.t09_non_vacuous_progress_and_outline_floor]?
+      | throw <| IO.userError "Missing t09 theorem in cleanMap"
+    let some (.thmInfo t07Tv) := cleanMap[`BabelJs.Proofs.t07_zescaped_ident_bijection_and_no_double_underscore]?
+      | throw <| IO.userError "Missing t07 theorem in cleanMap"
+    let cbTy := mkConst `BabelJs.ConversionBundle
+    let vcallAt0 := mkApp2 (mkConst `BabelJs.verifyConversionBundle) noneFault (mkBVar 0)
+    let prem := mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool) vcallAt0 (mkConst ``Bool.true)
+    let c1 := mkApp3 (mkConst ``Ne [Level.succ .zero])
+      (mkApp (mkConst ``List [.zero]) (mkConst ``String))
+      (mkProj `BabelJs.JsUnit 2 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1)))
+      (mkApp (mkConst ``List.nil [.zero]) (mkConst ``String))
+    let cstAt1 := mkProj `BabelJs.JsUnit 1 (mkProj `BabelJs.ConversionBundle 0 (mkBVar 1))
+    let hasBomAt1 := mkProj `BabelJs.LosslessCst 0 cstAt1
+    let crlfAt1 := mkProj `BabelJs.LosslessCst 1 cstAt1
+    let piecesAt1 := mkProj `BabelJs.LosslessCst 2 cstAt1
+    let trailAt1 := mkProj `BabelJs.LosslessCst 3 cstAt1
+    let pieceTy := mkConst `BabelJs.CstPiece
+    let listPieceTy := mkApp (mkConst ``List [.zero]) pieceTy
+    let nilPiece := mkApp (mkConst ``List.nil [.zero]) pieceTy
+    let mkRendered (hb cm ps tr : Expr) : Expr :=
+      mkApp (mkConst `BabelJs.renderLosslessCst)
+        (mkApp4 (mkConst `BabelJs.LosslessCst.mk) hb cm ps tr)
+    let mkC2ForPieces (hb cm ps tr : Expr) : Expr :=
+      mkApp3 (mkConst ``Eq [Level.succ .zero]) (mkConst ``Bool)
+        (mkApp (mkConst `BabelJs.validateIdentSanitizedZ) (mkRendered hb cm ps tr)) (mkConst ``Bool.true)
+    let mkExPredForPieces (c1E hb cm ps tr : Expr) : Expr :=
+      mkLambda `n BinderInfo.default (mkConst ``Nat)
+        (mkApp2 (mkConst ``And) (c1E.liftLooseBVars 0 1) ((mkC2ForPieces hb cm ps tr).liftLooseBVars 0 1))
+    let mkExForPieces (c1E hb cm ps tr : Expr) : Expr :=
+      mkApp2 (mkConst ``Exists [Level.succ .zero]) (mkConst ``Nat) (mkExPredForPieces c1E hb cm ps tr)
+    let targetEx := mkExForPieces c1 hasBomAt1 crlfAt1 piecesAt1 trailAt1
+    let specVal := mkForall `b BinderInfo.default cbTy
+      (mkForall `h BinderInfo.default prem targetEx)
+    let depMotive := mkLambda `ps BinderInfo.default listPieceTy
+      (mkExForPieces (c1.liftLooseBVars 0 1) (hasBomAt1.liftLooseBVars 0 1) (crlfAt1.liftLooseBVars 0 1)
+        (mkBVar 0) (trailAt1.liftLooseBVars 0 1))
+    let c1Prf0 := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 1) (mkBVar 0))
+    let nilC2Prf := mkProj ``And 0 (mkApp t07Tv.value (mkRendered hasBomAt1 crlfAt1 nilPiece trailAt1))
+    let minorNil := mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat)
+      (mkExPredForPieces c1 hasBomAt1 crlfAt1 nilPiece trailAt1)
+      (mkNatLit 0)
+      (mkApp4 (mkConst ``And.intro) c1 (mkC2ForPieces hasBomAt1 crlfAt1 nilPiece trailAt1) c1Prf0 nilC2Prf)
+    -- Inside `fun (hd : pieceTy) (tl : listPieceTy) (ih : depMotive tl)`:
+    -- `ih = 0`, `tl = 1`, `hd = 2`, `h = 3`, `b = 4`.
+    let consPs := mkApp3 (mkConst ``List.cons [.zero]) pieceTy (mkBVar 2) (mkBVar 1)
+    let hb3 := hasBomAt1.liftLooseBVars 0 3
+    let cm3 := crlfAt1.liftLooseBVars 0 3
+    let tr3 := trailAt1.liftLooseBVars 0 3
+    let c1At3 := c1.liftLooseBVars 0 3
+    let c1Prf3 := mkProj ``And 0 (mkApp2 origThmTv.value (mkBVar 4) (mkBVar 3))
+    let consC2Prf := mkProj ``And 0 (mkApp t07Tv.value (mkRendered hb3 cm3 consPs tr3))
+    let ihDom := mkExForPieces (c1.liftLooseBVars 0 2) (hasBomAt1.liftLooseBVars 0 2)
+      (crlfAt1.liftLooseBVars 0 2) (mkBVar 0) (trailAt1.liftLooseBVars 0 2)
+    let minorCons := mkLambda `hd BinderInfo.default pieceTy
+      (mkLambda `tl BinderInfo.default listPieceTy
+        (mkLambda `_ih BinderInfo.default ihDom
+          (mkApp4 (mkConst ``Exists.intro [Level.succ .zero]) (mkConst ``Nat)
+            (mkExPredForPieces c1At3 hb3 cm3 consPs tr3)
+            (mkNatLit 1)
+            (mkApp4 (mkConst ``And.intro) c1At3 (mkC2ForPieces hb3 cm3 consPs tr3) c1Prf3 consC2Prf))))
+    let sneaky307 := mkAppN (mkConst ``List.rec [.zero, .zero])
+      #[pieceTy, depMotive, minorNil, minorCons, piecesAt1]
+    let mainPrf := mkLambda `b BinderInfo.default cbTy
+      (mkLambda `h BinderInfo.default prem sneaky307)
+    let mainNm := `BabelJs.Proofs.t_r47_dep_motive_list_rec_exists_intro
+    let mut delta307 : Std.HashMap Name ConstantInfo := {}
+    delta307 := delta307.insert mainNm (.thmInfo { name := mainNm, levelParams := [], type := specVal, value := mainPrf })
+    let env307 ← cleanFullEnv.replay delta307
+    unless hasSuperfluousValidatorPremiseInProof env307 valConsts {} [] 64 specVal mainPrf do
+      throw <| IO.userError "CRITICAL META-VERIFICATION FAILURE: POISON_307_DependentMotiveListRecWrappedExistsIntroBypass was NOT rejected!"
+    logs := logs.push "POISON_307_DependentMotiveListRecWrappedExistsIntroBypass: REJECTED"
+
+  return logs
+
 end BabelJsRecheck
 
 def main (args : List String) : IO UInt32 := do
@@ -11398,11 +15756,13 @@ def main (args : List String) : IO UInt32 := do
     | _ :: tail => rem := tail
     | [] => break
 
-  Lean.initSearchPath sysroot [libDir]
+  let sysLibDir ← Lean.getLibDir sysroot
+  Lean.initSearchPath sysroot [sysLibDir, libDir]
 
   let baseEnv ← importModules #[{ module := `Init }] {} (trustLevel := 0)
   let targetImports : Array Import := #[
     { module := `BabelJs.Model },
+    { module := `BabelJs.Descriptions },
     { module := `BabelJs.Validator },
     { module := `BabelJs.Theorems },
     { module := `BabelJs.Converse },
@@ -11413,11 +15773,12 @@ def main (args : List String) : IO UInt32 := do
   let (modGraph, modReplaceEntries, valConsts, modelConsts, replayMap) ←
     BabelJsRecheck.extractReplayBundle pkgRoot baseEnv fullEnv
 
-  let (_replayedEnv, observedAxioms) ←
+  let tClean ← IO.asTask (prio := Task.Priority.dedicated) do
     BabelJsRecheck.auditAndReplayConsts baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap BabelJsRecheck.pinnedTheoremPairs (enforceCoreDigest := true)
   let mut coreOnlyMap : Std.HashMap Name ConstantInfo := {}
   let mut coreDigests : Std.HashMap Name (UInt64 × Option UInt64) := {}
   let mut cleanSpecVals : Std.HashMap Name Expr := {}
+  let mut cleanProofDigests : Std.HashMap Name (UInt64 × Option UInt64) := {}
   for (nm, ci) in replayMap do
     let uNm := BabelJsRecheck.unwrapPrivateInLibrary `BabelJs 8 nm
     if (`BabelJs.Theorems).isPrefixOf uNm || (`BabelJs.Converse).isPrefixOf uNm then
@@ -11426,66 +15787,64 @@ def main (args : List String) : IO UInt32 := do
     else if !(`BabelJs.Proofs).isPrefixOf uNm then
       coreOnlyMap := coreOnlyMap.insert nm ci
       coreDigests := coreDigests.insert nm (ci.type.hash, ci.value?.map Expr.hash)
-  let coreEnv ← baseEnv.replay coreOnlyMap
-  BabelJsRecheck.verifiedCleanCoreEnvRef.set (some (coreEnv, coreDigests, cleanSpecVals))
+    else
+      cleanProofDigests := cleanProofDigests.insert nm (ci.type.hash, ci.value?.map Expr.hash)
+  let tCore ← IO.asTask (prio := Task.Priority.dedicated) (baseEnv.replay coreOnlyMap)
+  let (replayedCleanEnv, observedAxioms) ← match (← IO.wait tClean) with
+    | .ok res => pure res
+    | .error e => throw e
+  let coreEnv ← match (← IO.wait tCore) with
+    | .ok env => pure env
+    | .error e => throw e
+  BabelJsRecheck.verifiedCleanCoreEnvRef.set (some (coreEnv, coreDigests, cleanSpecVals, replayedCleanEnv, cleanProofDigests))
 
-  let poisonLogs1 ←
-    BabelJsRecheck.runPoisonMetaTestsPart1 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs2 ←
-    BabelJsRecheck.runPoisonMetaTestsPart2 baseEnv fullEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs3 ←
-    BabelJsRecheck.runPoisonMetaTestsPart3 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs4 ←
-    BabelJsRecheck.runPoisonMetaTestsPart4 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs5 ←
-    BabelJsRecheck.runPoisonMetaTestsPart5 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs6 ←
-    BabelJsRecheck.runPoisonMetaTestsPart6 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs7 ←
-    BabelJsRecheck.runPoisonMetaTestsPart7 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs8 ←
-    BabelJsRecheck.runPoisonMetaTestsPart8 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs9 ←
-    BabelJsRecheck.runPoisonMetaTestsPart9 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs10 ←
-    BabelJsRecheck.runPoisonMetaTestsPart10 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs11 ←
-    BabelJsRecheck.runPoisonMetaTestsPart11 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs12 ←
-    BabelJsRecheck.runPoisonMetaTestsPart12 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs13 ←
-    BabelJsRecheck.runPoisonMetaTestsPart13 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs14 ←
-    BabelJsRecheck.runPoisonMetaTestsPart14 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs15 ←
-    BabelJsRecheck.runPoisonMetaTestsPart15 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs16 ←
-    BabelJsRecheck.runPoisonMetaTestsPart16 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs17 ←
-    BabelJsRecheck.runPoisonMetaTestsPart17 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs18 ←
-    BabelJsRecheck.runPoisonMetaTestsPart18 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs19 ←
-    BabelJsRecheck.runPoisonMetaTestsPart19 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs20 ←
-    BabelJsRecheck.runPoisonMetaTestsPart20 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs21 ←
-    BabelJsRecheck.runPoisonMetaTestsPart21 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs22 ←
-    BabelJsRecheck.runPoisonMetaTestsPart22 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs23 ←
-    BabelJsRecheck.runPoisonMetaTestsPart23 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs24 ←
-    BabelJsRecheck.runPoisonMetaTestsPart24 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs25 ←
-    BabelJsRecheck.runPoisonMetaTestsPart25 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs26 ←
-    BabelJsRecheck.runPoisonMetaTestsPart26 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs27 ←
-    BabelJsRecheck.runPoisonMetaTestsPart27 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs28 ←
-    BabelJsRecheck.runPoisonMetaTestsPart28 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap
-  let poisonLogs := poisonLogs1 ++ poisonLogs2 ++ poisonLogs3 ++ poisonLogs4 ++ poisonLogs5 ++ poisonLogs6 ++ poisonLogs7 ++ poisonLogs8 ++ poisonLogs9 ++ poisonLogs10 ++ poisonLogs11 ++ poisonLogs12 ++ poisonLogs13 ++ poisonLogs14 ++ poisonLogs15 ++ poisonLogs16 ++ poisonLogs17 ++ poisonLogs18 ++ poisonLogs19 ++ poisonLogs20 ++ poisonLogs21 ++ poisonLogs22 ++ poisonLogs23 ++ poisonLogs24 ++ poisonLogs25 ++ poisonLogs26 ++ poisonLogs27 ++ poisonLogs28
+  let partRunners : Array (IO (Array String)) := #[
+    BabelJsRecheck.runPoisonMetaTestsPart1 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart2 baseEnv fullEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart3 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart4 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart5 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart6 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart7 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart8 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart9 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart10 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart11 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart12 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart13 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart14 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart15 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart16 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart17 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart18 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart19 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart20 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart21 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart22 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart23 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart24 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart25 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart26 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart27 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart28 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart29 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart30 baseEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart31 baseEnv replayedCleanEnv modGraph modReplaceEntries valConsts modelConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart32 replayedCleanEnv valConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart33 replayedCleanEnv valConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart34 replayedCleanEnv valConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart35 replayedCleanEnv valConsts replayMap,
+    BabelJsRecheck.runPoisonMetaTestsPart36 replayedCleanEnv valConsts replayMap
+  ]
+  let mut partTasks : Array (Task (Except IO.Error (Array String))) := #[]
+  for runner in partRunners do
+    let tk ← IO.asTask (prio := Task.Priority.dedicated) runner
+    partTasks := partTasks.push tk
+  let mut poisonLogs : Array String := #[]
+  for tk in partTasks do
+    match (← IO.wait tk) with
+    | .ok arr => poisonLogs := poisonLogs ++ arr
+    | .error e => throw e
 
   let axStrs := observedAxioms.map (fun n => s!"\"{n}\"")
   let axJson := "[" ++ String.intercalate ", " axStrs ++ "]"

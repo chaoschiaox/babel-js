@@ -3,6 +3,7 @@
   for Bidirectional `JS <=> C++20 / C# 13` Conversion (`Lean 4.16.0`, `autoImplicit = false`)
 -/
 import BabelJs.Model
+import BabelJs.Descriptions
 import BabelJs.Validator
 import BabelJs.Theorems
 import BabelJs.Converse

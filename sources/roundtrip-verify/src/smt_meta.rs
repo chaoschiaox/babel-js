@@ -125,7 +125,7 @@ fn parse_smt_sexprs(src: &str) -> Vec<SmtSExpr> {
     }
     let mut toks = Vec::new();
     let mut cur = String::new();
-    for line in src.lines() {
+    for line in src.split(['\n', '\r']) {
         let code = line.split(';').next().unwrap_or("");
         for ch in code.chars() {
             if ch == '(' || ch == ')' {
@@ -277,32 +277,63 @@ pub fn verify_4gate_smt_meta_theorem(
     fault: Option<VerifierFault>,
 ) -> Result<MetaSmtTheoremReport, String> {
     let t0 = Instant::now();
-    // Forbid pipe-quoted symbols (`|v|`) and SMT string literals (`"..."`) across all spec fragments
-    // (`[R10-CRIT-R-01]` PoC 2A: prevents SMT-LIB2 §3.1 `|v| == v` lexical desync!).
-    let has_forbidden_smt_quote = |frag: &str| -> bool {
-        for line in frag.lines() {
-            let code = line.split(';').next().unwrap_or("");
-            if code.contains('|') || code.contains('"') {
-                return true;
+    // `[R39-B-CRIT-01]`: Strict character & identifier hygiene across ALL `MetaTheoremSpec` fields:
+    // forbids `\r` (`0x0D` comment-terminator desync), `\`, `|`, `"`, control bytes, and non-ASCII bytes!
+    let has_forbidden_smt_byte = |frag: &str| -> bool {
+        frag.bytes().any(|b| {
+            !(matches!(b, b'\n' | b'\t')
+                || ((0x20..=0x7E).contains(&b) && !matches!(b, b'|' | b'"' | b'\\')))
+        })
+    };
+    let is_valid_smt_label = |s: &str| -> bool {
+        !s.is_empty()
+            && s != "neg_goal"
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    };
+    if !is_valid_smt_label(spec.id) {
+        return Err(format!("InvalidMetaTheoremId in `{}`", spec.id));
+    }
+    {
+        let mut seen_labels = std::collections::BTreeSet::new();
+        for &(pname, _) in &spec.premises {
+            if !is_valid_smt_label(pname) || !seen_labels.insert(("prem", pname)) {
+                return Err(format!(
+                    "InvalidOrDuplicatePremiseLabel `{pname}` in {}",
+                    spec.id
+                ));
             }
         }
-        false
-    };
-    if has_forbidden_smt_quote(spec.declarations)
-        || has_forbidden_smt_quote(spec.lhs_expr)
-        || has_forbidden_smt_quote(spec.rhs_expr)
-        || spec
-            .premises
-            .iter()
-            .any(|(_, p)| has_forbidden_smt_quote(p))
+        for &(bname, _) in &spec.branch_guards {
+            if !is_valid_smt_label(bname) || !seen_labels.insert(("guard", bname)) {
+                return Err(format!(
+                    "InvalidOrDuplicateBranchGuardLabel `{bname}` in {}",
+                    spec.id
+                ));
+            }
+        }
+    }
+    if has_forbidden_smt_byte(spec.declarations)
+        || has_forbidden_smt_byte(spec.lhs_expr)
+        || has_forbidden_smt_byte(spec.rhs_expr)
+        || spec.premises.iter().any(|(_, p)| has_forbidden_smt_byte(p))
         || spec
             .branch_guards
             .iter()
-            .any(|(_, g)| has_forbidden_smt_quote(g))
+            .any(|(_, g)| has_forbidden_smt_byte(g))
     {
         return Err(format!(
-            "PipeQuotedOrStringSmtTokenForbidden in {}: `|` and `\"` are forbidden in meta-theorem specs",
+            "ForbiddenSmtByteOrQuote in {}: `\\r`, `\\`, `|`, `\"`, and control/non-ASCII bytes are forbidden",
             spec.id
+        ));
+    }
+    const ALLOWED_QF_LOGICS: &[&str] = &[
+        "QF_BV", "QF_UF", "QF_UFBV", "QF_ABV", "QF_AUFBV", "QF_LIA", "QF_UFLIA", "QF_FP", "QF_FPBV",
+    ];
+    if !ALLOWED_QF_LOGICS.contains(&spec.logic) {
+        return Err(format!(
+            "DisallowedSmtLogic in {}: `{}` is outside quantifier-free allowlist {:?}",
+            spec.id, spec.logic, ALLOWED_QF_LOGICS
         ));
     }
     if spec.lhs_expr.trim() == spec.rhs_expr.trim() {
@@ -312,9 +343,304 @@ pub fn verify_4gate_smt_meta_theorem(
         return Err(format!("MissingBranchGuards in {}", spec.id));
     }
 
+    const DEFAULT_UNFOLD_FUEL: usize = 256;
+    const DISALLOWED_EXPR_COMMANDS: &[&str] = &[
+        "assert",
+        "reset",
+        "reset-assertions",
+        "push",
+        "pop",
+        "check-sat",
+        "check-sat-assuming",
+        "get-model",
+        "get-value",
+        "get-unsat-core",
+        "get-proof",
+        "get-assertions",
+        "set-option",
+        "set-logic",
+        "set-info",
+        "exit",
+        "echo",
+        "declare-const",
+        "declare-fun",
+        "define-fun",
+        "define-fun-rec",
+        "define-funs-rec",
+        "declare-sort",
+        "define-sort",
+        "declare-datatype",
+        "declare-datatypes",
+    ];
+    const RESERVED_SMT_USER_IDENTIFIERS: &[&str] = &[
+        "true",
+        "false",
+        "ite",
+        "let",
+        "and",
+        "or",
+        "not",
+        "=>",
+        "xor",
+        "=",
+        "distinct",
+        "select",
+        "store",
+        "concat",
+        "extract",
+        "zero_extend",
+        "sign_extend",
+        "rotate_left",
+        "rotate_right",
+        "repeat",
+        "_",
+        "!",
+        "as",
+        "const",
+        "forall",
+        "exists",
+        "match",
+        "par",
+        "Array",
+        "BitVec",
+        "Int",
+        "Real",
+        "Bool",
+        "String",
+        "FloatingPoint",
+        "Float16",
+        "Float32",
+        "Float64",
+        "Float128",
+        "RoundingMode",
+        "RNE",
+        "RNA",
+        "RTP",
+        "RTN",
+        "RTZ",
+        "fp",
+        "+",
+        "-",
+        "*",
+        "/",
+        "div",
+        "mod",
+        "abs",
+        "<",
+        "<=",
+        ">",
+        ">=",
+        "bvnot",
+        "bvneg",
+        "bvand",
+        "bvor",
+        "bvxor",
+        "bvnand",
+        "bvnor",
+        "bvxnor",
+        "bvcomp",
+        "bvadd",
+        "bvsub",
+        "bvmul",
+        "bvudiv",
+        "bvurem",
+        "bvsdiv",
+        "bvsrem",
+        "bvsmod",
+        "bvshl",
+        "bvlshr",
+        "bvashr",
+        "bvult",
+        "bvule",
+        "bvugt",
+        "bvuge",
+        "bvslt",
+        "bvsle",
+        "bvsgt",
+        "bvsge",
+        "int2bv",
+        "bv2nat",
+        "neg_goal",
+    ];
+    fn is_valid_smt_atom(atom: &str) -> bool {
+        if atom.is_empty() {
+            return false;
+        }
+        let bytes = atom.as_bytes();
+        // 1. Canonical SMT-LIB2 `<numeral>`: `"0"` or `[1-9][0-9]*`
+        if atom == "0"
+            || (bytes[0].is_ascii_digit()
+                && bytes[0] != b'0'
+                && bytes.iter().all(u8::is_ascii_digit))
+        {
+            return true;
+        }
+        // 2. Canonical SMT-LIB2 `<hexadecimal>`: `#x[0-9a-fA-F]+`
+        if let Some(hex) = atom.strip_prefix("#x") {
+            return !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
+        }
+        // 3. Canonical SMT-LIB2 `<binary>`: `#b[01]+`
+        if let Some(bin) = atom.strip_prefix("#b") {
+            return !bin.is_empty() && bin.bytes().all(|b| b == b'0' || b == b'1');
+        }
+        // 4. Canonical SMT-LIB2 `<simple_symbol>`: `[A-Za-z~!@$%^&*_\-+=<>.?/][A-Za-z0-9~!@$%^&*_\-+=<>.?/]*`
+        //    (contains zero `#`, `:`, `;`, `,`, `[`, `]`, `{`, `}`, `'`, `` ` `` characters, preventing `#x02x`/`=#x42g`/`bvadd#x01` lexer splits!)
+        let is_sym_start = |b: u8| {
+            b.is_ascii_alphabetic()
+                || matches!(
+                    b,
+                    b'~' | b'!'
+                        | b'@'
+                        | b'$'
+                        | b'%'
+                        | b'^'
+                        | b'&'
+                        | b'*'
+                        | b'_'
+                        | b'-'
+                        | b'+'
+                        | b'='
+                        | b'<'
+                        | b'>'
+                        | b'.'
+                        | b'?'
+                        | b'/'
+                )
+        };
+        let is_sym_cont = |b: u8| is_sym_start(b) || b.is_ascii_digit();
+        is_sym_start(bytes[0]) && bytes[1..].iter().copied().all(is_sym_cont)
+    }
+    fn is_reserved_smt_identifier(sym: &str) -> bool {
+        sym.starts_with("__")
+            || sym.starts_with("fp.")
+            || RESERVED_SMT_USER_IDENTIFIERS.contains(&sym)
+            || DISALLOWED_EXPR_COMMANDS.contains(&sym)
+    }
+    fn sexpr_has_head_op(se: &SmtSExpr, ops: &[&str]) -> bool {
+        match se {
+            SmtSExpr::Atom(_) => false,
+            SmtSExpr::List(xs) => {
+                let head_hit =
+                    matches!(xs.first(), Some(SmtSExpr::Atom(h)) if ops.contains(&h.as_str()));
+                head_hit || xs.iter().any(|x| sexpr_has_head_op(x, ops))
+            }
+        }
+    }
+    fn check_balanced_parens_and_depth(
+        label: &str,
+        src: &str,
+        expected_count: Option<usize>,
+        forbid_commands: bool,
+    ) -> Result<Vec<SmtSExpr>, String> {
+        if forbid_commands && src.contains(';') {
+            return Err(format!(
+                "SmtCommentInExpressionForbidden in {label}: `;` line comment forbidden inside expression"
+            ));
+        }
+        let mut depth: i64 = 0;
+        for line in src.split(['\n', '\r']) {
+            let code = line.split(';').next().unwrap_or("");
+            for ch in code.chars() {
+                if ch == '(' {
+                    depth += 1;
+                } else if ch == ')' {
+                    depth -= 1;
+                    if depth < 0 {
+                        return Err(format!(
+                            "UnbalancedClosingParenInSmtSpec in {label}: extra `)`"
+                        ));
+                    }
+                }
+            }
+        }
+        if depth != 0 {
+            return Err(format!(
+                "UnclosedOpeningParenInSmtSpec in {label}: {depth} unclosed `(`"
+            ));
+        }
+        let parsed = parse_smt_sexprs(src);
+        if let Some(exp_n) = expected_count {
+            if parsed.len() != exp_n {
+                return Err(format!(
+                    "MalformedSmtSExprCount in {label}: expected {exp_n} S-expression(s), found {}",
+                    parsed.len()
+                ));
+            }
+        }
+        fn max_depth(se: &SmtSExpr) -> usize {
+            match se {
+                SmtSExpr::Atom(_) => 1,
+                SmtSExpr::List(xs) => 1 + xs.iter().map(max_depth).max().unwrap_or(0),
+            }
+        }
+        fn find_invalid_atom(se: &SmtSExpr) -> Option<&str> {
+            match se {
+                SmtSExpr::Atom(a) => (!is_valid_smt_atom(a)).then_some(a.as_str()),
+                SmtSExpr::List(xs) => xs.iter().find_map(find_invalid_atom),
+            }
+        }
+        fn find_cmd<'a>(se: &'a SmtSExpr, cmds: &[&str]) -> Option<&'a str> {
+            match se {
+                SmtSExpr::Atom(a) => cmds.contains(&a.as_str()).then_some(a.as_str()),
+                SmtSExpr::List(xs) => xs.iter().find_map(|x| find_cmd(x, cmds)),
+            }
+        }
+        for se in &parsed {
+            if max_depth(se) > 64 {
+                return Err(format!("SmtAstDepthLimitExceeded in {label}: depth > 64"));
+            }
+            if let Some(bad_atom) = find_invalid_atom(se) {
+                return Err(format!(
+                    "InvalidSmtLexicalAtom in {label}: `{bad_atom}` violates canonical SMT-LIB2 token boundaries"
+                ));
+            }
+            if forbid_commands {
+                if let Some(cmd) = find_cmd(se, DISALLOWED_EXPR_COMMANDS) {
+                    return Err(format!(
+                        "SmtCommandInjectionForbidden in {label}: command `{cmd}` forbidden in expression"
+                    ));
+                }
+            }
+        }
+        Ok(parsed)
+    }
+
     // Recursive S-expression + live Z3 2-copy variability (`Q3b`), `define-fun` essentiality (`Q3c`),
     // and Beth definability non-pinning (`Q3d`) guards against constant & parametric output pinning!
-    let decl_sexprs = parse_smt_sexprs(spec.declarations);
+    let decl_sexprs = check_balanced_parens_and_depth(
+        &format!("{}:declarations", spec.id),
+        spec.declarations,
+        None,
+        false,
+    )?;
+    let _ = check_balanced_parens_and_depth(
+        &format!("{}:lhs_expr", spec.id),
+        spec.lhs_expr,
+        Some(1),
+        true,
+    )?;
+    let _ = check_balanced_parens_and_depth(
+        &format!("{}:rhs_expr", spec.id),
+        spec.rhs_expr,
+        Some(1),
+        true,
+    )?;
+    for &(pname, p_src) in &spec.premises {
+        let _ = check_balanced_parens_and_depth(
+            &format!("{}:premise:{pname}", spec.id),
+            p_src,
+            Some(1),
+            true,
+        )?;
+    }
+    for &(bname, g_src) in &spec.branch_guards {
+        let _ = check_balanced_parens_and_depth(
+            &format!("{}:branch_guard:{bname}", spec.id),
+            g_src,
+            Some(1),
+            true,
+        )?;
+    }
     let mut declared_sorts = std::collections::BTreeSet::new();
     let mut declared_uninterp = std::collections::BTreeSet::new();
     let mut zero_arity_uninterp = std::collections::BTreeSet::new();
@@ -337,6 +663,8 @@ pub fn verify_4gate_smt_meta_theorem(
     let mut declare_fun_ret_sorts: std::collections::BTreeMap<String, String> =
         std::collections::BTreeMap::new();
     let mut decls_opaque = String::new();
+    let mut all_top_declared_names: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
     for se in &decl_sexprs {
         let SmtSExpr::List(items) = se else {
             return Err(format!(
@@ -356,6 +684,18 @@ pub fn verify_4gate_smt_meta_theorem(
                 spec.id
             ));
         };
+        if is_reserved_smt_identifier(sym) {
+            return Err(format!(
+                "ReservedSmtIdentifierForbidden in {}: top-level symbol `{sym}` shadows reserved SMT-LIB2 identifier",
+                spec.id
+            ));
+        }
+        if !all_top_declared_names.insert(sym.clone()) {
+            return Err(format!(
+                "DuplicateTopLevelSymbolDeclarationForbidden in {}: symbol `{sym}` declared multiple times",
+                spec.id
+            ));
+        }
         match kw.as_str() {
             "declare-sort" if items.len() == 3 => {
                 declared_sorts.insert(sym.clone());
@@ -453,6 +793,172 @@ pub fn verify_4gate_smt_meta_theorem(
             "MissingDefineFunSemantics in {}: theorem must define at least one domain `(define-fun ...)`",
             spec.id
         ));
+    }
+
+    // `[R37-B-CRIT-01]`: Forbid `define-fun` formal parameters and `let`/`forall`/`exists` local binders
+    // from shadowing ANY top-level symbol in `all_top_declared_names`!
+    for (df_nm, plist) in &define_fun_param_lists {
+        let mut seen_p = std::collections::BTreeSet::new();
+        for pn in plist {
+            if is_reserved_smt_identifier(pn) {
+                return Err(format!(
+                    "ReservedSmtIdentifierForbidden in {}: parameter `{pn}` of `{df_nm}` shadows reserved SMT-LIB2 identifier",
+                    spec.id
+                ));
+            }
+            if !seen_p.insert(pn.as_str()) {
+                return Err(format!(
+                    "DuplicateDefineFunParamForbidden in {}: `{df_nm}` repeats parameter `{pn}`",
+                    spec.id
+                ));
+            }
+            if all_top_declared_names.contains(pn) {
+                return Err(format!(
+                    "ShadowingTopLevelSymbolInBinderForbidden in {}: parameter `{pn}` of `{df_nm}` shadows top-level symbol",
+                    spec.id
+                ));
+            }
+        }
+    }
+    fn validate_local_binders_and_qf(
+        se: &SmtSExpr,
+        enclosing_bound: &std::collections::BTreeSet<String>,
+    ) -> Result<(), String> {
+        match se {
+            SmtSExpr::Atom(a) => {
+                if a == "forall" || a == "exists" {
+                    return Err(format!(
+                        "QuantifierForbiddenInQfMetaTheorem: `{a}` is forbidden"
+                    ));
+                }
+                Ok(())
+            }
+            SmtSExpr::List(xs) => {
+                if let Some(SmtSExpr::Atom(op)) = xs.first() {
+                    if op == "forall" || op == "exists" {
+                        return Err(format!(
+                            "QuantifierForbiddenInQfMetaTheorem: `{op}` is forbidden"
+                        ));
+                    }
+                    if op == "let" {
+                        if xs.len() != 3 {
+                            return Err(
+                                "MalformedLetSExpr: expected `(let ((b rhs)...) body)`".to_string()
+                            );
+                        }
+                        let SmtSExpr::List(bs) = &xs[1] else {
+                            return Err(
+                                "MalformedLetSExpr: `let` bindings must be a list".to_string()
+                            );
+                        };
+                        if bs.is_empty() {
+                            return Err(
+                                "MalformedLetSExpr: empty `let` binding list forbidden".to_string()
+                            );
+                        }
+                        let mut next_bound = enclosing_bound.clone();
+                        let mut seen_parallel = std::collections::BTreeSet::new();
+                        for b in bs {
+                            let SmtSExpr::List(pair) = b else {
+                                return Err(
+                                    "MalformedLetSExpr: each `let` binding must be `(sym rhs)`"
+                                        .to_string(),
+                                );
+                            };
+                            if pair.len() != 2 {
+                                return Err(
+                                    "MalformedLetSExpr: `let` binding pair must have length 2"
+                                        .to_string(),
+                                );
+                            }
+                            let SmtSExpr::Atom(bn) = &pair[0] else {
+                                return Err("MalformedLetSExpr: `let` binder name must be an atom"
+                                    .to_string());
+                            };
+                            if bn.is_empty() || is_reserved_smt_identifier(bn) {
+                                return Err(format!(
+                                    "MalformedLetSExpr: invalid or reserved binder `{bn}`"
+                                ));
+                            }
+                            if enclosing_bound.contains(bn) {
+                                return Err(format!(
+                                    "ShadowingBinderForbidden: local `let` binder `{bn}` shadows enclosing parameter/binder/symbol"
+                                ));
+                            }
+                            if !seen_parallel.insert(bn.clone()) {
+                                return Err(format!(
+                                    "DuplicateParallelLetBinderForbidden: `{bn}` bound twice in same `let`"
+                                ));
+                            }
+                            validate_local_binders_and_qf(&pair[1], enclosing_bound)?;
+                            next_bound.insert(bn.clone());
+                        }
+                        return validate_local_binders_and_qf(&xs[2], &next_bound);
+                    }
+                }
+                for x in xs {
+                    validate_local_binders_and_qf(x, enclosing_bound)?;
+                }
+                Ok(())
+            }
+        }
+    }
+    if define_fun_bodies.len() > 24 {
+        return Err(format!(
+            "ExcessiveDefineFunCount in {}: {} > 24",
+            spec.id,
+            define_fun_bodies.len()
+        ));
+    }
+    for dse in &decl_sexprs {
+        if let SmtSExpr::List(xs) = dse {
+            if xs.len() == 5 && matches!(&xs[0], SmtSExpr::Atom(op) if op == "define-fun") {
+                let mut b_atoms = std::collections::BTreeSet::new();
+                collect_all_atoms(&xs[4], &mut b_atoms);
+                for cmd in DISALLOWED_EXPR_COMMANDS {
+                    if b_atoms.contains(*cmd) {
+                        return Err(format!(
+                            "SmtCommandInjectionForbidden in {}: `{cmd}` inside `define-fun` body",
+                            spec.id
+                        ));
+                    }
+                }
+                let mut df_scope = all_top_declared_names.clone();
+                if let SmtSExpr::Atom(df_nm) = &xs[1] {
+                    if let Some(ps) = define_fun_param_lists.get(df_nm) {
+                        for pn in ps {
+                            df_scope.insert(pn.clone());
+                        }
+                    }
+                }
+                validate_local_binders_and_qf(&xs[4], &df_scope)
+                    .map_err(|e| format!("{e} in {}", spec.id))?;
+            } else {
+                for sub in xs.iter().skip(1) {
+                    validate_local_binders_and_qf(sub, &all_top_declared_names)
+                        .map_err(|e| format!("{e} in {}", spec.id))?;
+                }
+            }
+        }
+    }
+    for (_, p_src) in &spec.premises {
+        for pse in parse_smt_sexprs(p_src) {
+            validate_local_binders_and_qf(&pse, &all_top_declared_names)
+                .map_err(|e| format!("{e} in {}", spec.id))?;
+        }
+    }
+    for (_, g_src) in &spec.branch_guards {
+        for gse in parse_smt_sexprs(g_src) {
+            validate_local_binders_and_qf(&gse, &all_top_declared_names)
+                .map_err(|e| format!("{e} in {}", spec.id))?;
+        }
+    }
+    for cse in parse_smt_sexprs(spec.lhs_expr)
+        .into_iter()
+        .chain(parse_smt_sexprs(spec.rhs_expr))
+    {
+        validate_local_binders_and_qf(&cse, &all_top_declared_names)
+            .map_err(|e| format!("{e} in {}", spec.id))?;
     }
 
     fn collect_all_atoms(se: &SmtSExpr, out: &mut std::collections::BTreeSet<String>) {
@@ -601,23 +1107,144 @@ pub fn verify_4gate_smt_meta_theorem(
         .intersection(&declared_uninterp)
         .cloned()
         .collect();
-    // `[R35-A-CRIT-01]` & `[R35-B-CRIT-01]`: Parameterized (`arity >= 1`) `define-fun` bodies MUST be pure
-    // functions of their formal parameters (never capturing free `0`-arity uninterpreted constants in
-    // `zero_arity_uninterp` unless shadowed by a formal parameter name)!
+    // `[R35-A-CRIT-01]`, `[R35-B-CRIT-01]`, & `[R36-B-CRIT-03]`:
+    // Compute lexically free `0`-arity uninterpreted constants and direct `define-fun` callees
+    // per `define-fun` BEFORE transitive call-graph closure, so a caller's formal parameter `b`
+    // can NEVER shadow a callee `0`-arity helper `leak_b` that lexically captured global `b`!
+    fn collect_lexical_free_and_callees(
+        se: &SmtSExpr,
+        bound: &std::collections::BTreeSet<String>,
+        zero_uninterp: &std::collections::BTreeSet<String>,
+        known_defs: &std::collections::BTreeMap<String, SmtSExpr>,
+        free_out: &mut std::collections::BTreeSet<String>,
+        callees_out: &mut std::collections::BTreeSet<String>,
+    ) {
+        match se {
+            SmtSExpr::Atom(a) => {
+                if !bound.contains(a) {
+                    if zero_uninterp.contains(a) {
+                        free_out.insert(a.clone());
+                    }
+                    if known_defs.contains_key(a) {
+                        callees_out.insert(a.clone());
+                    }
+                }
+            }
+            SmtSExpr::List(xs) => {
+                if xs.len() == 3 && matches!(&xs[0], SmtSExpr::Atom(op) if op == "let") {
+                    if let SmtSExpr::List(bindings) = &xs[1] {
+                        let mut next_bound = bound.clone();
+                        for b in bindings {
+                            if let SmtSExpr::List(pair) = b {
+                                if pair.len() == 2 {
+                                    collect_lexical_free_and_callees(
+                                        &pair[1],
+                                        bound,
+                                        zero_uninterp,
+                                        known_defs,
+                                        free_out,
+                                        callees_out,
+                                    );
+                                    if let SmtSExpr::Atom(vnm) = &pair[0] {
+                                        next_bound.insert(vnm.clone());
+                                    }
+                                }
+                            }
+                        }
+                        collect_lexical_free_and_callees(
+                            &xs[2],
+                            &next_bound,
+                            zero_uninterp,
+                            known_defs,
+                            free_out,
+                            callees_out,
+                        );
+                        return;
+                    }
+                }
+                if xs.len() == 3
+                    && matches!(
+                        &xs[0],
+                        SmtSExpr::Atom(op) if op == "forall" || op == "exists"
+                    )
+                {
+                    if let SmtSExpr::List(vars) = &xs[1] {
+                        let mut next_bound = bound.clone();
+                        for v in vars {
+                            if let SmtSExpr::List(pair) = v {
+                                if let Some(SmtSExpr::Atom(vnm)) = pair.first() {
+                                    next_bound.insert(vnm.clone());
+                                }
+                            }
+                        }
+                        collect_lexical_free_and_callees(
+                            &xs[2],
+                            &next_bound,
+                            zero_uninterp,
+                            known_defs,
+                            free_out,
+                            callees_out,
+                        );
+                        return;
+                    }
+                }
+                for x in xs {
+                    collect_lexical_free_and_callees(
+                        x,
+                        bound,
+                        zero_uninterp,
+                        known_defs,
+                        free_out,
+                        callees_out,
+                    );
+                }
+            }
+        }
+    }
+
+    let mut df_direct_free: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    let mut df_callees: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
     for (df_nm, df_body) in &define_fun_bodies {
-        if let Some(params) = define_fun_param_lists.get(df_nm) {
-            if !params.is_empty() {
-                let param_set: std::collections::BTreeSet<&str> =
-                    params.iter().map(String::as_str).collect();
-                let mut body_atoms = std::collections::BTreeSet::new();
-                collect_all_atoms(df_body, &mut body_atoms);
-                close_atoms_over_defs(&mut body_atoms, &define_fun_bodies);
-                for u in &zero_arity_uninterp {
-                    if !param_set.contains(u.as_str()) && body_atoms.contains(u) {
+        let bound_params: std::collections::BTreeSet<String> = define_fun_param_lists
+            .get(df_nm)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        let mut fset = std::collections::BTreeSet::new();
+        let mut cset = std::collections::BTreeSet::new();
+        collect_lexical_free_and_callees(
+            df_body,
+            &bound_params,
+            &zero_arity_uninterp,
+            &define_fun_bodies,
+            &mut fset,
+            &mut cset,
+        );
+        df_direct_free.insert(df_nm.clone(), fset);
+        df_callees.insert(df_nm.clone(), cset);
+    }
+    for (df_nm, params) in &define_fun_param_lists {
+        if !params.is_empty() {
+            let mut visited = std::collections::BTreeSet::new();
+            let mut stack = vec![df_nm.clone()];
+            while let Some(cur_df) = stack.pop() {
+                if !visited.insert(cur_df.clone()) {
+                    continue;
+                }
+                if let Some(fset) = df_direct_free.get(&cur_df) {
+                    if let Some(u) = fset.iter().next() {
                         return Err(format!(
-                            "FreeZeroArityCaptureInDefineFunForbidden in {}: parameterized `(define-fun {df_nm} ...)` captures free 0-arity symbol `{u}`",
+                            "FreeZeroArityCaptureInDefineFunForbidden in {}: parameterized `(define-fun {df_nm} ...)` transitively captures lexically free 0-arity symbol `{u}` (via `{cur_df}`)",
                             spec.id
                         ));
+                    }
+                }
+                if let Some(cs) = df_callees.get(&cur_df) {
+                    for callee in cs {
+                        stack.push(callee.clone());
                     }
                 }
             }
@@ -862,18 +1489,22 @@ pub fn verify_4gate_smt_meta_theorem(
         const COMP_OPS: &[&str] = &[
             "bvadd", "bvsub", "bvxor", "bvxnor", "bvand", "bvnand", "bvor", "bvnor", "bvnot",
             "bvneg", "bvmul", "bvudiv", "bvurem", "bvsdiv", "bvsrem", "bvsmod", "bvshl", "bvlshr",
-            "bvashr", "bvcomp", "concat", "+", "-", "*", "div", "mod", "abs", "xor",
+            "bvashr", "bvcomp", "concat", "+", "-", "*", "div", "mod", "abs", "xor", "as", "!",
+            "fp",
         ];
         match head {
-            SmtSExpr::Atom(op) => COMP_OPS.contains(&op.as_str()),
+            SmtSExpr::Atom(op) => COMP_OPS.contains(&op.as_str()) || op.starts_with("fp."),
             SmtSExpr::List(ixs) => {
-                matches!(ixs.first(), Some(SmtSExpr::Atom(u)) if u == "_")
+                matches!(ixs.first(), Some(SmtSExpr::Atom(u)) if u == "_" || u == "as")
             }
         }
     }
     fn zeta_reduce_lets(se: &SmtSExpr, fuel: usize) -> SmtSExpr {
-        if fuel == 0 {
+        if !sexpr_contains_atom(se, "let") {
             return se.clone();
+        }
+        if fuel == 0 {
+            return SmtSExpr::Atom("__FUEL_EXHAUSTED__".to_string());
         }
         match se {
             SmtSExpr::Atom(_) => se.clone(),
@@ -893,47 +1524,9 @@ pub fn verify_4gate_smt_meta_theorem(
                             }
                         }
                     }
-                    // Simple substitution on `xs[2]` before recursing
-                    fn subst_local(
-                        e: &SmtSExpr,
-                        m: &std::collections::BTreeMap<String, SmtSExpr>,
-                    ) -> SmtSExpr {
-                        match e {
-                            SmtSExpr::Atom(a) => m.get(a).cloned().unwrap_or_else(|| e.clone()),
-                            SmtSExpr::List(items) => {
-                                if items.len() >= 3
-                                    && matches!(&items[0], SmtSExpr::Atom(op) if op == "let")
-                                {
-                                    let mut m2 = m.clone();
-                                    let mut nb = Vec::new();
-                                    if let SmtSExpr::List(bs) = &items[1] {
-                                        for b in bs {
-                                            if let SmtSExpr::List(p) = b {
-                                                if p.len() == 2 {
-                                                    let nr = subst_local(&p[1], m);
-                                                    if let SmtSExpr::Atom(bn) = &p[0] {
-                                                        m2.remove(bn);
-                                                    }
-                                                    nb.push(SmtSExpr::List(vec![p[0].clone(), nr]));
-                                                    continue;
-                                                }
-                                            }
-                                            nb.push(subst_local(b, m));
-                                        }
-                                    }
-                                    return SmtSExpr::List(vec![
-                                        items[0].clone(),
-                                        SmtSExpr::List(nb),
-                                        subst_local(&items[2], &m2),
-                                    ]);
-                                }
-                                SmtSExpr::List(items.iter().map(|x| subst_local(x, m)).collect())
-                            }
-                        }
-                    }
-                    return zeta_reduce_lets(&subst_local(&xs[2], &lmap), fuel - 1);
+                    return zeta_reduce_lets(&subst_smt_sexpr(&xs[2], &lmap), fuel - 1);
                 }
-                SmtSExpr::List(xs.iter().map(|x| zeta_reduce_lets(x, fuel - 1)).collect())
+                SmtSExpr::List(xs.iter().map(|x| zeta_reduce_lets(x, fuel)).collect())
             }
         }
     }
@@ -971,9 +1564,9 @@ pub fn verify_4gate_smt_meta_theorem(
         fuel: usize,
     ) -> SmtSExpr {
         if fuel == 0 {
-            return se.clone();
+            return SmtSExpr::Atom("__FUEL_EXHAUSTED__".to_string());
         }
-        let z = zeta_reduce_lets(se, 16);
+        let z = zeta_reduce_lets(se, 256);
         match &z {
             SmtSExpr::Atom(nm)
                 if df_params.get(nm).is_some_and(Vec::is_empty)
@@ -999,20 +1592,8 @@ pub fn verify_4gate_smt_meta_theorem(
                                 for (pn, pv) in ps.iter().zip(xs[1..].iter()) {
                                     pmap.insert(pn.clone(), pv.clone());
                                 }
-                                fn subst_p(
-                                    e: &SmtSExpr,
-                                    m: &std::collections::BTreeMap<String, SmtSExpr>,
-                                ) -> SmtSExpr {
-                                    match e {
-                                        SmtSExpr::Atom(a) => {
-                                            m.get(a).cloned().unwrap_or_else(|| e.clone())
-                                        }
-                                        SmtSExpr::List(items) => SmtSExpr::List(
-                                            items.iter().map(|c| subst_p(c, m)).collect(),
-                                        ),
-                                    }
-                                }
-                                let inst = subst_p(b, &pmap);
+                                let b_red = zeta_reduce_lets(b, 256);
+                                let inst = subst_smt_sexpr(&b_red, &pmap);
                                 return expand_bool_concl_spine(
                                     &inst,
                                     df_params,
@@ -1032,7 +1613,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                 df_params,
                                 df_ret_sorts,
                                 df_bodies,
-                                fuel - 1,
+                                fuel,
                             ));
                         }
                         return SmtSExpr::List(out);
@@ -1045,21 +1626,21 @@ pub fn verify_4gate_smt_meta_theorem(
                                 df_params,
                                 df_ret_sorts,
                                 df_bodies,
-                                fuel - 1,
+                                fuel,
                             ),
                             expand_bool_concl_spine(
                                 &xs[2],
                                 df_params,
                                 df_ret_sorts,
                                 df_bodies,
-                                fuel - 1,
+                                fuel,
                             ),
                             expand_bool_concl_spine(
                                 &xs[3],
                                 df_params,
                                 df_ret_sorts,
                                 df_bodies,
-                                fuel - 1,
+                                fuel,
                             ),
                         ]);
                     }
@@ -1068,6 +1649,20 @@ pub fn verify_4gate_smt_meta_theorem(
             }
             _ => z,
         }
+    }
+    fn parse_bv_sort_width(sort_s: &str) -> Option<usize> {
+        let parsed = parse_smt_sexprs(sort_s);
+        if let Some(SmtSExpr::List(xs)) = parsed.first() {
+            if xs.len() == 3
+                && matches!(&xs[0], SmtSExpr::Atom(u) if u == "_")
+                && matches!(&xs[1], SmtSExpr::Atom(b) if b == "BitVec")
+            {
+                if let SmtSExpr::Atom(w) = &xs[2] {
+                    return w.parse::<usize>().ok();
+                }
+            }
+        }
+        None
     }
     fn infer_sexpr_sort(
         se: &SmtSExpr,
@@ -1084,6 +1679,37 @@ pub fn verify_4gate_smt_meta_theorem(
             SmtSExpr::Atom(a) => {
                 if a == "true" || a == "false" {
                     Some("Bool".to_string())
+                } else if matches!(
+                    a.as_str(),
+                    "RNE"
+                        | "RNA"
+                        | "RTP"
+                        | "RTN"
+                        | "RTZ"
+                        | "roundNearestTiesToEven"
+                        | "roundNearestTiesToAway"
+                        | "roundTowardPositive"
+                        | "roundTowardNegative"
+                        | "roundTowardZero"
+                ) {
+                    Some("RoundingMode".to_string())
+                } else if a.starts_with("#x")
+                    && a.len() > 2
+                    && a[2..].chars().all(|c| c.is_ascii_hexdigit())
+                {
+                    Some(format!("(_ BitVec {})", (a.len() - 2) * 4))
+                } else if a.starts_with("#b")
+                    && a.len() > 2
+                    && a[2..].chars().all(|c| c == '0' || c == '1')
+                {
+                    Some(format!("(_ BitVec {})", a.len() - 2))
+                } else if !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) {
+                    Some("Int".to_string())
+                } else if a.contains('.')
+                    && a.split('.').count() == 2
+                    && a.chars().all(|c| c.is_ascii_digit() || c == '.')
+                {
+                    Some("Real".to_string())
                 } else {
                     bound_sorts
                         .get(a)
@@ -1091,6 +1717,31 @@ pub fn verify_4gate_smt_meta_theorem(
                         .or_else(|| df_ret_sorts.get(a))
                         .cloned()
                 }
+            }
+            SmtSExpr::List(xs)
+                if xs.len() >= 3 && matches!(&xs[0], SmtSExpr::Atom(u) if u == "_") =>
+            {
+                if xs.len() == 3 {
+                    if let (SmtSExpr::Atom(bv), SmtSExpr::Atom(w)) = (&xs[1], &xs[2]) {
+                        if bv.starts_with("bv")
+                            && bv.len() > 2
+                            && bv[2..].chars().all(|c| c.is_ascii_digit())
+                        {
+                            if let Ok(wn) = w.parse::<usize>() {
+                                return Some(format!("(_ BitVec {wn})"));
+                            }
+                        }
+                    }
+                } else if xs.len() == 4 {
+                    if let (SmtSExpr::Atom(fpc), SmtSExpr::Atom(eb), SmtSExpr::Atom(sb)) =
+                        (&xs[1], &xs[2], &xs[3])
+                    {
+                        if matches!(fpc.as_str(), "+zero" | "-zero" | "+oo" | "-oo" | "NaN") {
+                            return Some(format!("(_ FloatingPoint {eb} {sb})"));
+                        }
+                    }
+                }
+                None
             }
             SmtSExpr::List(xs) if !xs.is_empty() => match &xs[0] {
                 SmtSExpr::Atom(op) => {
@@ -1114,8 +1765,127 @@ pub fn verify_4gate_smt_meta_theorem(
                             | "bvsle"
                             | "bvsgt"
                             | "bvsge"
+                            | "fp.leq"
+                            | "fp.lt"
+                            | "fp.geq"
+                            | "fp.gt"
+                            | "fp.eq"
+                            | "fp.isNormal"
+                            | "fp.isSubnormal"
+                            | "fp.isZero"
+                            | "fp.isInfinite"
+                            | "fp.isNaN"
+                            | "fp.isNegative"
+                            | "fp.isPositive"
                     ) {
                         Some("Bool".to_string())
+                    } else if op == "bvcomp" && xs.len() == 3 {
+                        Some("(_ BitVec 1)".to_string())
+                    } else if matches!(
+                        op.as_str(),
+                        "bvnot"
+                            | "bvneg"
+                            | "bvand"
+                            | "bvnand"
+                            | "bvor"
+                            | "bvnor"
+                            | "bvxor"
+                            | "bvxnor"
+                            | "bvadd"
+                            | "bvsub"
+                            | "bvmul"
+                            | "bvudiv"
+                            | "bvurem"
+                            | "bvsdiv"
+                            | "bvsrem"
+                            | "bvsmod"
+                            | "bvshl"
+                            | "bvlshr"
+                            | "bvashr"
+                            | "+"
+                            | "-"
+                            | "*"
+                            | "/"
+                            | "div"
+                            | "mod"
+                            | "rem"
+                            | "abs"
+                            | "fp.abs"
+                            | "fp.neg"
+                            | "fp.rem"
+                            | "fp.min"
+                            | "fp.max"
+                    ) && xs.len() >= 2
+                    {
+                        infer_sexpr_sort(
+                            &xs[1],
+                            zero_sorts,
+                            decl_ret_sorts,
+                            df_ret_sorts,
+                            bound_sorts,
+                            fuel - 1,
+                        )
+                    } else if matches!(
+                        op.as_str(),
+                        "fp.add"
+                            | "fp.sub"
+                            | "fp.mul"
+                            | "fp.div"
+                            | "fp.fma"
+                            | "fp.sqrt"
+                            | "fp.roundToIntegral"
+                    ) && xs.len() >= 3
+                    {
+                        infer_sexpr_sort(
+                            &xs[2],
+                            zero_sorts,
+                            decl_ret_sorts,
+                            df_ret_sorts,
+                            bound_sorts,
+                            fuel - 1,
+                        )
+                    } else if op == "fp" && xs.len() == 4 {
+                        let es = infer_sexpr_sort(
+                            &xs[2],
+                            zero_sorts,
+                            decl_ret_sorts,
+                            df_ret_sorts,
+                            bound_sorts,
+                            fuel - 1,
+                        )?;
+                        let ss = infer_sexpr_sort(
+                            &xs[3],
+                            zero_sorts,
+                            decl_ret_sorts,
+                            df_ret_sorts,
+                            bound_sorts,
+                            fuel - 1,
+                        )?;
+                        let eb = parse_bv_sort_width(&es)?;
+                        let sb_minus_1 = parse_bv_sort_width(&ss)?;
+                        Some(format!("(_ FloatingPoint {eb} {})", sb_minus_1 + 1))
+                    } else if matches!(
+                        op.as_str(),
+                        "bv2nat" | "ubv_to_int" | "sbv_to_int" | "to_int"
+                    ) && xs.len() == 2
+                    {
+                        Some("Int".to_string())
+                    } else if matches!(op.as_str(), "to_real" | "fp.to_real") && xs.len() == 2 {
+                        Some("Real".to_string())
+                    } else if op == "concat" && xs.len() >= 3 {
+                        let mut total_w = 0usize;
+                        for arg in &xs[1..] {
+                            let s = infer_sexpr_sort(
+                                arg,
+                                zero_sorts,
+                                decl_ret_sorts,
+                                df_ret_sorts,
+                                bound_sorts,
+                                fuel - 1,
+                            )?;
+                            total_w += parse_bv_sort_width(&s)?;
+                        }
+                        Some(format!("(_ BitVec {total_w})"))
                     } else if op == "select" && xs.len() == 3 {
                         let arr_s = infer_sexpr_sort(
                             &xs[1],
@@ -1156,6 +1926,16 @@ pub fn verify_4gate_smt_meta_theorem(
                             bound_sorts,
                             fuel - 1,
                         )
+                        .or_else(|| {
+                            infer_sexpr_sort(
+                                &xs[3],
+                                zero_sorts,
+                                decl_ret_sorts,
+                                df_ret_sorts,
+                                bound_sorts,
+                                fuel - 1,
+                            )
+                        })
                     } else if op == "let" && xs.len() == 3 {
                         let mut b2 = bound_sorts.clone();
                         if let SmtSExpr::List(bs) = &xs[1] {
@@ -1193,6 +1973,79 @@ pub fn verify_4gate_smt_meta_theorem(
                             .cloned()
                     }
                 }
+                SmtSExpr::List(ixs)
+                    if ixs.len() >= 2 && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_") =>
+                {
+                    if let SmtSExpr::Atom(iop) = &ixs[1] {
+                        if iop == "extract" && ixs.len() == 4 && xs.len() == 2 {
+                            if let (SmtSExpr::Atom(hi_s), SmtSExpr::Atom(lo_s)) = (&ixs[2], &ixs[3])
+                            {
+                                let hi = hi_s.parse::<usize>().ok()?;
+                                let lo = lo_s.parse::<usize>().ok()?;
+                                if hi >= lo {
+                                    return Some(format!("(_ BitVec {})", hi - lo + 1));
+                                }
+                            }
+                        } else if (iop == "zero_extend" || iop == "sign_extend")
+                            && ixs.len() == 3
+                            && xs.len() == 2
+                        {
+                            if let SmtSExpr::Atom(k_s) = &ixs[2] {
+                                let k = k_s.parse::<usize>().ok()?;
+                                let base_s = infer_sexpr_sort(
+                                    &xs[1],
+                                    zero_sorts,
+                                    decl_ret_sorts,
+                                    df_ret_sorts,
+                                    bound_sorts,
+                                    fuel - 1,
+                                )?;
+                                let w = parse_bv_sort_width(&base_s)?;
+                                return Some(format!("(_ BitVec {})", w + k));
+                            }
+                        } else if (iop == "rotate_left" || iop == "rotate_right")
+                            && ixs.len() == 3
+                            && xs.len() == 2
+                        {
+                            return infer_sexpr_sort(
+                                &xs[1],
+                                zero_sorts,
+                                decl_ret_sorts,
+                                df_ret_sorts,
+                                bound_sorts,
+                                fuel - 1,
+                            );
+                        } else if iop == "repeat" && ixs.len() == 3 && xs.len() == 2 {
+                            if let SmtSExpr::Atom(k_s) = &ixs[2] {
+                                let k = k_s.parse::<usize>().ok()?;
+                                let base_s = infer_sexpr_sort(
+                                    &xs[1],
+                                    zero_sorts,
+                                    decl_ret_sorts,
+                                    df_ret_sorts,
+                                    bound_sorts,
+                                    fuel - 1,
+                                )?;
+                                let w = parse_bv_sort_width(&base_s)?;
+                                return Some(format!("(_ BitVec {})", w * k));
+                            }
+                        } else if matches!(iop.as_str(), "int2bv" | "fp.to_ubv" | "fp.to_sbv")
+                            && ixs.len() == 3
+                        {
+                            if let SmtSExpr::Atom(w_s) = &ixs[2] {
+                                let w = w_s.parse::<usize>().ok()?;
+                                return Some(format!("(_ BitVec {w})"));
+                            }
+                        } else if matches!(iop.as_str(), "to_fp" | "to_fp_unsigned")
+                            && ixs.len() == 4
+                        {
+                            if let (SmtSExpr::Atom(eb), SmtSExpr::Atom(sb)) = (&ixs[2], &ixs[3]) {
+                                return Some(format!("(_ FloatingPoint {eb} {sb})"));
+                            }
+                        }
+                    }
+                    None
+                }
                 _ => None,
             },
             _ => None,
@@ -1207,7 +2060,7 @@ pub fn verify_4gate_smt_meta_theorem(
             &declare_fun_ret_sorts,
             &define_fun_ret_sorts,
             &empty_sort_env,
-            16,
+            256,
         )
         .as_deref()
             == Some("Bool")
@@ -1243,8 +2096,16 @@ pub fn verify_4gate_smt_meta_theorem(
                     &define_fun_param_lists,
                     &define_fun_ret_sorts,
                     &define_fun_bodies,
-                    24,
+                    256,
                 );
+                if sexpr_contains_atom(&b_zeta, "__FUEL_EXHAUSTED__")
+                    || sexpr_contains_atom(&b_zeta, "let")
+                {
+                    return Err(format!(
+                        "SmtExpansionFuelExhaustedOrUnreducedLet in {}: Boolean conclusion `{df_bool}`",
+                        spec.id
+                    ));
+                }
                 {
                     if has_theory_comp_wrapping_df(&b_zeta, &define_fun_bodies) {
                         return Err(format!(
@@ -1404,8 +2265,11 @@ pub fn verify_4gate_smt_meta_theorem(
                     &define_fun_param_lists,
                     &define_fun_ret_sorts,
                     &define_fun_bodies,
-                    24,
+                    256,
                 );
+                if sexpr_contains_atom(&b_exp, "__FUEL_EXHAUSTED__") {
+                    return Err(format!("SmtExpansionFuelExhausted in {}", spec.id));
+                }
                 let exp_items = match &b_exp {
                     SmtSExpr::List(xs) if xs.len() >= 2 => &xs[1..],
                     _ => &c_items[1..],
@@ -1528,8 +2392,11 @@ pub fn verify_4gate_smt_meta_theorem(
             &define_fun_param_lists,
             &define_fun_ret_sorts,
             &define_fun_bodies,
-            24,
+            256,
         );
+        if sexpr_contains_atom(&b_ineq_exp, "__FUEL_EXHAUSTED__") {
+            return Err(format!("SmtExpansionFuelExhausted in {}", spec.id));
+        }
         fn collect_all_ineqs(se: &SmtSExpr, out: &mut Vec<(String, SmtSExpr, SmtSExpr)>) {
             if let SmtSExpr::List(xs) = se {
                 if xs.len() == 3 {
@@ -1678,7 +2545,7 @@ pub fn verify_4gate_smt_meta_theorem(
                             define_fun_bound_params
                                 .get(dfn)
                                 .unwrap_or(&std::collections::BTreeSet::new()),
-                            16,
+                            256,
                         );
                         let mut dat = std::collections::BTreeSet::new();
                         collect_all_atoms(&dfb_exp, &mut dat);
@@ -1800,21 +2667,26 @@ pub fn verify_4gate_smt_meta_theorem(
                         let mut d_at = std::collections::BTreeSet::new();
                         collect_all_atoms(df_side, &mut d_at);
                         if d_at.iter().any(|x| define_fun_bodies.contains_key(x)) {
-                            let d_sort = infer_sexpr_sort(
+                            let Some(d_sort) = infer_sexpr_sort(
                                 df_side,
                                 &zero_arity_sorts,
                                 &declare_fun_ret_sorts,
                                 &define_fun_ret_sorts,
                                 &std::collections::BTreeMap::new(),
-                                16,
-                            );
+                                DEFAULT_UNFOLD_FUEL,
+                            ) else {
+                                return Err(format!(
+                                    "SmtSortInferenceFuelExhaustedOrIllSorted in {}: could not infer sort of inequality operand",
+                                    spec.id
+                                ));
+                            };
                             let ds_str = render_smt_sexpr_renamed(
                                 df_side,
                                 &std::collections::BTreeSet::new(),
                                 "",
                             );
                             for (u_nm, u_sr) in &zero_arity_sorts {
-                                if d_sort.as_deref() == Some(u_sr.as_str())
+                                if d_sort == *u_sr
                                     && !explicit_eq_pairs.contains(&(ds_str.clone(), u_nm.clone()))
                                 {
                                     let mut q_deq = format!(
@@ -1953,7 +2825,15 @@ pub fn verify_4gate_smt_meta_theorem(
         None
     }
     for (_, p_src) in &spec.premises {
-        for pse in parse_smt_sexprs(p_src) {
+        let p_parsed = parse_smt_sexprs(p_src);
+        if p_parsed.len() != 1 {
+            return Err(format!(
+                "MalformedPremiseSExprCount in {}: expected 1 S-expression, got {}",
+                spec.id,
+                p_parsed.len()
+            ));
+        }
+        for pse in p_parsed {
             if let Some(bad_sym) =
                 find_premise_bound_alias_in_sexpr(&pse, &declared_uninterp, &concl_atoms)
             {
@@ -1967,8 +2847,19 @@ pub fn verify_4gate_smt_meta_theorem(
                 &define_fun_param_lists,
                 &define_fun_bodies,
                 &std::collections::BTreeSet::new(),
-                24,
+                256,
             );
+            let mut exp_atoms = std::collections::BTreeSet::new();
+            collect_all_atoms(&pse_exp, &mut exp_atoms);
+            if exp_atoms.contains("__FUEL_EXHAUSTED__")
+                || exp_atoms.contains("let")
+                || exp_atoms.iter().any(|a| define_fun_bodies.contains_key(a))
+            {
+                return Err(format!(
+                    "SmtExpansionFuelExhaustedOrUnexpandedPremise in {}",
+                    spec.id
+                ));
+            }
             if let Some(bad_uf) = find_compound_uninterp_app_in_premise(
                 &pse_exp,
                 &declared_uninterp,
@@ -1982,7 +2873,7 @@ pub fn verify_4gate_smt_meta_theorem(
         }
     }
 
-    let conclusion = format!("(= {} {})", spec.lhs_expr, spec.rhs_expr);
+    let conclusion = format!("(= {}\n{}\n)", spec.lhs_expr, spec.rhs_expr);
 
     // Gate Q1: `Premises ∧ ¬Conclusion == UNSAT` + minimal unsat core check
     let mut q1 = String::from("(set-option :produce-unsat-cores true)\n");
@@ -1990,9 +2881,9 @@ pub fn verify_4gate_smt_meta_theorem(
     q1.push_str(spec.declarations);
     q1.push('\n');
     for (pname, pexpr) in &spec.premises {
-        let _ = writeln!(q1, "(assert (! {pexpr} :named {pname}))");
+        let _ = writeln!(q1, "(assert (! {pexpr}\n :named {pname}))");
     }
-    let _ = writeln!(q1, "(assert (! (not {conclusion}) :named neg_goal))");
+    let _ = writeln!(q1, "(assert (! (not {conclusion}\n) :named neg_goal))");
     q1.push_str("(check-sat)\n(get-unsat-core)\n");
     let q1_out = run_z3_stdin(z3_path, &q1)?;
     let mut q1_lines = q1_out.lines();
@@ -2114,41 +3005,82 @@ pub fn verify_4gate_smt_meta_theorem(
         se: &SmtSExpr,
         subst: &std::collections::BTreeMap<String, SmtSExpr>,
     ) -> SmtSExpr {
-        match se {
-            SmtSExpr::Atom(a) => subst.get(a).cloned().unwrap_or_else(|| se.clone()),
-            SmtSExpr::List(items) => {
-                if items.len() >= 3 && matches!(&items[0], SmtSExpr::Atom(op) if op == "let") {
-                    let mut next_subst = subst.clone();
-                    let mut new_bindings = Vec::new();
-                    if let SmtSExpr::List(bindings) = &items[1] {
-                        for b in bindings {
-                            if let SmtSExpr::List(pair) = b {
-                                if pair.len() == 2 {
-                                    let new_rhs = subst_smt_sexpr(&pair[1], subst);
-                                    if let SmtSExpr::Atom(bn) = &pair[0] {
-                                        next_subst.remove(bn);
-                                    }
-                                    new_bindings
-                                        .push(SmtSExpr::List(vec![pair[0].clone(), new_rhs]));
-                                    continue;
-                                }
-                            }
-                            new_bindings.push(subst_smt_sexpr(b, subst));
+        fn subst_alpha(
+            se: &SmtSExpr,
+            subst: &std::collections::BTreeMap<String, SmtSExpr>,
+            depth: usize,
+        ) -> SmtSExpr {
+            match se {
+                SmtSExpr::Atom(a) => subst.get(a).cloned().unwrap_or_else(|| se.clone()),
+                SmtSExpr::List(items) => {
+                    if items.len() >= 3 && matches!(&items[0], SmtSExpr::Atom(op) if op == "let") {
+                        let mut free_in_rhs = std::collections::BTreeSet::new();
+                        for v in subst.values() {
+                            collect_all_atoms(v, &mut free_in_rhs);
                         }
+                        let mut body_atoms = std::collections::BTreeSet::new();
+                        collect_all_atoms(&items[2], &mut body_atoms);
+                        let mut next_subst = subst.clone();
+                        let mut new_bindings = Vec::new();
+                        if let SmtSExpr::List(bindings) = &items[1] {
+                            for (b_idx, b) in bindings.iter().enumerate() {
+                                if let SmtSExpr::List(pair) = b {
+                                    if pair.len() == 2 {
+                                        let new_rhs = subst_alpha(&pair[1], subst, depth + 1);
+                                        if let SmtSExpr::Atom(bn) = &pair[0] {
+                                            if free_in_rhs.contains(bn) {
+                                                let mut k = 0usize;
+                                                let fresh = loop {
+                                                    let cand =
+                                                        format!("__alpha_let_{depth}_{b_idx}_{k}");
+                                                    if !free_in_rhs.contains(&cand)
+                                                        && !body_atoms.contains(&cand)
+                                                        && !subst.contains_key(&cand)
+                                                    {
+                                                        break cand;
+                                                    }
+                                                    k += 1;
+                                                };
+                                                next_subst.insert(
+                                                    bn.clone(),
+                                                    SmtSExpr::Atom(fresh.clone()),
+                                                );
+                                                new_bindings.push(SmtSExpr::List(vec![
+                                                    SmtSExpr::Atom(fresh),
+                                                    new_rhs,
+                                                ]));
+                                                continue;
+                                            }
+                                            next_subst.remove(bn);
+                                        }
+                                        new_bindings
+                                            .push(SmtSExpr::List(vec![pair[0].clone(), new_rhs]));
+                                        continue;
+                                    }
+                                }
+                                new_bindings.push(subst_alpha(b, subst, depth + 1));
+                            }
+                        }
+                        let mut out = vec![
+                            items[0].clone(),
+                            SmtSExpr::List(new_bindings),
+                            subst_alpha(&items[2], &next_subst, depth + 1),
+                        ];
+                        for extra in items.iter().skip(3) {
+                            out.push(subst_alpha(extra, &next_subst, depth + 1));
+                        }
+                        return SmtSExpr::List(out);
                     }
-                    let mut out = vec![
-                        items[0].clone(),
-                        SmtSExpr::List(new_bindings),
-                        subst_smt_sexpr(&items[2], &next_subst),
-                    ];
-                    for extra in items.iter().skip(3) {
-                        out.push(subst_smt_sexpr(extra, &next_subst));
-                    }
-                    return SmtSExpr::List(out);
+                    SmtSExpr::List(
+                        items
+                            .iter()
+                            .map(|x| subst_alpha(x, subst, depth + 1))
+                            .collect(),
+                    )
                 }
-                SmtSExpr::List(items.iter().map(|x| subst_smt_sexpr(x, subst)).collect())
             }
         }
+        subst_alpha(se, subst, 0)
     }
 
     fn beta_expand_define_funs(
@@ -2159,7 +3091,7 @@ pub fn verify_4gate_smt_meta_theorem(
         fuel: usize,
     ) -> SmtSExpr {
         if fuel == 0 {
-            return se.clone();
+            return SmtSExpr::Atom("__FUEL_EXHAUSTED__".to_string());
         }
         match se {
             SmtSExpr::Atom(a) => {
@@ -2212,7 +3144,7 @@ pub fn verify_4gate_smt_meta_theorem(
                 }
                 let exp_items: Vec<SmtSExpr> = items
                     .iter()
-                    .map(|x| beta_expand_define_funs(x, param_lists, bodies, bound_vars, fuel - 1))
+                    .map(|x| beta_expand_define_funs(x, param_lists, bodies, bound_vars, fuel))
                     .collect();
                 if let Some(SmtSExpr::Atom(head)) = exp_items.first() {
                     if !bound_vars.contains(head) {
@@ -2240,6 +3172,35 @@ pub fn verify_4gate_smt_meta_theorem(
         }
     }
 
+    // `[R40-A-CRIT-01]` & `[R40-B-CRIT-02]`: Upfront full expansion validation of every `define-fun` body!
+    for (df_nm, df_body) in &define_fun_bodies {
+        let z_chk = zeta_reduce_lets(df_body, 256);
+        let b_chk = beta_expand_define_funs(
+            df_body,
+            &define_fun_param_lists,
+            &define_fun_bodies,
+            define_fun_bound_params
+                .get(df_nm)
+                .unwrap_or(&std::collections::BTreeSet::new()),
+            256,
+        );
+        let mut z_atoms = std::collections::BTreeSet::new();
+        collect_all_atoms(&z_chk, &mut z_atoms);
+        let mut b_atoms = std::collections::BTreeSet::new();
+        collect_all_atoms(&b_chk, &mut b_atoms);
+        if z_atoms.contains("__FUEL_EXHAUSTED__")
+            || z_atoms.contains("let")
+            || b_atoms.contains("__FUEL_EXHAUSTED__")
+            || b_atoms.contains("let")
+            || b_atoms.iter().any(|a| define_fun_bodies.contains_key(a))
+        {
+            return Err(format!(
+                "SmtDefineFunBodyExpansionIncompleteOrFuelExhausted in {}: `{df_nm}`",
+                spec.id
+            ));
+        }
+    }
+
     let higher_concl_uninterp: std::collections::BTreeSet<String> = declared_uninterp
         .difference(&zero_arity_uninterp)
         .filter(|s| concl_atoms.contains(*s))
@@ -2255,7 +3216,7 @@ pub fn verify_4gate_smt_meta_theorem(
                 &define_fun_param_lists,
                 &define_fun_bodies,
                 &empty_bound,
-                32,
+                256,
             );
             if let Some(bad_sym) =
                 find_premise_bound_alias_in_sexpr(&p_exp, &declared_uninterp, &concl_atoms)
@@ -2379,15 +3340,31 @@ pub fn verify_4gate_smt_meta_theorem(
         &define_fun_param_lists,
         &define_fun_bodies,
         &empty_bound,
-        32,
+        256,
     );
     let rhs_beta = beta_expand_define_funs(
         &rhs_sexprs[0],
         &define_fun_param_lists,
         &define_fun_bodies,
         &empty_bound,
-        32,
+        256,
     );
+    {
+        let mut concl_beta_atoms = std::collections::BTreeSet::new();
+        collect_all_atoms(&lhs_beta, &mut concl_beta_atoms);
+        collect_all_atoms(&rhs_beta, &mut concl_beta_atoms);
+        if concl_beta_atoms.contains("__FUEL_EXHAUSTED__")
+            || concl_beta_atoms.contains("let")
+            || concl_beta_atoms
+                .iter()
+                .any(|a| define_fun_bodies.contains_key(a))
+        {
+            return Err(format!(
+                "SmtExpansionFuelExhaustedOrUnexpandedConclusion in {}",
+                spec.id
+            ));
+        }
+    }
     // Beta-expanded shared outer wrapper ban (`[R14-CRIT-Z-01]` `Z-POC-1B`):
     // Rejects `(wrap_l x) = (wrap_r x)` whose beta-expanded bodies share an argument under the same
     // built-in operator `(bvadd c (f x)) = (bvadd c (g x))`!
@@ -2934,6 +3911,752 @@ pub fn verify_4gate_smt_meta_theorem(
                                 && la[0] == ra[0]
                                 && matches!(&la[0], SmtSExpr::Atom(fnm) if define_fun_bodies.contains_key(fnm))
                             {
+                                // `[R46-B-CRIT-01]`: Every `(ite cond then_e else_e)` inside the beta-expanded
+                                // cross-premise encoder `(f a_1..a_k)` whose `cond` is non-constant without
+                                // `spec.premises` must have BOTH `cond` and `(not cond)` satisfiable under
+                                // `spec.premises` (blocking premise-forced dead `#x0000` branches!)!
+                                for side_call in [&xs[1], &xs[2]] {
+                                    let call_exp = zeta_reduce_lets(
+                                        &beta_expand_define_funs(
+                                            side_call,
+                                            &define_fun_param_lists,
+                                            &define_fun_bodies,
+                                            &empty_bound,
+                                            DEFAULT_UNFOLD_FUEL,
+                                        ),
+                                        DEFAULT_UNFOLD_FUEL,
+                                    );
+                                    if sexpr_contains_atom(&call_exp, "__FUEL_EXHAUSTED__") {
+                                        return Err(format!(
+                                            "SmtBetaExpansionFuelExhausted in {}: cross-premise expansion exceeded fuel",
+                                            spec.id
+                                        ));
+                                    }
+                                    fn collect_prem_ites<'a>(
+                                        se: &'a SmtSExpr,
+                                        out: &mut Vec<&'a SmtSExpr>,
+                                    ) {
+                                        if let SmtSExpr::List(ixs) = se {
+                                            if ixs.len() == 4
+                                                && matches!(
+                                                    &ixs[0],
+                                                    SmtSExpr::Atom(op) if op == "ite"
+                                                )
+                                            {
+                                                out.push(&ixs[1]);
+                                            }
+                                            for c in ixs {
+                                                collect_prem_ites(c, out);
+                                            }
+                                        }
+                                    }
+                                    let mut p_conds = Vec::new();
+                                    collect_prem_ites(&call_exp, &mut p_conds);
+                                    for cond_se in p_conds {
+                                        let cond_s = render_smt_sexpr_renamed(
+                                            cond_se,
+                                            &std::collections::BTreeSet::new(),
+                                            "",
+                                        );
+                                        let q_free_t = format!(
+                                            "(set-logic {})\n{}\n(assert {cond_s})\n(check-sat)\n",
+                                            spec.logic, spec.declarations
+                                        );
+                                        let q_free_f = format!(
+                                            "(set-logic {})\n{}\n(assert (not {cond_s}))\n(check-sat)\n",
+                                            spec.logic, spec.declarations
+                                        );
+                                        let free_both_sat = run_z3_stdin(z3_path, &q_free_t)?
+                                            .lines()
+                                            .next()
+                                            .unwrap_or("")
+                                            .trim()
+                                            == "sat"
+                                            && run_z3_stdin(z3_path, &q_free_f)?
+                                                .lines()
+                                                .next()
+                                                .unwrap_or("")
+                                                .trim()
+                                                == "sat";
+                                        if free_both_sat {
+                                            for (pol_lbl, pol_expr) in [
+                                                ("true", cond_s.clone()),
+                                                ("false", format!("(not {cond_s})")),
+                                            ] {
+                                                let mut q_prem_br = format!(
+                                                    "(set-logic {})\n{}\n",
+                                                    spec.logic, spec.declarations
+                                                );
+                                                for (_, pe2) in &spec.premises {
+                                                    let _ = writeln!(q_prem_br, "(assert {pe2})");
+                                                }
+                                                let _ = writeln!(
+                                                    q_prem_br,
+                                                    "(assert {pol_expr})\n(check-sat)"
+                                                );
+                                                if run_z3_stdin(z3_path, &q_prem_br)?
+                                                    .lines()
+                                                    .next()
+                                                    .unwrap_or("")
+                                                    .trim()
+                                                    != "sat"
+                                                {
+                                                    return Err(format!(
+                                                        "PremiseForcedDeadBranchInCrossPremiseForbidden in {}: premises force `(ite {cond_s} ...)` polarity `{pol_lbl}` UNSAT inside cross-premise `{pexpr}`",
+                                                        spec.id
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // `[R47-A-CRIT-01]` / `[R47-B-CRIT-01]` Law 3:
+                                    // Partially beta-expand `side_call` keeping each nested non-Bool `define-fun`
+                                    // `target_df` opaque, simplify exact whole-component `(extract hi lo (concat ...))`,
+                                    // and forbid bit-slicing `extract`s (unless `target_df`'s own body has zero
+                                    // `extract`s and is a top-level `concat` whose exact fields are extracted in
+                                    // non-swapped descending order) or arithmetic/bitwise unscrambling over `target_df`.
+                                    fn beta_expand_except_target(
+                                        se: &SmtSExpr,
+                                        target_df: &str,
+                                        params_map: &std::collections::BTreeMap<
+                                            String,
+                                            Vec<String>,
+                                        >,
+                                        bodies_map: &std::collections::BTreeMap<String, SmtSExpr>,
+                                        bound: &std::collections::BTreeSet<String>,
+                                        fuel: usize,
+                                    ) -> SmtSExpr {
+                                        if fuel == 0 {
+                                            return SmtSExpr::Atom(
+                                                "__FUEL_EXHAUSTED__".to_string(),
+                                            );
+                                        }
+                                        match se {
+                                            SmtSExpr::Atom(a) => {
+                                                if !bound.contains(a) && a != target_df {
+                                                    if let (Some(ps), Some(bd)) =
+                                                        (params_map.get(a), bodies_map.get(a))
+                                                    {
+                                                        if ps.is_empty() {
+                                                            return beta_expand_except_target(
+                                                                bd,
+                                                                target_df,
+                                                                params_map,
+                                                                bodies_map,
+                                                                bound,
+                                                                fuel - 1,
+                                                            );
+                                                        }
+                                                    }
+                                                }
+                                                SmtSExpr::Atom(a.clone())
+                                            }
+                                            SmtSExpr::List(xs) if xs.is_empty() => {
+                                                SmtSExpr::List(Vec::new())
+                                            }
+                                            SmtSExpr::List(xs) => {
+                                                if xs.len() == 3
+                                                    && matches!(&xs[0], SmtSExpr::Atom(op) if op == "let")
+                                                {
+                                                    if let SmtSExpr::List(bs) = &xs[1] {
+                                                        let mut subst =
+                                                            std::collections::BTreeMap::new();
+                                                        let mut b2 = bound.clone();
+                                                        for b in bs {
+                                                            if let SmtSExpr::List(pair) = b {
+                                                                if pair.len() == 2 {
+                                                                    if let SmtSExpr::Atom(vn) =
+                                                                        &pair[0]
+                                                                    {
+                                                                        let ev = beta_expand_except_target(
+                                                                            &pair[1],
+                                                                            target_df,
+                                                                            params_map,
+                                                                            bodies_map,
+                                                                            bound,
+                                                                            fuel - 1,
+                                                                        );
+                                                                        subst
+                                                                            .insert(vn.clone(), ev);
+                                                                        b2.insert(vn.clone());
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        let body_sub =
+                                                            subst_smt_sexpr(&xs[2], &subst);
+                                                        return beta_expand_except_target(
+                                                            &body_sub,
+                                                            target_df,
+                                                            params_map,
+                                                            bodies_map,
+                                                            &b2,
+                                                            fuel - 1,
+                                                        );
+                                                    }
+                                                }
+                                                let exp_xs: Vec<SmtSExpr> = xs
+                                                    .iter()
+                                                    .map(|c| {
+                                                        beta_expand_except_target(
+                                                            c,
+                                                            target_df,
+                                                            params_map,
+                                                            bodies_map,
+                                                            bound,
+                                                            fuel - 1,
+                                                        )
+                                                    })
+                                                    .collect();
+                                                if let SmtSExpr::Atom(fnm) = &exp_xs[0] {
+                                                    if fnm != target_df && !bound.contains(fnm) {
+                                                        if let (Some(ps), Some(bd)) = (
+                                                            params_map.get(fnm),
+                                                            bodies_map.get(fnm),
+                                                        ) {
+                                                            if ps.len() == exp_xs.len() - 1 {
+                                                                let mut subst =
+                                                                    std::collections::BTreeMap::new(
+                                                                    );
+                                                                for (p, arg) in ps
+                                                                    .iter()
+                                                                    .zip(exp_xs.iter().skip(1))
+                                                                {
+                                                                    subst.insert(
+                                                                        p.clone(),
+                                                                        arg.clone(),
+                                                                    );
+                                                                }
+                                                                let inst =
+                                                                    subst_smt_sexpr(bd, &subst);
+                                                                return beta_expand_except_target(
+                                                                    &inst,
+                                                                    target_df,
+                                                                    params_map,
+                                                                    bodies_map,
+                                                                    &std::collections::BTreeSet::new(),
+                                                                    fuel - 1,
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                SmtSExpr::List(exp_xs)
+                                            }
+                                        }
+                                    }
+                                    fn simplify_concat_extracts(
+                                        se: &SmtSExpr,
+                                        zero_sorts: &std::collections::BTreeMap<String, String>,
+                                        decl_ret_sorts: &std::collections::BTreeMap<String, String>,
+                                        df_ret_sorts: &std::collections::BTreeMap<String, String>,
+                                        bound_sorts: &std::collections::BTreeMap<String, String>,
+                                        fuel: usize,
+                                    ) -> SmtSExpr {
+                                        if fuel == 0 {
+                                            return se.clone();
+                                        }
+                                        let SmtSExpr::List(xs) = se else {
+                                            return se.clone();
+                                        };
+                                        let simp_xs: Vec<SmtSExpr> = xs
+                                            .iter()
+                                            .map(|c| {
+                                                simplify_concat_extracts(
+                                                    c,
+                                                    zero_sorts,
+                                                    decl_ret_sorts,
+                                                    df_ret_sorts,
+                                                    bound_sorts,
+                                                    fuel - 1,
+                                                )
+                                            })
+                                            .collect();
+                                        if simp_xs.len() == 2 {
+                                            if let SmtSExpr::List(ixs) = &simp_xs[0] {
+                                                if ixs.len() == 4
+                                                    && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                                    && matches!(&ixs[1], SmtSExpr::Atom(e) if e == "extract")
+                                                {
+                                                    if let (
+                                                        SmtSExpr::Atom(hi_s),
+                                                        SmtSExpr::Atom(lo_s),
+                                                        SmtSExpr::List(cxs),
+                                                    ) = (&ixs[2], &ixs[3], &simp_xs[1])
+                                                    {
+                                                        if let (Ok(hi), Ok(lo)) = (
+                                                            hi_s.parse::<usize>(),
+                                                            lo_s.parse::<usize>(),
+                                                        ) {
+                                                            if cxs.len() >= 3
+                                                                && matches!(&cxs[0], SmtSExpr::Atom(cop) if cop == "concat")
+                                                            {
+                                                                let mut widths = Vec::new();
+                                                                let mut all_ok = true;
+                                                                for part in &cxs[1..] {
+                                                                    if let Some(w) =
+                                                                        infer_sexpr_sort(
+                                                                            part,
+                                                                            zero_sorts,
+                                                                            decl_ret_sorts,
+                                                                            df_ret_sorts,
+                                                                            bound_sorts,
+                                                                            64,
+                                                                        )
+                                                                        .and_then(|ss| {
+                                                                            parse_bv_sort_width(&ss)
+                                                                        })
+                                                                    {
+                                                                        widths.push(w);
+                                                                    } else {
+                                                                        all_ok = false;
+                                                                        break;
+                                                                    }
+                                                                }
+                                                                if all_ok {
+                                                                    let total_w: usize =
+                                                                        widths.iter().sum();
+                                                                    let mut cur_top = total_w;
+                                                                    for (part, w) in cxs[1..]
+                                                                        .iter()
+                                                                        .zip(widths.iter())
+                                                                    {
+                                                                        let bot = cur_top - *w;
+                                                                        let top = cur_top - 1;
+                                                                        if hi <= top && lo >= bot {
+                                                                            if hi == top
+                                                                                && lo == bot
+                                                                            {
+                                                                                return part
+                                                                                    .clone();
+                                                                            }
+                                                                            let sub_ext = SmtSExpr::List(vec![
+                                                                                SmtSExpr::List(vec![
+                                                                                    SmtSExpr::Atom("_".to_string()),
+                                                                                    SmtSExpr::Atom("extract".to_string()),
+                                                                                    SmtSExpr::Atom((hi - bot).to_string()),
+                                                                                    SmtSExpr::Atom((lo - bot).to_string()),
+                                                                                ]),
+                                                                                part.clone(),
+                                                                            ]);
+                                                                            return simplify_concat_extracts(
+                                                                                &sub_ext,
+                                                                                zero_sorts,
+                                                                                decl_ret_sorts,
+                                                                                df_ret_sorts,
+                                                                                bound_sorts,
+                                                                                fuel - 1,
+                                                                            );
+                                                                        }
+                                                                        cur_top = bot;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        SmtSExpr::List(simp_xs)
+                                    }
+                                    fn expr_contains_extract(se: &SmtSExpr) -> bool {
+                                        let SmtSExpr::List(xs) = se else {
+                                            return false;
+                                        };
+                                        if !xs.is_empty() {
+                                            if let SmtSExpr::List(ixs) = &xs[0] {
+                                                if ixs.len() == 4
+                                                    && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                                    && matches!(&ixs[1], SmtSExpr::Atom(e) if e == "extract")
+                                                {
+                                                    return true;
+                                                }
+                                            }
+                                        }
+                                        xs.iter().any(expr_contains_extract)
+                                    }
+                                    fn has_illegal_op_over_target_df(
+                                        se: &SmtSExpr,
+                                        target_df: &str,
+                                        allowed_tuple_ranges: &[(usize, usize)],
+                                        zero_uninterp: &std::collections::BTreeSet<String>,
+                                        bool_dfs: &std::collections::BTreeSet<String>,
+                                        df_param_sorts: &std::collections::BTreeMap<
+                                            String,
+                                            Vec<(String, String)>,
+                                        >,
+                                    ) -> bool {
+                                        let SmtSExpr::List(xs) = se else {
+                                            return false;
+                                        };
+                                        if xs.is_empty() {
+                                            return false;
+                                        }
+                                        if xs.len() == 2 {
+                                            if let SmtSExpr::List(ixs) = &xs[0] {
+                                                if ixs.len() == 4
+                                                    && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                                    && matches!(&ixs[1], SmtSExpr::Atom(e) if e == "extract")
+                                                    && sexpr_contains_atom(&xs[1], target_df)
+                                                {
+                                                    let is_direct_tuple_proj = matches!(
+                                                        &xs[1],
+                                                        SmtSExpr::List(cxs)
+                                                            if matches!(cxs.first(), Some(SmtSExpr::Atom(h)) if h == target_df)
+                                                    ) && if let (
+                                                        SmtSExpr::Atom(hi_s),
+                                                        SmtSExpr::Atom(lo_s),
+                                                    ) =
+                                                        (&ixs[2], &ixs[3])
+                                                    {
+                                                        if let (Ok(hi), Ok(lo)) = (
+                                                            hi_s.parse::<usize>(),
+                                                            lo_s.parse::<usize>(),
+                                                        ) {
+                                                            allowed_tuple_ranges.contains(&(hi, lo))
+                                                        } else {
+                                                            false
+                                                        }
+                                                    } else {
+                                                        false
+                                                    };
+                                                    if !is_direct_tuple_proj {
+                                                        return true;
+                                                    }
+                                                } else if ixs.len() >= 2
+                                                    && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                                    && matches!(
+                                                        &ixs[1],
+                                                        SmtSExpr::Atom(rop)
+                                                            if rop == "rotate_left" || rop == "rotate_right"
+                                                    )
+                                                    && sexpr_contains_atom(&xs[1], target_df)
+                                                {
+                                                    return true;
+                                                }
+                                            }
+                                        }
+                                        if matches!(&xs[0], SmtSExpr::Atom(cop) if cop == "concat")
+                                            && !allowed_tuple_ranges.is_empty()
+                                        {
+                                            fn max_tuple_extract_hi(
+                                                e: &SmtSExpr,
+                                                target_df: &str,
+                                            ) -> Option<usize>
+                                            {
+                                                let SmtSExpr::List(exs) = e else {
+                                                    return None;
+                                                };
+                                                if exs.len() == 2 {
+                                                    if let SmtSExpr::List(ixs) = &exs[0] {
+                                                        if ixs.len() == 4
+                                                            && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                                            && matches!(&ixs[1], SmtSExpr::Atom(op) if op == "extract")
+                                                            && sexpr_contains_atom(
+                                                                &exs[1], target_df,
+                                                            )
+                                                        {
+                                                            if let SmtSExpr::Atom(hi_s) = &ixs[2] {
+                                                                return hi_s.parse::<usize>().ok();
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                exs.iter()
+                                                    .filter_map(|c| {
+                                                        max_tuple_extract_hi(c, target_df)
+                                                    })
+                                                    .max()
+                                            }
+                                            let mut prev_hi: Option<usize> = None;
+                                            for part in &xs[1..] {
+                                                if let Some(h) =
+                                                    max_tuple_extract_hi(part, target_df)
+                                                {
+                                                    if let Some(ph) = prev_hi {
+                                                        if h >= ph {
+                                                            return true;
+                                                        }
+                                                    }
+                                                    prev_hi = Some(h);
+                                                }
+                                            }
+                                        }
+                                        if let SmtSExpr::Atom(op) = &xs[0] {
+                                            if matches!(
+                                                op.as_str(),
+                                                "bvxor"
+                                                    | "bvxnor"
+                                                    | "bvsub"
+                                                    | "bvnot"
+                                                    | "bvneg"
+                                                    | "bvmul"
+                                                    | "bvudiv"
+                                                    | "bvurem"
+                                                    | "bvsdiv"
+                                                    | "bvsrem"
+                                                    | "bvsmod"
+                                                    | "bvand"
+                                                    | "bvnand"
+                                                    | "bvnor"
+                                                    | "bvlshr"
+                                                    | "bvashr"
+                                                    | "-"
+                                                    | "*"
+                                                    | "div"
+                                                    | "mod"
+                                            ) && xs[1..]
+                                                .iter()
+                                                .any(|a| sexpr_contains_atom(a, target_df))
+                                            {
+                                                return true;
+                                            }
+                                            if (op == "bvadd" || op == "+")
+                                                && xs[1..]
+                                                    .iter()
+                                                    .any(|a| sexpr_contains_atom(a, target_df))
+                                            {
+                                                fn collect_non_bool_payload_vars(
+                                                    e: &SmtSExpr,
+                                                    zero_uninterp: &std::collections::BTreeSet<
+                                                        String,
+                                                    >,
+                                                    bool_dfs: &std::collections::BTreeSet<String>,
+                                                    df_param_sorts: &std::collections::BTreeMap<
+                                                        String,
+                                                        Vec<(String, String)>,
+                                                    >,
+                                                    out: &mut std::collections::BTreeSet<String>,
+                                                ) {
+                                                    match e {
+                                                        SmtSExpr::Atom(a) => {
+                                                            if zero_uninterp.contains(a) {
+                                                                out.insert(a.clone());
+                                                            }
+                                                        }
+                                                        SmtSExpr::List(exs) if !exs.is_empty() => {
+                                                            if let SmtSExpr::Atom(eop) = &exs[0] {
+                                                                if matches!(
+                                                                    eop.as_str(),
+                                                                    "=" | "distinct"
+                                                                        | "and"
+                                                                        | "or"
+                                                                        | "not"
+                                                                        | "xor"
+                                                                        | "=>"
+                                                                        | "<"
+                                                                        | "<="
+                                                                        | ">"
+                                                                        | ">="
+                                                                        | "bvult"
+                                                                        | "bvule"
+                                                                        | "bvugt"
+                                                                        | "bvuge"
+                                                                        | "bvslt"
+                                                                        | "bvsle"
+                                                                        | "bvsgt"
+                                                                        | "bvsge"
+                                                                ) || bool_dfs.contains(eop)
+                                                                {
+                                                                    return;
+                                                                }
+                                                                if eop == "ite" && exs.len() == 4 {
+                                                                    collect_non_bool_payload_vars(
+                                                                        &exs[2],
+                                                                        zero_uninterp,
+                                                                        bool_dfs,
+                                                                        df_param_sorts,
+                                                                        out,
+                                                                    );
+                                                                    collect_non_bool_payload_vars(
+                                                                        &exs[3],
+                                                                        zero_uninterp,
+                                                                        bool_dfs,
+                                                                        df_param_sorts,
+                                                                        out,
+                                                                    );
+                                                                    return;
+                                                                }
+                                                                if let Some(ps) =
+                                                                    df_param_sorts.get(eop)
+                                                                {
+                                                                    if ps.len() == exs.len() - 1 {
+                                                                        for ((_, psort), sub_a) in
+                                                                            ps.iter().zip(
+                                                                                exs.iter().skip(1),
+                                                                            )
+                                                                        {
+                                                                            if psort != "Bool" {
+                                                                                collect_non_bool_payload_vars(
+                                                                                    sub_a,
+                                                                                    zero_uninterp,
+                                                                                    bool_dfs,
+                                                                                    df_param_sorts,
+                                                                                    out,
+                                                                                );
+                                                                            }
+                                                                        }
+                                                                        return;
+                                                                    }
+                                                                }
+                                                            }
+                                                            for c in exs {
+                                                                collect_non_bool_payload_vars(
+                                                                    c,
+                                                                    zero_uninterp,
+                                                                    bool_dfs,
+                                                                    df_param_sorts,
+                                                                    out,
+                                                                );
+                                                            }
+                                                        }
+                                                        _ => {}
+                                                    }
+                                                }
+                                                let mut seen_vars =
+                                                    std::collections::BTreeSet::new();
+                                                for arg in &xs[1..] {
+                                                    let mut av = std::collections::BTreeSet::new();
+                                                    collect_non_bool_payload_vars(
+                                                        arg,
+                                                        zero_uninterp,
+                                                        bool_dfs,
+                                                        df_param_sorts,
+                                                        &mut av,
+                                                    );
+                                                    if av.is_empty() || !av.is_disjoint(&seen_vars)
+                                                    {
+                                                        return true;
+                                                    }
+                                                    seen_vars.extend(av);
+                                                }
+                                            }
+                                        }
+                                        xs.iter().any(|c| {
+                                            has_illegal_op_over_target_df(
+                                                c,
+                                                target_df,
+                                                allowed_tuple_ranges,
+                                                zero_uninterp,
+                                                bool_dfs,
+                                                df_param_sorts,
+                                            )
+                                        })
+                                    }
+                                    let cross_non_bool_dfs: std::collections::BTreeSet<String> =
+                                        define_fun_ret_sorts
+                                            .iter()
+                                            .filter(|(_, s)| s.as_str() != "Bool")
+                                            .map(|(k, _)| k.clone())
+                                            .collect();
+                                    let cross_bool_dfs: std::collections::BTreeSet<String> =
+                                        define_fun_ret_sorts
+                                            .iter()
+                                            .filter(|(_, s)| s.as_str() == "Bool")
+                                            .map(|(k, _)| k.clone())
+                                            .collect();
+                                    let top_call_head = match &xs[1] {
+                                        SmtSExpr::List(cxs) => match cxs.first() {
+                                            Some(SmtSExpr::Atom(h)) => Some(h.as_str()),
+                                            _ => None,
+                                        },
+                                        _ => None,
+                                    };
+                                    for target_df in &cross_non_bool_dfs {
+                                        if Some(target_df.as_str()) == top_call_head {
+                                            continue;
+                                        }
+                                        let part_exp = zeta_reduce_lets(
+                                            &beta_expand_except_target(
+                                                side_call,
+                                                target_df,
+                                                &define_fun_param_lists,
+                                                &define_fun_bodies,
+                                                &empty_bound,
+                                                DEFAULT_UNFOLD_FUEL,
+                                            ),
+                                            DEFAULT_UNFOLD_FUEL,
+                                        );
+                                        if sexpr_contains_atom(&part_exp, "__FUEL_EXHAUSTED__") {
+                                            return Err(format!(
+                                                "SmtBetaExpansionFuelExhausted in {}: partial expansion for `{target_df}` exceeded fuel",
+                                                spec.id
+                                            ));
+                                        }
+                                        if !sexpr_contains_atom(&part_exp, target_df) {
+                                            continue;
+                                        }
+                                        let simp_exp = simplify_concat_extracts(
+                                            &part_exp,
+                                            &zero_arity_sorts,
+                                            &declare_fun_ret_sorts,
+                                            &define_fun_ret_sorts,
+                                            &empty_sort_env,
+                                            DEFAULT_UNFOLD_FUEL,
+                                        );
+                                        let mut allowed_tuple_ranges = Vec::new();
+                                        if let (Some(tps), Some(tbd)) = (
+                                            define_fun_param_sorts.get(target_df),
+                                            define_fun_bodies.get(target_df),
+                                        ) {
+                                            let tz = zeta_reduce_lets(tbd, DEFAULT_UNFOLD_FUEL);
+                                            if !expr_contains_extract(&tz) {
+                                                if let SmtSExpr::List(cxs) = &tz {
+                                                    if cxs.len() >= 3
+                                                        && matches!(&cxs[0], SmtSExpr::Atom(cop) if cop == "concat")
+                                                    {
+                                                        let tmap: std::collections::BTreeMap<
+                                                            String,
+                                                            String,
+                                                        > = tps.iter().cloned().collect();
+                                                        let mut ws = Vec::new();
+                                                        let mut ok = true;
+                                                        for part in &cxs[1..] {
+                                                            if let Some(w) = infer_sexpr_sort(
+                                                                part,
+                                                                &zero_arity_sorts,
+                                                                &declare_fun_ret_sorts,
+                                                                &define_fun_ret_sorts,
+                                                                &tmap,
+                                                                64,
+                                                            )
+                                                            .and_then(|ss| parse_bv_sort_width(&ss))
+                                                            {
+                                                                ws.push(w);
+                                                            } else {
+                                                                ok = false;
+                                                                break;
+                                                            }
+                                                        }
+                                                        if ok {
+                                                            let mut cur_top: usize =
+                                                                ws.iter().sum();
+                                                            for w in ws {
+                                                                let bot = cur_top - w;
+                                                                allowed_tuple_ranges
+                                                                    .push((cur_top - 1, bot));
+                                                                cur_top = bot;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if has_illegal_op_over_target_df(
+                                            &simp_exp,
+                                            target_df,
+                                            &allowed_tuple_ranges,
+                                            &zero_arity_uninterp,
+                                            &cross_bool_dfs,
+                                            &define_fun_param_sorts,
+                                        ) {
+                                            return Err(format!(
+                                                "ExpandedBitSliceOrScramblingInSymInjForbidden in {}: cross-premise `{pexpr}` slices, permutes, or arith-post-compensates nested `define-fun` `{target_df}`",
+                                                spec.id
+                                            ));
+                                        }
+                                    }
+                                }
                                 for (ai, bi) in la.iter().skip(1).zip(ra.iter().skip(1)) {
                                     if let (SmtSExpr::Atom(sa), SmtSExpr::Atom(sb)) = (ai, bi) {
                                         if sa != sb
@@ -3020,7 +4743,7 @@ pub fn verify_4gate_smt_meta_theorem(
         // Every `(ite cond then_e else_e)` in a `define-fun` body must have BOTH `(and cond (distinct then_e else_e))`
         // AND `(and (not cond) (distinct then_e else_e))` satisfiable (forbids fake `(ite (= raw #xffffffff) #xffffffff (swap16 raw))`!)
         if let Some(b_raw) = define_fun_bodies.get(df_name) {
-            let b_z = zeta_reduce_lets(b_raw, 16);
+            let b_z = zeta_reduce_lets(b_raw, 256);
             fn collect_ites<'a>(se: &'a SmtSExpr, out: &mut Vec<&'a [SmtSExpr]>) {
                 if let SmtSExpr::List(xs) = se {
                     if xs.len() == 4 && matches!(&xs[0], SmtSExpr::Atom(op) if op == "ite") {
@@ -3087,14 +4810,9 @@ pub fn verify_4gate_smt_meta_theorem(
                     &define_fun_param_lists,
                     &define_fun_bodies,
                     define_fun_bound_params.get(df_name).unwrap_or(&empty_bound),
-                    16,
+                    256,
                 );
-                let mut b_atoms = std::collections::BTreeSet::new();
-                collect_all_atoms(&b_exp, &mut b_atoms);
-                if !b_atoms.contains("ite")
-                    && !b_atoms.contains("concat")
-                    && !b_atoms.contains("store")
-                {
+                if !sexpr_has_head_op(&b_exp, &["ite", "concat", "store"]) {
                     return Err(format!(
                         "BranchlessUnarySameSortWrapperForbidden in {}: `(define-fun {df_name} ...)` is a branchless unary same-sort theory wrapper",
                         spec.id
@@ -3105,7 +4823,7 @@ pub fn verify_4gate_smt_meta_theorem(
         if ret_sort != "Bool" {
             if let Some(b) = define_fun_bodies.get(df_name) {
                 {
-                    let b_zeta = zeta_reduce_lets(b, 16);
+                    let b_zeta = zeta_reduce_lets(b, 256);
                     fn collect_direct_sub_df_calls<'a>(
                         se: &'a SmtSExpr,
                         param_lists: &std::collections::BTreeMap<String, Vec<String>>,
@@ -3208,6 +4926,253 @@ pub fn verify_4gate_smt_meta_theorem(
                                 "PostCallCompensationWrapperDefineFunForbidden in {}: `(define-fun {df_name} ...)` is functionally determined solely by nested call `{sub_nm}`",
                                 spec.id
                             ));
+                        }
+                    }
+
+                    // `[R46-B-CRIT-01]`:
+                    // (1) For every compound subexpression `sub_e` of `b_zeta` that syntactically mentions at least
+                    //     one non-`Bool` `define-fun` call (excluding a single bare `(sub_fn a_1..a_r)` whose own
+                    //     arguments mention zero non-`Bool` `define-fun`s), forbid `sub_e` from collapsing identically
+                    //     to any same-sort formal parameter `pn` (`(distinct sub_e pn)` MUST be `SAT`)!
+                    // (2) Under `is_strict_sym_inj`, forbid wrapping any non-`Bool` `define-fun` call as an operand
+                    //     of scrambling/inverting operators (`bvxor`, `bvxnor`, `bvsub`, `bvnot`, `bvneg`,
+                    //     `rotate_left`, `rotate_right`, `-`)!
+                    let non_bool_df_names: std::collections::BTreeSet<String> =
+                        define_fun_ret_sorts
+                            .iter()
+                            .filter(|(_, sr)| *sr != "Bool")
+                            .map(|(k, _)| k.clone())
+                            .collect();
+                    fn mentions_any_in(
+                        se: &SmtSExpr,
+                        targets: &std::collections::BTreeSet<String>,
+                    ) -> bool {
+                        match se {
+                            SmtSExpr::Atom(a) => targets.contains(a),
+                            SmtSExpr::List(xs) => xs.iter().any(|x| mentions_any_in(x, targets)),
+                        }
+                    }
+                    fn has_scrambling_over_non_bool_df(
+                        se: &SmtSExpr,
+                        non_bool_dfs: &std::collections::BTreeSet<String>,
+                    ) -> bool {
+                        let SmtSExpr::List(xs) = se else {
+                            return false;
+                        };
+                        if xs.is_empty() {
+                            return false;
+                        }
+                        let is_scrambling_head = match &xs[0] {
+                            SmtSExpr::Atom(op) => matches!(
+                                op.as_str(),
+                                "bvxor" | "bvxnor" | "bvsub" | "bvnot" | "bvneg" | "-"
+                            ),
+                            SmtSExpr::List(ixs) => {
+                                ixs.len() >= 2
+                                    && matches!(&ixs[0], SmtSExpr::Atom(u) if u == "_")
+                                    && matches!(
+                                        &ixs[1],
+                                        SmtSExpr::Atom(rop)
+                                            if rop == "rotate_left" || rop == "rotate_right"
+                                    )
+                            }
+                        };
+                        if is_scrambling_head
+                            && xs[1..].iter().any(|arg| mentions_any_in(arg, non_bool_dfs))
+                        {
+                            return true;
+                        }
+                        xs.iter()
+                            .any(|x| has_scrambling_over_non_bool_df(x, non_bool_dfs))
+                    }
+                    if is_strict_sym_inj
+                        && has_scrambling_over_non_bool_df(&b_zeta, &non_bool_df_names)
+                    {
+                        return Err(format!(
+                            "ScramblingNestedDefineFunInSymInjForbidden in {}: `(define-fun {df_name} ...)` wraps non-Bool `define-fun` inside scrambling/inverting operator under `is_strict_sym_inj`",
+                            spec.id
+                        ));
+                    }
+                    // `[R47-A-CRIT-01]` / `[R47-B-CRIT-01]` Law 2:
+                    // Under `is_strict_sym_inj`, for every non-Bool `define-fun` `df_name` and every
+                    // formal parameter `pn` referenced by at least one nested non-Bool `define-fun` call
+                    // in `b_zeta`, equal outputs on all `pn`-referencing nested non-Bool `define-fun` calls
+                    // MUST entail equal outputs of `df_name` (preventing colliding nested helpers from
+                    // being rescued via side-channel reads of raw `pn` in any theory!).
+                    if is_strict_sym_inj
+                        && ret_sort != "Bool"
+                        && !psort_pairs.is_empty()
+                        && !non_bool_df_names.is_empty()
+                    {
+                        fn collect_all_nb_calls<'a>(
+                            se: &'a SmtSExpr,
+                            nb_dfs: &std::collections::BTreeSet<String>,
+                            out: &mut Vec<&'a SmtSExpr>,
+                        ) {
+                            let SmtSExpr::List(xs) = se else {
+                                return;
+                            };
+                            if let Some(SmtSExpr::Atom(h)) = xs.first() {
+                                if nb_dfs.contains(h) {
+                                    out.push(se);
+                                }
+                            }
+                            for c in xs {
+                                collect_all_nb_calls(c, nb_dfs, out);
+                            }
+                        }
+                        let mut nb_calls = Vec::new();
+                        collect_all_nb_calls(&b_zeta, &non_bool_df_names, &mut nb_calls);
+                        if !nb_calls.is_empty() {
+                            for (idx_p, (pn, ps)) in psort_pairs.iter().enumerate() {
+                                let pj_calls: Vec<&&SmtSExpr> = nb_calls
+                                    .iter()
+                                    .filter(|c| sexpr_contains_atom(c, pn))
+                                    .collect();
+                                if pj_calls.is_empty() {
+                                    continue;
+                                }
+                                let mut decls_suf = String::new();
+                                let mut subst1 = std::collections::BTreeMap::new();
+                                let mut subst2 = std::collections::BTreeMap::new();
+                                for (k_idx, (kn, ks)) in psort_pairs.iter().enumerate() {
+                                    let fp1 = format!("__nbsuf_p_{k_idx}");
+                                    let _ = writeln!(decls_suf, "(declare-const {fp1} {ks})");
+                                    subst1.insert(kn.clone(), SmtSExpr::Atom(fp1.clone()));
+                                    if k_idx == idx_p {
+                                        let fp2 = format!("__nbsuf_q_{k_idx}");
+                                        let _ = writeln!(decls_suf, "(declare-const {fp2} {ps})");
+                                        subst2.insert(kn.clone(), SmtSExpr::Atom(fp2));
+                                    } else {
+                                        subst2.insert(kn.clone(), SmtSExpr::Atom(fp1));
+                                    }
+                                }
+                                let mut q_suf = format!(
+                                    "(set-logic {})\n{}\n{decls_suf}(assert (distinct __nbsuf_p_{idx_p} __nbsuf_q_{idx_p}))\n",
+                                    spec.logic, spec.declarations
+                                );
+                                for c in pj_calls {
+                                    let c1 = render_smt_sexpr_renamed(
+                                        &subst_smt_sexpr(c, &subst1),
+                                        &std::collections::BTreeSet::new(),
+                                        "",
+                                    );
+                                    let c2 = render_smt_sexpr_renamed(
+                                        &subst_smt_sexpr(c, &subst2),
+                                        &std::collections::BTreeSet::new(),
+                                        "",
+                                    );
+                                    let _ = writeln!(q_suf, "(assert (= {c1} {c2}))");
+                                }
+                                let b1 = render_smt_sexpr_renamed(
+                                    &subst_smt_sexpr(&b_zeta, &subst1),
+                                    &std::collections::BTreeSet::new(),
+                                    "",
+                                );
+                                let b2 = render_smt_sexpr_renamed(
+                                    &subst_smt_sexpr(&b_zeta, &subst2),
+                                    &std::collections::BTreeSet::new(),
+                                    "",
+                                );
+                                let _ =
+                                    writeln!(q_suf, "(assert (distinct {b1} {b2}))\n(check-sat)");
+                                if run_z3_stdin(z3_path, &q_suf)?
+                                    .lines()
+                                    .next()
+                                    .unwrap_or("")
+                                    .trim()
+                                    == "sat"
+                                {
+                                    return Err(format!(
+                                        "NonBoolCallSufficiencyInSymInjDefineFunForbidden in {}: `(define-fun {df_name} ...)` distinguishes parameter `{pn}` across colliding nested `define-fun` outputs (post-compensation)",
+                                        spec.id
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    fn collect_compound_df_subexprs<'a>(
+                        se: &'a SmtSExpr,
+                        non_bool_dfs: &std::collections::BTreeSet<String>,
+                        out: &mut Vec<&'a SmtSExpr>,
+                    ) {
+                        let SmtSExpr::List(xs) = se else {
+                            return;
+                        };
+                        for c in xs {
+                            collect_compound_df_subexprs(c, non_bool_dfs, out);
+                        }
+                        if !mentions_any_in(se, non_bool_dfs) {
+                            return;
+                        }
+                        let is_bare_single_df_call = matches!(
+                            xs.first(),
+                            Some(SmtSExpr::Atom(h)) if non_bool_dfs.contains(h)
+                        ) && xs[1..]
+                            .iter()
+                            .all(|arg| !mentions_any_in(arg, non_bool_dfs));
+                        if !is_bare_single_df_call {
+                            out.push(se);
+                        }
+                    }
+                    if !psort_pairs.is_empty() && !non_bool_df_names.is_empty() {
+                        let mut comp_subs = Vec::new();
+                        collect_compound_df_subexprs(&b_zeta, &non_bool_df_names, &mut comp_subs);
+                        if !comp_subs.is_empty() {
+                            let param_sort_map: std::collections::BTreeMap<String, String> =
+                                psort_pairs.iter().cloned().collect();
+                            let mut fresh_decls = String::new();
+                            let mut fresh_subst = std::collections::BTreeMap::new();
+                            for (idx_p, (pn, ps)) in psort_pairs.iter().enumerate() {
+                                let fp = format!("__subid_p_{idx_p}");
+                                let _ = writeln!(fresh_decls, "(declare-const {fp} {ps})");
+                                fresh_subst.insert(pn.clone(), SmtSExpr::Atom(fp));
+                            }
+                            for cse in comp_subs {
+                                let Some(cse_sort) = infer_sexpr_sort(
+                                    cse,
+                                    &zero_arity_sorts,
+                                    &declare_fun_ret_sorts,
+                                    &define_fun_ret_sorts,
+                                    &param_sort_map,
+                                    DEFAULT_UNFOLD_FUEL,
+                                ) else {
+                                    return Err(format!(
+                                        "UnresolvableSubexprSortInDefineFun in {}: failed to infer sort of compound subexpression in `{df_name}`",
+                                        spec.id
+                                    ));
+                                };
+                                if cse_sort == "Bool" {
+                                    continue;
+                                }
+                                let cse_inst = subst_smt_sexpr(cse, &fresh_subst);
+                                let cse_s = render_smt_sexpr_renamed(
+                                    &cse_inst,
+                                    &std::collections::BTreeSet::new(),
+                                    "",
+                                );
+                                for (idx_p, (pn, ps)) in psort_pairs.iter().enumerate() {
+                                    if ps == &cse_sort {
+                                        let fp = format!("__subid_p_{idx_p}");
+                                        let q_sid = format!(
+                                            "(set-logic {})\n{}\n{fresh_decls}(assert (distinct {cse_s} {fp}))\n(check-sat)\n",
+                                            spec.logic, spec.declarations
+                                        );
+                                        if run_z3_stdin(z3_path, &q_sid)?
+                                            .lines()
+                                            .next()
+                                            .unwrap_or("")
+                                            .trim()
+                                            != "sat"
+                                        {
+                                            return Err(format!(
+                                                "SubexprIdentityPostCompensationForbidden in {}: subexpression `{cse_s}` in `{df_name}` post-compensates nested `define-fun` back to parameter `{pn}`",
+                                                spec.id
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -3580,6 +5545,7 @@ pub fn verify_4gate_smt_meta_theorem(
             out: &mut Vec<(String, Vec<SmtSExpr>)>,
         ) {
             if fuel == 0 {
+                out.push(("__FUEL_EXHAUSTED__".to_string(), Vec::new()));
                 return;
             }
             match se {
@@ -3616,7 +5582,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                             param_lists,
                                             bodies,
                                             bound_vars,
-                                            fuel - 1,
+                                            fuel,
                                             seen,
                                             out,
                                         );
@@ -3646,7 +5612,7 @@ pub fn verify_4gate_smt_meta_theorem(
                             param_lists,
                             bodies,
                             bound_vars,
-                            fuel - 1,
+                            fuel,
                             seen,
                             out,
                         );
@@ -3696,12 +5662,15 @@ pub fn verify_4gate_smt_meta_theorem(
                 &define_fun_param_lists,
                 &define_fun_bodies,
                 &empty_bound,
-                16,
+                256,
                 &mut seen_calls,
                 &mut inst_calls,
             );
         }
         for (df_nm, call_args) in inst_calls {
+            if df_nm == "__FUEL_EXHAUSTED__" {
+                return Err(format!("SmtCallCollectionFuelExhausted in {}", spec.id));
+            }
             let Some(ret_sort) = define_fun_ret_sorts.get(&df_nm) else {
                 continue;
             };
@@ -3730,7 +5699,7 @@ pub fn verify_4gate_smt_meta_theorem(
                 &define_fun_param_lists,
                 &define_fun_bodies,
                 &empty_bound,
-                32,
+                256,
             );
             let call_pruned = prune_forced_ites(z3_path, spec, &call_beta)?;
             let cp_s =
@@ -3800,8 +5769,14 @@ pub fn verify_4gate_smt_meta_theorem(
                             &define_fun_param_lists,
                             &define_fun_bodies,
                             &empty_bound,
-                            32,
+                            DEFAULT_UNFOLD_FUEL,
                         );
+                        if sexpr_contains_atom(&arg_beta, "__FUEL_EXHAUSTED__") {
+                            return Err(format!(
+                                "SmtBetaExpansionFuelExhausted in {}: argument expansion exceeded fuel",
+                                spec.id
+                            ));
+                        }
                         let arg_pruned = prune_forced_ites(z3_path, spec, &arg_beta)?;
                         let ap_s = render_smt_sexpr_renamed(
                             &arg_pruned,
@@ -3883,7 +5858,7 @@ pub fn verify_4gate_smt_meta_theorem(
                     define_fun_param_lists.get(&df_nm),
                     define_fun_bodies.get(&df_nm),
                 ) {
-                    let b_z = zeta_reduce_lets(raw_b, 16);
+                    let b_z = zeta_reduce_lets(raw_b, 256);
                     fn collect_inst_sub_df<'a>(
                         se: &'a SmtSExpr,
                         plists: &std::collections::BTreeMap<String, Vec<String>>,
@@ -3946,8 +5921,14 @@ pub fn verify_4gate_smt_meta_theorem(
                             &define_fun_param_lists,
                             &define_fun_bodies,
                             &empty_bound,
-                            32,
+                            DEFAULT_UNFOLD_FUEL,
                         );
+                        if sexpr_contains_atom(&sub_beta, "__FUEL_EXHAUSTED__") {
+                            return Err(format!(
+                                "SmtBetaExpansionFuelExhausted in {}: nested sub-call expansion exceeded fuel",
+                                spec.id
+                            ));
+                        }
                         let sub_pruned = prune_forced_ites(z3_path, spec, &sub_beta)?;
                         let sp_s = render_smt_sexpr_renamed(
                             &sub_pruned,
@@ -4117,8 +6098,11 @@ pub fn verify_4gate_smt_meta_theorem(
                 &define_fun_param_lists,
                 &define_fun_ret_sorts,
                 &define_fun_bodies,
-                24,
+                256,
             );
+            if sexpr_contains_atom(&b_exp, "__FUEL_EXHAUSTED__") {
+                return Err(format!("SmtExpansionFuelExhausted in {}", spec.id));
+            }
             collect_all_eq_pairs_in_sexpr(&b_exp, &mut top_eq_pairs);
         } else {
             top_eq_pairs.push((false, lhs_sexprs[0].clone(), rhs_sexprs[0].clone()));
@@ -4184,6 +6168,53 @@ pub fn verify_4gate_smt_meta_theorem(
                 _ => {}
             }
         }
+        fn collect_all_nested_df_calls<F>(
+            se: &SmtSExpr,
+            plists: &std::collections::BTreeMap<String, Vec<String>>,
+            defs: &std::collections::BTreeMap<String, SmtSExpr>,
+            zeta: &F,
+            fuel: usize,
+            out: &mut Vec<SmtSExpr>,
+        ) where
+            F: Fn(&SmtSExpr, usize) -> SmtSExpr,
+        {
+            if fuel == 0 {
+                out.push(SmtSExpr::Atom("__FUEL_EXHAUSTED__".to_string()));
+                return;
+            }
+            match se {
+                SmtSExpr::Atom(a)
+                    if plists.get(a).is_some_and(Vec::is_empty) && defs.contains_key(a) =>
+                {
+                    out.push(se.clone());
+                    collect_transitive_body_df_calls(a, &[], plists, defs, zeta, fuel - 1, out);
+                }
+                SmtSExpr::List(xs) if !xs.is_empty() => {
+                    if let SmtSExpr::Atom(h) = &xs[0] {
+                        for c in &xs[1..] {
+                            collect_all_nested_df_calls(c, plists, defs, zeta, fuel - 1, out);
+                        }
+                        if defs.contains_key(h) {
+                            out.push(se.clone());
+                            collect_transitive_body_df_calls(
+                                h,
+                                &xs[1..],
+                                plists,
+                                defs,
+                                zeta,
+                                fuel - 1,
+                                out,
+                            );
+                        }
+                    } else {
+                        for c in xs {
+                            collect_all_nested_df_calls(c, plists, defs, zeta, fuel - 1, out);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         fn collect_transitive_body_df_calls<F>(
             fn_nm: &str,
             call_args: &[SmtSExpr],
@@ -4196,6 +6227,7 @@ pub fn verify_4gate_smt_meta_theorem(
             F: Fn(&SmtSExpr, usize) -> SmtSExpr,
         {
             if fuel == 0 {
+                out.push(SmtSExpr::Atom("__FUEL_EXHAUSTED__".to_string()));
                 return;
             }
             let (Some(ps_names), Some(raw_body)) = (plists.get(fn_nm), defs.get(fn_nm)) else {
@@ -4209,54 +6241,39 @@ pub fn verify_4gate_smt_meta_theorem(
                 .cloned()
                 .zip(call_args.iter().cloned())
                 .collect();
-            let bz = zeta(raw_body, 16);
+            let bz = zeta(raw_body, DEFAULT_UNFOLD_FUEL);
             let mut raw_subs = Vec::new();
             collect_direct_sub_df_calls(&bz, plists, defs, &mut raw_subs);
             for rbs in raw_subs {
                 let inst_sub = subst_smt_sexpr(rbs, &inst_m);
-                out.push(inst_sub.clone());
-                match &inst_sub {
-                    SmtSExpr::Atom(sub_fn) if plists.get(sub_fn).is_some_and(Vec::is_empty) => {
-                        collect_transitive_body_df_calls(
-                            sub_fn,
-                            &[],
-                            plists,
-                            defs,
-                            zeta,
-                            fuel - 1,
-                            out,
-                        );
-                    }
-                    SmtSExpr::List(ixs) if !ixs.is_empty() => {
-                        if let SmtSExpr::Atom(sub_fn) = &ixs[0] {
-                            collect_transitive_body_df_calls(
-                                sub_fn,
-                                &ixs[1..],
-                                plists,
-                                defs,
-                                zeta,
-                                fuel - 1,
-                                out,
-                            );
-                        }
-                    }
-                    _ => {}
-                }
+                collect_all_nested_df_calls(&inst_sub, plists, defs, zeta, fuel - 1, out);
             }
         }
-        // Per-equality-pair Same-Head `define-fun` Injectivity & Argument Peeling (`[R25-A-CRIT-04]`):
-        // Every non-`distinct` equality `(= (hl a_1 ... a_k) (hl b_1 ... b_k))` inside `(and ...)` / conclusion
-        // with `hl` a `define-fun` (unless top-level `is_strict_sym_inj`) MUST be unconditionally injective
-        // across all arguments, AND its differing argument pairs `(a_i, b_i)` are peeled into `top_eq_pairs`!
+        // Per-equality-pair Same-Head `define-fun` & `declare-fun` Injectivity & Argument Peeling
+        // (`[R25-A-CRIT-04]`, `[R44-B-CRIT-01]`):
+        // Every non-`distinct` equality `(= (hl a_1 ... a_k) (hl b_1 ... b_k))` (including under matching
+        // `select` chains) inside `(and ...)` / conclusion peels differing argument pairs `(a_i, b_i)` into
+        // `top_eq_pairs`!
         {
             let mut cursor = 0usize;
-            while cursor < top_eq_pairs.len() && top_eq_pairs.len() < 64 {
+            while cursor < top_eq_pairs.len() {
+                if top_eq_pairs.len() > 256 {
+                    return Err(format!(
+                        "ExcessivePeeledEqualityPairs in {}: exceeded 256 peeled equality pairs",
+                        spec.id
+                    ));
+                }
                 let (is_dist, lhs_c, rhs_c) = top_eq_pairs[cursor].clone();
                 cursor += 1;
                 if is_dist {
                     continue;
                 }
-                if let (SmtSExpr::List(la), SmtSExpr::List(ra)) = (&lhs_c, &rhs_c) {
+                let (root_l, l_sel_idxs) = peel_select_chain(&lhs_c);
+                let (root_r, r_sel_idxs) = peel_select_chain(&rhs_c);
+                if l_sel_idxs != r_sel_idxs {
+                    continue;
+                }
+                if let (SmtSExpr::List(la), SmtSExpr::List(ra)) = (root_l, root_r) {
                     if la.len() >= 2 && la.len() == ra.len() {
                         if let (SmtSExpr::Atom(hl), SmtSExpr::Atom(hr)) = (&la[0], &ra[0]) {
                             if hl == hr {
@@ -4304,6 +6321,17 @@ pub fn verify_4gate_smt_meta_theorem(
                                             spec.id
                                         ));
                                     }
+                                    for (ai, bi) in la.iter().skip(1).zip(ra.iter().skip(1)) {
+                                        if ai != bi {
+                                            let cand_pair = (false, ai.clone(), bi.clone());
+                                            if !top_eq_pairs.contains(&cand_pair) {
+                                                top_eq_pairs.push(cand_pair);
+                                            }
+                                        }
+                                    }
+                                } else if declared_uninterp.contains(hl)
+                                    && !zero_arity_uninterp.contains(hl)
+                                {
                                     for (ai, bi) in la.iter().skip(1).zip(ra.iter().skip(1)) {
                                         if ai != bi {
                                             let cand_pair = (false, ai.clone(), bi.clone());
@@ -4364,14 +6392,19 @@ pub fn verify_4gate_smt_meta_theorem(
                     let mut d_at = std::collections::BTreeSet::new();
                     collect_all_atoms(d_side, &mut d_at);
                     if !d_at.is_disjoint(&df_key_set) {
-                        let d_sort = infer_sexpr_sort(
+                        let Some(d_sort) = infer_sexpr_sort(
                             d_side,
                             &zero_arity_sorts,
                             &declare_fun_ret_sorts,
                             &define_fun_ret_sorts,
                             &empty_sort_env,
-                            16,
-                        );
+                            DEFAULT_UNFOLD_FUEL,
+                        ) else {
+                            return Err(format!(
+                                "SmtSortInferenceFuelExhaustedOrIllSorted in {}: could not infer sort of `distinct` operand",
+                                spec.id
+                            ));
+                        };
                         let ds_s = render_smt_sexpr_renamed(
                             d_side,
                             &std::collections::BTreeSet::new(),
@@ -4384,7 +6417,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                     && ((l == d_side && r == &u_atom)
                                         || (r == d_side && l == &u_atom))
                             });
-                            if !has_explicit_eq && d_sort.as_deref() == Some(u_sr.as_str()) {
+                            if !has_explicit_eq && d_sort == *u_sr {
                                 let mut q_dex =
                                     format!("(set-logic {})\n{}\n", spec.logic, spec.declarations);
                                 for (_, pexpr) in &spec.premises {
@@ -4415,7 +6448,7 @@ pub fn verify_4gate_smt_meta_theorem(
             if !*is_dist_rel {
                 for (side_x, side_y) in [(eq_l, eq_r), (eq_r, eq_l)] {
                     let (root_x, x_sel_idxs) = peel_select_chain(side_x);
-                    let (root_y, _y_sel_idxs) = peel_select_chain(side_y);
+                    let (root_y, y_sel_idxs) = peel_select_chain(side_y);
                     if let SmtSExpr::List(sxs) = root_x {
                         if sxs.len() >= 2 {
                             if let SmtSExpr::Atom(uf_nm) = &sxs[0] {
@@ -4429,7 +6462,8 @@ pub fn verify_4gate_smt_meta_theorem(
                                     if !arg_atoms.is_disjoint(&df_key_set) {
                                         let opp_args = match root_y {
                                             SmtSExpr::List(yxs)
-                                                if yxs.len() == sxs.len()
+                                                if x_sel_idxs == y_sel_idxs
+                                                    && yxs.len() == sxs.len()
                                                     && matches!(&yxs[0], SmtSExpr::Atom(yh) if yh == uf_nm) =>
                                             {
                                                 Some(&yxs[1..])
@@ -4513,24 +6547,14 @@ pub fn verify_4gate_smt_meta_theorem(
                             {
                                 let mut cand_subs: Vec<SmtSExpr> = Vec::new();
                                 for ca in arr_call_args {
-                                    match ca {
-                                        SmtSExpr::Atom(ia)
-                                            if define_fun_param_lists
-                                                .get(ia)
-                                                .is_some_and(Vec::is_empty)
-                                                && define_fun_ret_sorts.contains_key(ia) =>
-                                        {
-                                            cand_subs.push(ca.clone());
-                                        }
-                                        SmtSExpr::List(ixs) if !ixs.is_empty() => {
-                                            if let SmtSExpr::Atom(ih) = &ixs[0] {
-                                                if define_fun_ret_sorts.contains_key(ih) {
-                                                    cand_subs.push(ca.clone());
-                                                }
-                                            }
-                                        }
-                                        _ => {}
-                                    }
+                                    collect_all_nested_df_calls(
+                                        ca,
+                                        &define_fun_param_lists,
+                                        &define_fun_bodies,
+                                        &zeta_reduce_lets,
+                                        DEFAULT_UNFOLD_FUEL,
+                                        &mut cand_subs,
+                                    );
                                 }
                                 collect_transitive_body_df_calls(
                                     arr_fn,
@@ -4538,7 +6562,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                     &define_fun_param_lists,
                                     &define_fun_bodies,
                                     &zeta_reduce_lets,
-                                    16,
+                                    DEFAULT_UNFOLD_FUEL,
                                     &mut cand_subs,
                                 );
                                 let mut target_u = std::collections::BTreeSet::new();
@@ -4547,6 +6571,12 @@ pub fn verify_4gate_smt_meta_theorem(
                                 target_u.retain(|a| zero_arity_uninterp.contains(a));
 
                                 for sub_se in &cand_subs {
+                                    if sexpr_contains_atom(sub_se, "__FUEL_EXHAUSTED__") {
+                                        return Err(format!(
+                                            "SmtTransitiveCallFuelExhausted in {}: array sub-call traversal exceeded fuel",
+                                            spec.id
+                                        ));
+                                    }
                                     let sub_sr_opt = match sub_se {
                                         SmtSExpr::Atom(ia) => define_fun_ret_sorts.get(ia),
                                         SmtSExpr::List(ixs) if !ixs.is_empty() => match &ixs[0] {
@@ -4563,7 +6593,137 @@ pub fn verify_4gate_smt_meta_theorem(
                                     close_atoms_over_defs(&mut sub_u, &define_fun_bodies);
                                     sub_u.retain(|a| zero_arity_uninterp.contains(a));
                                     if !target_u.is_empty() && sub_u.is_disjoint(&target_u) {
-                                        continue;
+                                        // `[R45-B-CRIT-01]`: Only allow skipping `sub_se` when `arr_fn`
+                                        // is a direct `define-fun`-free `(store <sub_se> <store_idx> <store_val>)`
+                                        // that overwrites `<sub_se>` at `x_sel_idxs[0]`, AND `<sub_se>` itself
+                                        // is positively verified uncompensated on at least one other positive
+                                        // equality in `top_eq_pairs` whose non-Array `target_u` intersects `sub_se`'s!
+                                        let mut valid_overwritten_base = false;
+                                        if sub_sr.starts_with("(Array ") && x_sel_idxs.len() == 1 {
+                                            if let (Some(ps_names), Some(raw_ab)) = (
+                                                define_fun_param_lists.get(arr_fn),
+                                                define_fun_bodies.get(arr_fn),
+                                            ) {
+                                                if ps_names.len() == arr_call_args.len() {
+                                                    let inst_m: std::collections::BTreeMap<
+                                                        String,
+                                                        SmtSExpr,
+                                                    > = ps_names
+                                                        .iter()
+                                                        .cloned()
+                                                        .zip(arr_call_args.iter().cloned())
+                                                        .collect();
+                                                    let inst_ab = zeta_reduce_lets(
+                                                        &subst_smt_sexpr(raw_ab, &inst_m),
+                                                        DEFAULT_UNFOLD_FUEL,
+                                                    );
+                                                    if let SmtSExpr::List(st_xs) = &inst_ab {
+                                                        if st_xs.len() == 4
+                                                            && matches!(&st_xs[0], SmtSExpr::Atom(op) if op == "store")
+                                                            && &st_xs[1] == sub_se
+                                                        {
+                                                            let mut idx_val_at =
+                                                                std::collections::BTreeSet::new();
+                                                            collect_all_atoms(
+                                                                &st_xs[2],
+                                                                &mut idx_val_at,
+                                                            );
+                                                            collect_all_atoms(
+                                                                &st_xs[3],
+                                                                &mut idx_val_at,
+                                                            );
+                                                            if idx_val_at.is_disjoint(&df_key_set)
+                                                                && entailed_eq_under_premises(
+                                                                    x_sel_idxs[0],
+                                                                    &st_xs[2],
+                                                                )?
+                                                            {
+                                                                let mut sub_non_arr_u =
+                                                                    sub_u.clone();
+                                                                sub_non_arr_u.retain(|a| {
+                                                                    zero_arity_sorts
+                                                                        .get(a)
+                                                                        .is_some_and(|sr| {
+                                                                            !sr.starts_with(
+                                                                                "(Array ",
+                                                                            )
+                                                                        })
+                                                                });
+                                                                for (od, ol, or_) in &top_eq_pairs {
+                                                                    if *od {
+                                                                        continue;
+                                                                    }
+                                                                    for (ox, oy) in
+                                                                        [(ol, or_), (or_, ol)]
+                                                                    {
+                                                                        let (_oroot, osels) =
+                                                                            peel_select_chain(ox);
+                                                                        if osels.len() == 1 {
+                                                                            let mut oy_u = std::collections::BTreeSet::new();
+                                                                            collect_all_atoms(
+                                                                                oy, &mut oy_u,
+                                                                            );
+                                                                            close_atoms_over_defs(
+                                                                                &mut oy_u,
+                                                                                &define_fun_bodies,
+                                                                            );
+                                                                            oy_u.retain(|a| {
+                                                                                zero_arity_sorts
+                                                                                    .get(a)
+                                                                                    .is_some_and(
+                                                                                        |sr| {
+                                                                                            !sr.starts_with("(Array ")
+                                                                                        },
+                                                                                    )
+                                                                            });
+                                                                            if !oy_u.is_disjoint(
+                                                                                &sub_non_arr_u,
+                                                                            ) {
+                                                                                let probe_sel = SmtSExpr::List(vec![
+                                                                                    SmtSExpr::Atom("select".to_string()),
+                                                                                    sub_se.clone(),
+                                                                                    osels[0].clone(),
+                                                                                ]);
+                                                                                let ps_sort = infer_sexpr_sort(
+                                                                                    &probe_sel,
+                                                                                    &zero_arity_sorts,
+                                                                                    &declare_fun_ret_sorts,
+                                                                                    &define_fun_ret_sorts,
+                                                                                    &empty_sort_env,
+                                                                                    DEFAULT_UNFOLD_FUEL,
+                                                                                );
+                                                                                let oy_sort = infer_sexpr_sort(
+                                                                                    oy,
+                                                                                    &zero_arity_sorts,
+                                                                                    &declare_fun_ret_sorts,
+                                                                                    &define_fun_ret_sorts,
+                                                                                    &empty_sort_env,
+                                                                                    DEFAULT_UNFOLD_FUEL,
+                                                                                );
+                                                                                if ps_sort.is_some()
+                                                                                    && ps_sort
+                                                                                        == oy_sort
+                                                                                    && entailed_eq_under_premises(&probe_sel, oy)?
+                                                                                {
+                                                                                    valid_overwritten_base = true;
+                                                                                    break;
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    if valid_overwritten_base {
+                                                                        break;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if valid_overwritten_base {
+                                            continue;
+                                        }
                                     }
                                     let uncomp_ok = if sub_sr.starts_with("(Array ") {
                                         let mut rebuilt = sub_se.clone();
@@ -4580,7 +6740,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                             &declare_fun_ret_sorts,
                                             &define_fun_ret_sorts,
                                             &empty_sort_env,
-                                            16,
+                                            DEFAULT_UNFOLD_FUEL,
                                         );
                                         let c_sort = infer_sexpr_sort(
                                             &rebuilt,
@@ -4588,7 +6748,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                             &declare_fun_ret_sorts,
                                             &define_fun_ret_sorts,
                                             &empty_sort_env,
-                                            16,
+                                            DEFAULT_UNFOLD_FUEL,
                                         );
                                         c_sort.is_some()
                                             && c_sort == y_sort
@@ -4654,19 +6814,22 @@ pub fn verify_4gate_smt_meta_theorem(
                                             .get(outer_fn)
                                             .is_some_and(|ps| ps.len() == 1 && ps[0].1 != "Bool");
                                         if is_unary_non_bool {
-                                            let mut ob_atoms = std::collections::BTreeSet::new();
-                                            if let Some(ob) = define_fun_bodies.get(outer_fn) {
-                                                let ob_exp = beta_expand_define_funs(
-                                                    ob,
-                                                    &define_fun_param_lists,
-                                                    &define_fun_bodies,
-                                                    define_fun_bound_params
-                                                        .get(outer_fn)
-                                                        .unwrap_or(&empty_bound),
-                                                    16,
-                                                );
-                                                collect_all_atoms(&ob_exp, &mut ob_atoms);
-                                            }
+                                            let has_ite_head =
+                                                define_fun_bodies.get(outer_fn).is_some_and(|ob| {
+                                                    let ob_exp = beta_expand_define_funs(
+                                                        ob,
+                                                        &define_fun_param_lists,
+                                                        &define_fun_bodies,
+                                                        define_fun_bound_params
+                                                            .get(outer_fn)
+                                                            .unwrap_or(&empty_bound),
+                                                        DEFAULT_UNFOLD_FUEL,
+                                                    );
+                                                    !sexpr_contains_atom(
+                                                        &ob_exp,
+                                                        "__FUEL_EXHAUSTED__",
+                                                    ) && sexpr_has_head_op(&ob_exp, &["ite"])
+                                                });
                                             let inner_non_bool_df = match &sxs[1] {
                                                 SmtSExpr::Atom(ia) => {
                                                     define_fun_param_lists
@@ -4686,7 +6849,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                                 }
                                                 _ => false,
                                             };
-                                            if inner_non_bool_df && !ob_atoms.contains("ite") {
+                                            if inner_non_bool_df && !has_ite_head {
                                                 return Err(format!(
                                                 "UnbalancedBranchlessUnaryPostWrapperForbidden in {}: branchless unary `{outer_fn}` wraps a `define-fun` without matching `{outer_fn}` on the opposite equality side",
                                                 spec.id
@@ -4763,9 +6926,17 @@ pub fn verify_4gate_smt_meta_theorem(
                                                     &define_fun_param_lists,
                                                     &define_fun_bodies,
                                                     &zeta_reduce_lets,
-                                                    16,
+                                                    DEFAULT_UNFOLD_FUEL,
                                                     &mut enc_sub_calls,
                                                 );
+                                                if enc_sub_calls.iter().any(|esub| {
+                                                    sexpr_contains_atom(esub, "__FUEL_EXHAUSTED__")
+                                                }) {
+                                                    return Err(format!(
+                                                        "SmtTransitiveCallFuelExhausted in {}: encoder sub-call traversal exceeded fuel",
+                                                        spec.id
+                                                    ));
+                                                }
                                                 let enc_nested_calls_clean =
                                                     enc_sub_calls.iter().all(|esub| {
                                                         let esub_nm_opt = match esub {
@@ -4827,8 +6998,17 @@ pub fn verify_4gate_smt_meta_theorem(
                                                         define_fun_bound_params
                                                             .get(inner_nm)
                                                             .unwrap_or(&empty_bound),
-                                                        16,
+                                                        DEFAULT_UNFOLD_FUEL,
                                                     );
+                                                    if sexpr_contains_atom(
+                                                        &ib_exp,
+                                                        "__FUEL_EXHAUSTED__",
+                                                    ) {
+                                                        return Err(format!(
+                                                            "SmtBetaExpansionFuelExhausted in {}: encoder body expansion exceeded fuel",
+                                                            spec.id
+                                                        ));
+                                                    }
                                                     collect_all_atoms(&ib_exp, &mut enc_body_atoms);
                                                 }
                                                 let enc_params_all_used = define_fun_bound_params
@@ -4859,9 +7039,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                 define_fun_bound_params
                                                                     .get(inner_nm)
                                                                     .unwrap_or(&empty_bound),
-                                                                16,
+                                                                256,
                                                             ),
-                                                            16,
+                                                            256,
                                                         )
                                                     });
                                                 let single_param_opt = define_fun_param_lists
@@ -5004,9 +7184,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                                     define_fun_bound_params
                                                                                         .get(sib_fn)
                                                                                         .unwrap_or(&empty_bound),
-                                                                                    16,
+                                                                                    256,
                                                                                 ),
-                                                                                16,
+                                                                                256,
                                                                             );
                                                                         match &sib_exp {
                                                                             SmtSExpr::List(txs)
@@ -5413,7 +7593,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                         &subst_smt_sexpr(
                                                                             raw_ob, &inst_map,
                                                                         ),
-                                                                        16,
+                                                                        256,
                                                                     );
                                                                     Some(prune_forced_ites(
                                                                         z3_path, spec, &inst_ob,
@@ -5457,8 +7637,90 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                                 &sel_se, side_y,
                                                                             )?
                                                                         {
-                                                                            uncomp_select_ok = true;
-                                                                            break;
+                                                                            // `[R41-A-CRIT-01]` & `[R42-A-CRIT-01]`/`[R42-B-CRIT-01]`:
+                                                                            // Verify every transitive nested `define-fun` inside BOTH `inner_args`
+                                                                            // and `inner_nm`'s instantiated body is uncompensated at `sib_se`!
+                                                                            let mut arg_nested_subs =
+                                                                                Vec::new();
+                                                                            for ia_sub in inner_args
+                                                                            {
+                                                                                collect_all_nested_df_calls(
+                                                                                    ia_sub,
+                                                                                    &define_fun_param_lists,
+                                                                                    &define_fun_bodies,
+                                                                                    &zeta_reduce_lets,
+                                                                                    DEFAULT_UNFOLD_FUEL,
+                                                                                    &mut arg_nested_subs,
+                                                                                );
+                                                                            }
+                                                                            collect_transitive_body_df_calls(
+                                                                                inner_nm,
+                                                                                inner_args,
+                                                                                &define_fun_param_lists,
+                                                                                &define_fun_bodies,
+                                                                                &zeta_reduce_lets,
+                                                                                DEFAULT_UNFOLD_FUEL,
+                                                                                &mut arg_nested_subs,
+                                                                            );
+                                                                            let mut nested_all_uncomp =
+                                                                                true;
+                                                                            for nsub in
+                                                                                &arg_nested_subs
+                                                                            {
+                                                                                if sexpr_contains_atom(
+                                                                                    nsub,
+                                                                                    "__FUEL_EXHAUSTED__",
+                                                                                ) {
+                                                                                    return Err(format!(
+                                                                                        "SmtTransitiveCallFuelExhausted in {}: array argument `{inner_nm}` sub-call traversal exceeded fuel",
+                                                                                        spec.id
+                                                                                    ));
+                                                                                }
+                                                                                let nsub_sr_opt =
+                                                                                    match nsub {
+                                                                                        SmtSExpr::Atom(ia) => {
+                                                                                            define_fun_ret_sorts.get(ia)
+                                                                                        }
+                                                                                        SmtSExpr::List(ixs)
+                                                                                            if !ixs.is_empty() =>
+                                                                                        {
+                                                                                            match &ixs[0] {
+                                                                                                SmtSExpr::Atom(ih) => define_fun_ret_sorts.get(ih),
+                                                                                                _ => None,
+                                                                                            }
+                                                                                        }
+                                                                                        _ => None,
+                                                                                    };
+                                                                                let Some(nsub_sr) =
+                                                                                    nsub_sr_opt
+                                                                                else {
+                                                                                    nested_all_uncomp =
+                                                                                        false;
+                                                                                    break;
+                                                                                };
+                                                                                let sub_ok = if nsub_sr == inner_sort {
+                                                                                    let nsel = SmtSExpr::List(vec![
+                                                                                        SmtSExpr::Atom("select".to_string()),
+                                                                                        nsub.clone(),
+                                                                                        sib_se.clone(),
+                                                                                    ]);
+                                                                                    entailed_eq_under_premises(&nsel, side_y)?
+                                                                                } else if Some(nsub_sr) == outer_ret {
+                                                                                    entailed_eq_under_premises(nsub, side_y)?
+                                                                                } else {
+                                                                                    false
+                                                                                };
+                                                                                if !sub_ok {
+                                                                                    nested_all_uncomp =
+                                                                                        false;
+                                                                                    break;
+                                                                                }
+                                                                            }
+                                                                            if nested_all_uncomp {
+                                                                                uncomp_select_ok =
+                                                                                    true;
+                                                                                break;
+                                                                            }
                                                                         }
                                                                     }
                                                                 }
@@ -5483,9 +7745,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                             define_fun_bound_params
                                                                 .get(inner_nm)
                                                                 .unwrap_or(&empty_bound),
-                                                            16,
+                                                            256,
                                                         ),
-                                                        16,
+                                                        256,
                                                     );
                                                     collect_all_atoms(&gb_exp, &mut gb_atoms);
                                                     gb_exp_opt = Some(gb_exp);
@@ -5563,9 +7825,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                 define_fun_bound_params
                                                                     .get(fn_name)
                                                                     .unwrap_or(&empty_bound),
-                                                                16,
+                                                                256,
                                                             ),
-                                                            16,
+                                                            256,
                                                         );
                                                         match &f_exp {
                                                             SmtSExpr::List(cxs)
@@ -5644,9 +7906,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                 define_fun_bound_params
                                                                     .get(fn_name)
                                                                     .unwrap_or(&empty_bound),
-                                                                16,
+                                                                256,
                                                             ),
-                                                            16,
+                                                            256,
                                                         );
                                                         let SmtSExpr::List(ixs) = &f_exp else {
                                                             return None;
@@ -5768,7 +8030,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                                         &define_fun_param_lists,
                                                         &define_fun_ret_sorts,
                                                         &define_fun_bodies,
-                                                        24,
+                                                        256,
                                                     );
                                                     let mut all_concl_atoms =
                                                         std::collections::BTreeSet::new();
@@ -5865,9 +8127,9 @@ pub fn verify_4gate_smt_meta_theorem(
                                                                             &define_fun_param_lists,
                                                                             &define_fun_bodies,
                                                                             &empty_bound,
-                                                                            16,
+                                                                            256,
                                                                         ),
-                                                                        16,
+                                                                        256,
                                                                     );
                                                                     match &p_exp {
                                                                         SmtSExpr::List(dxs)
@@ -6013,6 +8275,131 @@ pub fn verify_4gate_smt_meta_theorem(
                                                 spec.id
                                             ));
                                             }
+                                        } else {
+                                            // `[R42-B-CRIT-01]` Witness 1B: Non-`define-fun`-headed argument `arg_se`
+                                            // (such as `(select broken_store idx)` or `(bvxor (broken x) #x01)`) passed
+                                            // to `outer_fn` that mentions any `define-fun`:
+                                            let mut arg_atoms = std::collections::BTreeSet::new();
+                                            collect_all_atoms(arg_se, &mut arg_atoms);
+                                            if !arg_atoms.is_disjoint(&df_key_set) {
+                                                let (_arg_root, arg_sel_idxs) =
+                                                    peel_select_chain(arg_se);
+                                                let outer_pruned_opt = if let (
+                                                    Some(ps_names),
+                                                    Some(raw_ob),
+                                                ) = (
+                                                    define_fun_param_lists.get(outer_fn),
+                                                    define_fun_bodies.get(outer_fn),
+                                                ) {
+                                                    if ps_names.len() == sxs.len() - 1 {
+                                                        let inst_map: std::collections::BTreeMap<
+                                                            String,
+                                                            SmtSExpr,
+                                                        > = ps_names
+                                                            .iter()
+                                                            .cloned()
+                                                            .zip(sxs.iter().skip(1).cloned())
+                                                            .collect();
+                                                        let inst_ob = zeta_reduce_lets(
+                                                            &subst_smt_sexpr(raw_ob, &inst_map),
+                                                            DEFAULT_UNFOLD_FUEL,
+                                                        );
+                                                        Some(prune_forced_ites(
+                                                            z3_path, spec, &inst_ob,
+                                                        )?)
+                                                    } else {
+                                                        None
+                                                    }
+                                                } else {
+                                                    None
+                                                };
+                                                let mut arg_uncomp_ok = !arg_sel_idxs.is_empty()
+                                                    && outer_pruned_opt.as_ref() == Some(arg_se)
+                                                    && entailed_eq_under_premises(arg_se, side_y)?;
+                                                if arg_uncomp_ok {
+                                                    let mut nested_df_subs = Vec::new();
+                                                    collect_all_nested_df_calls(
+                                                        arg_se,
+                                                        &define_fun_param_lists,
+                                                        &define_fun_bodies,
+                                                        &zeta_reduce_lets,
+                                                        DEFAULT_UNFOLD_FUEL,
+                                                        &mut nested_df_subs,
+                                                    );
+                                                    for nsub in &nested_df_subs {
+                                                        if sexpr_contains_atom(
+                                                            nsub,
+                                                            "__FUEL_EXHAUSTED__",
+                                                        ) {
+                                                            return Err(format!(
+                                                                "SmtTransitiveCallFuelExhausted in {}: argument `select` sub-call traversal exceeded fuel",
+                                                                spec.id
+                                                            ));
+                                                        }
+                                                        let nsub_sr_opt = match nsub {
+                                                            SmtSExpr::Atom(ia) => {
+                                                                define_fun_ret_sorts.get(ia)
+                                                            }
+                                                            SmtSExpr::List(ixs)
+                                                                if !ixs.is_empty() =>
+                                                            {
+                                                                match &ixs[0] {
+                                                                    SmtSExpr::Atom(ih) => {
+                                                                        define_fun_ret_sorts.get(ih)
+                                                                    }
+                                                                    _ => None,
+                                                                }
+                                                            }
+                                                            _ => None,
+                                                        };
+                                                        let Some(nsub_sr) = nsub_sr_opt else {
+                                                            arg_uncomp_ok = false;
+                                                            break;
+                                                        };
+                                                        let sub_ok =
+                                                            if nsub_sr.starts_with("(Array ") {
+                                                                let mut rebuilt = nsub.clone();
+                                                                for s_idx in &arg_sel_idxs {
+                                                                    rebuilt = SmtSExpr::List(vec![
+                                                                        SmtSExpr::Atom(
+                                                                            "select".to_string(),
+                                                                        ),
+                                                                        rebuilt,
+                                                                        (*s_idx).clone(),
+                                                                    ]);
+                                                                }
+                                                                let c_sort = infer_sexpr_sort(
+                                                                    &rebuilt,
+                                                                    &zero_arity_sorts,
+                                                                    &declare_fun_ret_sorts,
+                                                                    &define_fun_ret_sorts,
+                                                                    &empty_sort_env,
+                                                                    DEFAULT_UNFOLD_FUEL,
+                                                                );
+                                                                c_sort.as_ref() == outer_ret
+                                                                    && entailed_eq_under_premises(
+                                                                        &rebuilt, side_y,
+                                                                    )?
+                                                            } else if Some(nsub_sr) == outer_ret {
+                                                                entailed_eq_under_premises(
+                                                                    nsub, side_y,
+                                                                )?
+                                                            } else {
+                                                                false
+                                                            };
+                                                        if !sub_ok {
+                                                            arg_uncomp_ok = false;
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                if !arg_uncomp_ok {
+                                                    return Err(format!(
+                                                        "CallSitePostCompensationForbidden in {}: `{outer_fn}` post-compensates `define-fun`-bearing non-direct argument",
+                                                        spec.id
+                                                    ));
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -6046,11 +8433,6 @@ pub fn verify_4gate_smt_meta_theorem(
                         };
                         let outer_ret = define_fun_ret_sorts.get(outer_fn);
                         if !opp_same_fn && outer_ret.is_some_and(|r| r != "Bool") {
-                            let mut target_u = std::collections::BTreeSet::new();
-                            collect_all_atoms(side_y, &mut target_u);
-                            close_atoms_over_defs(&mut target_u, &define_fun_bodies);
-                            target_u.retain(|a| zero_arity_uninterp.contains(a));
-
                             let mut body_subs = Vec::new();
                             collect_transitive_body_df_calls(
                                 outer_fn,
@@ -6058,10 +8440,16 @@ pub fn verify_4gate_smt_meta_theorem(
                                 &define_fun_param_lists,
                                 &define_fun_bodies,
                                 &zeta_reduce_lets,
-                                16,
+                                DEFAULT_UNFOLD_FUEL,
                                 &mut body_subs,
                             );
                             for sub_inst in body_subs {
+                                if sexpr_contains_atom(&sub_inst, "__FUEL_EXHAUSTED__") {
+                                    return Err(format!(
+                                        "SmtTransitiveCallFuelExhausted in {}: body sub-call traversal exceeded fuel",
+                                        spec.id
+                                    ));
+                                }
                                 let sub_sr_opt = match &sub_inst {
                                     SmtSExpr::Atom(ia) => define_fun_ret_sorts.get(ia),
                                     SmtSExpr::List(ixs) if !ixs.is_empty() => match &ixs[0] {
@@ -6073,13 +8461,6 @@ pub fn verify_4gate_smt_meta_theorem(
                                 let Some(sub_sr) = sub_sr_opt else {
                                     continue;
                                 };
-                                let mut sub_u = std::collections::BTreeSet::new();
-                                collect_all_atoms(&sub_inst, &mut sub_u);
-                                close_atoms_over_defs(&mut sub_u, &define_fun_bodies);
-                                sub_u.retain(|a| zero_arity_uninterp.contains(a));
-                                if !target_u.is_empty() && sub_u.is_disjoint(&target_u) {
-                                    continue;
-                                }
                                 if Some(sub_sr) == outer_ret
                                     && entailed_eq_under_premises(&sub_inst, side_y)?
                                 {
@@ -6119,7 +8500,7 @@ pub fn verify_4gate_smt_meta_theorem(
                                                             .collect();
                                                         let inst_ob = zeta_reduce_lets(
                                                             &subst_smt_sexpr(raw_ob, &inst_map),
-                                                            16,
+                                                            256,
                                                         );
                                                         Some(prune_forced_ites(
                                                             z3_path, spec, &inst_ob,
@@ -6287,6 +8668,46 @@ pub fn verify_4gate_smt_meta_theorem(
                         }
                     }
                 }
+            }
+        }
+    } else {
+        // `[R45-B-CRIT-01]` Sub-Vector 1B: Under `is_strict_sym_inj == true`, forbid nested `define-fun`
+        // call-site or body-internal post-compensation (`(unscr (broken_canon ...))` == `(unscr (broken_canon ...))`):
+        // each side must be either a bare `0`-arity uninterpreted atom (`RT_Z02`) or a single flat `define-fun`
+        // call `(canon_fn u_1 ... u_k)` applied to distinct bare `0`-arity uninterpreted atoms whose body calls
+        // zero nested `define-fun`s (`RT_Z07`)!
+        let df_key_set: std::collections::BTreeSet<String> =
+            define_fun_bodies.keys().cloned().collect();
+        for side_se in [&lhs_sexprs[0], &rhs_sexprs[0]] {
+            let valid_sym_inj_side = match side_se {
+                SmtSExpr::Atom(a) => zero_arity_uninterp.contains(a),
+                SmtSExpr::List(xs) if xs.len() >= 2 => {
+                    if let SmtSExpr::Atom(fn_nm) = &xs[0] {
+                        if let Some(raw_b) = define_fun_bodies.get(fn_nm) {
+                            let mut seen_u = std::collections::BTreeSet::new();
+                            let args_all_distinct_u = xs[1..].iter().all(|arg| match arg {
+                                SmtSExpr::Atom(ua) => {
+                                    zero_arity_uninterp.contains(ua) && seen_u.insert(ua.as_str())
+                                }
+                                _ => false,
+                            });
+                            let mut b_atoms = std::collections::BTreeSet::new();
+                            collect_all_atoms(raw_b, &mut b_atoms);
+                            args_all_distinct_u && b_atoms.is_disjoint(&df_key_set)
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                }
+                _ => false,
+            };
+            if !valid_sym_inj_side {
+                return Err(format!(
+                    "NestedDefineFunInSymmetricInjectivityForbidden in {}: `is_strict_sym_inj` conclusion side must be a bare symbol or a flat `define-fun`-free canonicalizer over distinct input symbols",
+                    spec.id
+                ));
             }
         }
     }
@@ -6589,11 +9010,20 @@ fn check_rt_z03() -> Result<(), String> {
         split_and_parse_footer, verify_compact_payload_and_seal, FOOTER_BEGIN_PREFIX,
         FOOTER_DATA_PREFIX, FOOTER_END_LINE, FOOTER_SEAL_PREFIX,
     };
-    let js = b"function main(): number { return 42; }\n";
-    let live = "double fn_main() { return (42.0); }\nint main() { return 0; }\n";
-    // Minimal valid BJR1 payload: magic "BJR1", flags=0x00, 0 axioms, 2 tokens (0x03 kw `function`, 0x80 pool ref 0), trailing 0x00
+    let js = b"function main() {}\n";
+    let live =
+        "#pragma STDC FP_CONTRACT OFF\ndouble fn_main() { return (42.0); }\nint main() { return 0; }\n";
+    // Exact 6-token BJR1 partition of `function main() {}\n`:
+    //   tok 0: "" (0x00) + `function` (0x03)
+    //   tok 1: " " (0x01) + ident pool[0] `main` (0x80, 0x00)
+    //   tok 2: "" (0x00) + `(` (0x0E)
+    //   tok 3: "" (0x00) + `)` (0x0F)
+    //   tok 4: " " (0x01) + `{` (0x10)
+    //   tok 5: "" (0x00) + `}` (0x11)
+    //   trailing trivia: "\n" (0x02)
     let payload: Vec<u8> = vec![
-        b'B', b'J', b'R', b'1', 0x00, 0x00, 0x02, 0x00, 0x03, 0x01, 0x80, 0x00, 0x00,
+        b'B', b'J', b'R', b'1', 0x00, 0x00, 0x06, 0x00, 0x03, 0x01, 0x80, 0x00, 0x00, 0x0E, 0x00,
+        0x0F, 0x01, 0x10, 0x00, 0x11, 0x02,
     ];
     let seal = RoundtripSealInputs {
         js_sha256: sha256_bytes(js),

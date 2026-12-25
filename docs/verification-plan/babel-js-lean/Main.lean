@@ -4,13 +4,14 @@
   - `CONTROL` (`T19`: `runVerifiedPipeline canonicalAdvice sampleControlJs`)
   - `FOLDED_PAIR` (`T20`: `sampleUnfoldedJs` vs `sampleFoldedJs`)
   - `PASTEBACK|<reemitEq>|<invClean>|<dyckOk>` (`T17` footer-less C++20 -> JS -> C++20)
-  - `PROBE|<fault>|<0..23>` (`24 × 17 = 408` `statement-faults` cross-matrix cells)
+  - `PROBE|<fault>|<0..34>` (`35 × 17 = 595` `statement-faults` cross-matrix cells)
   - `VARINT|<skipCanon>|<csv_bytes>` (`T14` `compact.rt` 1-byte, 5-byte, overlong, truncated)
   - `CLAIM|<ignoreFault>|<id:orig,...>` (`T15` `ids.rt` `fnv64OffsetBasis` & collision refusal)
   - `IDENT_Z|<csv_bytes>` (`T07` `'Z'`-escaped identifier round-trip & `"__"`-freedom)
   - `DYCK|<skipFault>|<tokens>` (`VF04` LIFO pushdown stack)
 -/
 import BabelJs.Model
+import BabelJs.Descriptions
 import BabelJs.Validator
 
 open BabelJs
@@ -360,6 +361,42 @@ def evalBatchLine (line : String) : String :=
       let toks := parseDyckStr srcStr
       s!"OK|{validateDyckLifoGate fault toks toks toks}"
     | none => "ERR|bad_dyck_fault"
+  | ["TARGET_ORIGIN", faultStr, cppBytesEqS, csBytesEqS, liveJsEqS, fpOffS] =>
+    match parseFaultOpt faultStr, parseBool01 cppBytesEqS, parseBool01 csBytesEqS, parseBool01 liveJsEqS, parseBool01 fpOffS with
+    | some fault, some cppBytesEq, some csBytesEq, some liveJsEq, some fpOff =>
+      let base := sampleTargetOriginPair
+      let origCpp := { base.origCpp with hasFpContractOffPragma := fpOff }
+      let recCpp := if cppBytesEq then base.recoveredCppBytes else base.recoveredCppBytes ++ [32]
+      let recCs := if csBytesEq then base.recoveredCsBytes else base.recoveredCsBytes ++ [32]
+      let jsFromCpp :=
+        if cppBytesEq then base.jsFromCpp
+        else
+          let pay' := { base.jsFromCpp.originFooter.payload with trailingTrivia := base.jsFromCpp.originFooter.payload.trailingTrivia ++ [32] }
+          { base.jsFromCpp with originFooter := { base.jsFromCpp.originFooter with payload := pay' } }
+      let jsFromCs :=
+        if csBytesEq then base.jsFromCs
+        else
+          let pay' := { base.jsFromCs.originFooter.payload with trailingTrivia := base.jsFromCs.originFooter.payload.trailingTrivia ++ [32] }
+          { base.jsFromCs with originFooter := { base.jsFromCs.originFooter with payload := pay' } }
+      let reJsCpp := if liveJsEq then base.reemittedJsFromCppLive else { base.reemittedJsFromCppLive with stmts := [.ret (.lit (.finite 999))] }
+      let tb : TargetOriginPairBundle := {
+        base with
+        origCpp := origCpp
+        jsFromCpp := jsFromCpp
+        jsFromCs := jsFromCs
+        recoveredCppBytes := recCpp
+        recoveredCsBytes := recCs
+        reemittedJsFromCppLive := reJsCpp
+      }
+      let ver := verifyTargetOriginPair fault tb
+      let descEq := if fault.isNone then ver == Descriptions.pureTargetOriginPairCorrectBool tb else true
+      s!"OK|{ver}|{descEq}"
+    | _, _, _, _, _ => "ERR|bad_target_origin_args"
+  | ["FP_CONTRACT", fpOffS] =>
+    match parseBool01 fpOffS with
+    | some fpOff =>
+      s!"OK|{checkFpContractOff none fpOff}|{fmtJsNum (evalCppMulAddProbe fpOff)}|{fmtJsNum evalJsMulAddProbe}|{fmtJsNum evalCsMulAddProbe}"
+    | none => "ERR|bad_fp_contract_arg"
   | _ => s!"ERR|unrecognized_cmd:{line}"
 
 end BabelJsLive

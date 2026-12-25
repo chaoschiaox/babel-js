@@ -678,6 +678,21 @@ def renderPieces : List CstPiece → List UInt8
 def renderLosslessCst (cst : LosslessCst) : List UInt8 :=
   (if cst.hasBom then bomPrefixBytes else []) ++ renderPieces cst.pieces ++ cst.trailingTrivia
 
+def hasCrlfPair : List UInt8 → Bool
+  | 13 :: 10 :: _ => true
+  | _ :: rest => hasCrlfPair rest
+  | [] => false
+
+def hasBareLfByte (prevWasCr : Bool) : List UInt8 → Bool
+  | [] => false
+  | b :: rest =>
+    if b == 10 && !prevWasCr then true
+    else hasBareLfByte (b == 13) rest
+
+def isConsistentCrlfFlag (cst : LosslessCst) : Bool :=
+  let postBom := renderPieces cst.pieces ++ cst.trailingTrivia
+  cst.crlfMode == (hasCrlfPair postBom && !hasBareLfByte false postBom)
+
 def packBjr1Flags (crlfMode hasBom : Bool) : UInt8 :=
   let b0 : Nat := if crlfMode then 1 else 0
   let b1 : Nat := if hasBom then 2 else 0
@@ -1505,5 +1520,60 @@ def evalCsPipeline (env : EvalEnv) : PipelineResult → ExecOutcome
 
 def evalPipelineResult (env : EvalEnv) (r : PipelineResult) : ExecOutcome :=
   evalCppPipeline env r
+
+/-! ## 11. Symmetric Target-Origin (`C++20 -> JS -> C++20` `BJC1` & `C# 13 -> JS -> C# 13` `BJN1`) & FMA Models -/
+
+structure Cpp20OriginUnit where
+  relPath : String
+  cst : LosslessCst
+  unit : Cpp20Unit
+  hasFpContractOffPragma : Bool := true
+  deriving DecidableEq, Repr
+
+def Cpp20OriginUnit.rawBytes (c : Cpp20OriginUnit) : List UInt8 :=
+  renderLosslessCst c.cst
+
+structure CSharp13OriginUnit where
+  relPath : String
+  cst : LosslessCst
+  unit : CSharp13Unit
+  deriving DecidableEq, Repr
+
+def CSharp13OriginUnit.rawBytes (cs : CSharp13OriginUnit) : List UInt8 :=
+  renderLosslessCst cs.cst
+
+structure CoupledJsFromTarget where
+  liveJs : JsUnit
+  originFooter : Bjr1Footer
+  deriving DecidableEq, Repr
+
+structure TargetOriginPairBundle where
+  origCpp : Cpp20OriginUnit
+  origCs : CSharp13OriginUnit
+  jsFromCpp : CoupledJsFromTarget
+  jsFromCs : CoupledJsFromTarget
+  recoveredCppBytes : List UInt8
+  recoveredCsBytes : List UInt8
+  reemittedJsFromCppLive : JsUnit
+  reemittedJsFromCsLive : JsUnit
+  deriving DecidableEq, Repr
+
+/-- IEEE-754 unfused two-rounding `(1 + 2^-30) * (1 - 2^-30) + (-1.0)` in ECMAScript / `JS-MIR` / C# 13:
+    `(2^60 - 1) / 2^60` rounds to `1.0` (`0x3FF0000000000000`) under RNE, then `1.0 + (-1.0) = +0.0`. -/
+def evalJsMulAddProbe : JsNum :=
+  let prodBits := packRatIeee64 false (pow2Fast 60 - 1) (pow2Fast 60)
+  let prodVal : JsNum := if prodBits == 0x3FF0000000000000 then .finite 1 else .ieeeNonInt prodBits
+  jsNumAdd prodVal (.finite (-1))
+
+def evalCsMulAddProbe : JsNum :=
+  evalJsMulAddProbe
+
+/-- C++20 `(a * b) + c` on `(1 + 2^-30, 1 - 2^-30, -1.0)`:
+    - With `#pragma STDC FP_CONTRACT OFF` (`fpContractOff = true`), unfused two-rounding yields `+0.0`.
+    - Without `#pragma STDC FP_CONTRACT OFF` (`fpContractOff = false`), hardware ARM64/x86 `fma` computes
+      single-rounding `-2^-60` (`packRatIeee64 true 1 (pow2Fast 60)`), diverging from ECMAScript! -/
+def evalCppMulAddProbe (fpContractOff : Bool) : JsNum :=
+  if fpContractOff then evalJsMulAddProbe
+  else .ieeeNonInt (packRatIeee64 true 1 (pow2Fast 60))
 
 end BabelJs

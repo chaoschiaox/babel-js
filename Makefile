@@ -79,13 +79,13 @@ verify: build
 		done; \
 		echo "✓ All 21 standalone Lean 4 proof modules kernel-verified"; \
 		if command -v lake >/dev/null 2>&1; then \
-			echo "Building Rattle-methodology babel-js-lean package (Proved.lean + 248-poison Recheck binary)..."; \
+			echo "Building Rattle-methodology babel-js-lean package (Proved.lean + 307-poison Recheck binary)..."; \
 			if [ "$$(uname -s)" = "Darwin" ] && [ -x /usr/bin/clang ]; then \
 				(cd docs/verification-plan/babel-js-lean && LIBRARY_PATH=/opt/homebrew/lib LEAN_CC=/usr/bin/clang lake build >/dev/null); \
 			else \
 				(cd docs/verification-plan/babel-js-lean && lake build >/dev/null); \
 			fi; \
-			echo "✓ babel-js-lean Proved.lean verified (trustLevel=0 248/248 poison Recheck runs in verify-all)"; \
+			echo "✓ babel-js-lean Proved.lean verified (trustLevel=0 307/307 poison Recheck runs in verify-all)"; \
 		fi; \
 	else \
 		echo "Note: 'lean' binary not installed on this host (checked in GitHub Actions CI); running live Z3 + 4-way + round-trip verification..."; \

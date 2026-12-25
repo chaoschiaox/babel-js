@@ -1,9 +1,10 @@
 /-
-  BabelJs.Converse — 8 Closed `Prop` Bidirectional Converse Discrimination & `statement-faults`
-  Meta-Theorems (`C01`..`C08`).
-  Imports ONLY `BabelJs.Model`, `BabelJs.Validator`, and `BabelJs.Theorems` (zero proof imports!).
+  BabelJs.Converse — 11 Closed `Prop` Bidirectional Converse Discrimination, `Descriptions ↔ Validator` Adequacy,
+  and `statement-faults` Meta-Theorems (`C01`..`C11`).
+  Imports ONLY `BabelJs.Model`, `BabelJs.Descriptions`, `BabelJs.Validator`, and `BabelJs.Theorems` (zero proof imports!).
 -/
 import BabelJs.Model
+import BabelJs.Descriptions
 import BabelJs.Validator
 import BabelJs.Theorems
 
@@ -79,9 +80,9 @@ def C05_ConverseConstReassignAndMutableCaptureDiscriminates : Prop :=
     (evalCppStmts { inputX := .finite 0, inputY := .finite 0 } [] [] cBad).returnVal = some (.finite 25) ∧
     (evalCsStmts { inputX := .finite 0, inputY := .finite 0 } [] [] csBad).returnVal = some (.finite 25))
 
-/-- `C06`: `statement-faults` `LOUD = 0` Meta-Theorem across all 31 Hostile Probes (`HP_01..HP_31`)! -/
+/-- `C06`: `statement-faults` `LOUD = 0` Meta-Theorem across all 35 Hostile Probes (`HP_01..HP_35`)! -/
 def C06_HostileSuiteLoudZero : Prop :=
-  hostileProbes.length = 31 ∧
+  hostileProbes.length = 35 ∧
   ∀ (hp : HostileProbe), hp ∈ hostileProbes → evalHostileProbe none hp = false
 
 /-- `C07`: `statement-faults` `NOW_SEEN_BY_NOBODY = 0` Meta-Theorem across all 16 `VerifierFault`s (`VF01..VF16`)! -/
@@ -106,5 +107,39 @@ def C08_ConverseCommentSpoofAndCrossDyckDiscriminates : Prop :=
     hp ∈ hostileProbes ∧
     evalHostileProbe none hp = false ∧
     evalHostileProbe (some .VF05DisableLiveOutlineAndCoverageFloor) hp = true
+
+/-- `C09`: Zero-`Validator`-TCB `Descriptions ↔ Validator` Bidirectional Adequacy (`Rattle` `X86.Descriptions` Pattern) —
+    for ALL `b : ConversionBundle` and ALL `tb : TargetOriginPairBundle`, `verifyConversionBundle none b` and
+    `verifyTargetOriginPair none tb` equal their `Descriptions` counterparts (which import ONLY `BabelJs.Model`!). -/
+def C09_PureDescriptionsIffValidatorAdequacy : Prop :=
+  (∀ (b : ConversionBundle),
+    verifyConversionBundle none b = Descriptions.pureConversionBundleCorrectBool b) ∧
+  (∀ (tb : TargetOriginPairBundle),
+    verifyTargetOriginPair none tb = Descriptions.pureTargetOriginPairCorrectBool tb)
+
+/-- `C10`: Converse Target-Origin (`C++20 -> JS -> C++20` & `C# 13 -> JS -> C# 13`) Live-JS Shadow-Desync Operational Discrimination —
+    mutating live decompiled JS (`return 999`) while keeping `origin-cpp20` / `origin-csharp13` footers causes concrete
+    operational divergence (`some (.finite 999)` vs `some (.finite 42)`) AND is rejected by `verifyTargetOriginPair none`
+    and both `reverseJsToTargetChecked` directions! -/
+def C10_ConverseTargetOriginDriftAndLiveJsTamperDiscriminate : Prop :=
+  ∃ (tbTampered : TargetOriginPairBundle),
+    verifyTargetOriginPair none tbTampered = false ∧
+    reverseJsToTargetChecked false (fun _ => some sampleTargetOriginPair.jsFromCpp.liveJs) tbTampered.jsFromCpp = none ∧
+    reverseJsToTargetChecked true (fun _ => some sampleTargetOriginPair.jsFromCs.liveJs) tbTampered.jsFromCs = none ∧
+    (evalJsUnit { inputX := .finite 0, inputY := .finite 0 } tbTampered.jsFromCpp.liveJs).returnVal = some (.finite 999) ∧
+    (evalCpp20Unit { inputX := .finite 0, inputY := .finite 0 } tbTampered.origCpp.unit).returnVal = some (.finite 42) ∧
+    (evalCSharp13Unit { inputX := .finite 0, inputY := .finite 0 } tbTampered.origCs.unit).returnVal = some (.finite 42)
+
+/-- `C11`: Converse C++20 Hardware FMA Contraction (`fpContractOff = false`) vs IEEE-754 Unfused Two-Rounding Discrimination (`RC-20`) —
+    on `(1 + 2^-30) * (1 - 2^-30) + (-1.0)`, `evalJsMulAddProbe = .finite 0`, `evalCsMulAddProbe = .finite 0`,
+    and `evalCppMulAddProbe true = .finite 0`, whereas omitting `#pragma STDC FP_CONTRACT OFF` (`false`) yields
+    `-2^-60 ≠ .finite 0` and is rejected by `checkFpContractOff none`! -/
+def C11_ConverseFpContractFmaFusionDiscriminates : Prop :=
+  checkFpContractOff none true = true ∧
+  checkFpContractOff none false = false ∧
+  evalJsMulAddProbe = .finite 0 ∧
+  evalCsMulAddProbe = .finite 0 ∧
+  evalCppMulAddProbe true = .finite 0 ∧
+  evalCppMulAddProbe false ≠ .finite 0
 
 end BabelJs.Converse
