@@ -1,0 +1,52 @@
+open a
+open b
+close b
+close a
+1
+open a
+open c
+close c
+close a
+2
+5
+11
+open r0
+close r0
+open r1
+close r1
+open r2
+close r2
+1
+open r0
+close r0
+open r1
+close r1
+10
+open outer
+open inner
+in block
+close inner
+after block
+close outer
+0
+open kept
+close kept
+kept
+open found
+has found
+close found
+1
+0
+open p
+open p.inner
+open u
+7
+21
+open t
+close t
+close t
+2
+close u
+close p.inner
+close p
+__RETURN__:0

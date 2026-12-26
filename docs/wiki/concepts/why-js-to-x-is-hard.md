@@ -3,8 +3,8 @@ title: Why JavaScript-to-X is hard
 type: concept
 summary: The same list of JavaScript semantics recurs as the reason in every converter document: values, strings, prototypes, closures, exceptions, the job queue, garbage collection, eval and regular expressions.
 tags: [converters, javascript, engine, aot, transpiler]
-sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/javascript.md]
-updated: 2026-12-20
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/javascript.md, raw/lifetime-management/javascript-lifetime-management.md]
+updated: 2026-12-26
 ---
 
 # Why JavaScript-to-X is hard
@@ -44,8 +44,17 @@ The raw C++ document puts the middle path plainly: mixing the two without a dyna
 
 The language specifications explain the difficulty from the other side. [ECMA-262](../sources/ecmascript-spec.md) defines an object as a set of internal slots and methods, defines control flow through Completion Records, defines a job queue and a memory model, and defines hosts as the suppliers of everything else. A converter that emits C#, C++ or Java source is choosing to re-implement all of it, or to give up part of the language.
 
+## Update (2026-12-26): the standard does not require garbage collection
+
+The lifetime series narrows the garbage-collection row of the table above. ECMA-262 does not require collection: its §9.9.1 gives no guarantee that any object is ever reclaimed, and collection is visible to a program only through `WeakRef` and `FinalizationRegistry`. A converter therefore does not have to reproduce a collector. For a subset that excludes those two features it may never free, count references or trace, and no program can tell the difference except by running out of memory, which already differs from engine to engine.
+
+What a converter does have to reproduce is scope behaviour that looks like lifetime and is not: closures capture bindings, and `for (let …)` gives each iteration its own binding. Cycles that cross two heaps stay a leak hazard in every bridge the series examined `[inference]`.
+
+Details are on [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md) and [Lifetime strategy for a JavaScript compiler](../analyses/lifetime-strategy-for-a-js-compiler.md).
+
 ## Related pages
 
+- [Lifetime strategy for a JavaScript compiler](../analyses/lifetime-strategy-for-a-js-compiler.md) — what the garbage-collection item leaves free, and what it fixes.
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - [AOT compilers](aot-compilers.md) · [Embedded engines](embedded-engines.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
 - [ECMAScript specification](../sources/ecmascript-spec.md) — where these semantics are defined.
@@ -56,8 +65,10 @@ The language specifications explain the difficulty from the other side. [ECMA-26
 
 - [raw/converters/js-to-c-cpp.md §4.1–4.3](../../raw/converters/js-to-c-cpp.md) · [raw/converters/js-to-csharp.md §4.3](../../raw/converters/js-to-csharp.md) · [raw/converters/js-to-java.md §4.3](../../raw/converters/js-to-java.md) · [raw/converters/js-to-python-ruby.md §4.2, §4.4](../../raw/converters/js-to-python-ruby.md) · [raw/converters/js-to-go-rust.md §4.2–4.3](../../raw/converters/js-to-go-rust.md) · [raw/converters/js-to-php-lua.md §4.2–4.3](../../raw/converters/js-to-php-lua.md) · [raw/converters/js-to-wasm.md §6](../../raw/converters/js-to-wasm.md).
 - [raw/javascript.md §3–4](../../raw/javascript.md) — internal slots, completion records, jobs, hosts.
+- [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — sections "ECMA-262 sets a floor on what stays alive and no ceiling on what is kept" and "Every .NET bridge leaks cross-heap cycles unless someone disposes" (the 2026-12-26 update).
 
 ## Unverified
 
 - Specific figures quoted here are project claims (for example JROC's 100% module and 99.89% dynamic-import pass rates).
 - Items marked "[analysis]" or "[inference]" in the raw PHP/Lua and Go/Rust documents are the researchers' reasoning, not project documentation.
+- In the 2026-12-26 update, the statement that cycles crossing two heaps leak in the bridges examined is the lifetime series' inference; no vendor states it.

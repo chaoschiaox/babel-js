@@ -1,0 +1,31 @@
+/* file header
+   spanning two lines */
+fn /* fn name next */ makeCounter(start: /* first */ num, step: num) -> () -> num { // trailing 1
+	let count: /* cell */ num = start; /* after stmt */
+	return () -> num => {
+
+		count = count /* lhs */ + /* rhs */ step;   
+		return count;
+	};
+}
+
+/// doc-style comment
+fn makeAdder(offset: num) -> (x: num) -> num {
+    return (x: num) -> num => x + offset;
+}
+
+fn main() -> num {
+    let c1: () -> num = makeCounter(10, 3);
+    let c2: () -> num = makeCounter( 100 , 10 );
+    let add7: (x: num) -> num = makeAdder(7);
+    let v1: num = c1();
+    let v2: num = c1();
+    let v3: num = c2();
+    let v4: num = add7(v2);
+    console.log(v1);
+    console.log(v2);
+    console.log(v3);
+    console.log(v4);
+    return v1 + v2 + v3 + v4;
+} // end of main
+// last line without a newline

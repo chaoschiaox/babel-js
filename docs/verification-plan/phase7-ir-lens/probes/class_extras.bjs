@@ -1,0 +1,97 @@
+// Class-extras probe: readonly fields, private names, abstract classes (owner decision Q26)
+abstract class Shape {
+    readonly name: str;
+    static readonly sides: num = 0;
+    #calls: num = 0;
+    constructor(name: str) {
+        this.name = name;
+    }
+    abstract fn area() -> num;
+    abstract get fn kind() -> str; // an abstract accessor
+    fn describe() -> str {
+        this.#calls = this.#calls + 1;
+        return this.name + ":" + this.kind;
+    }
+    get fn calls() -> num {
+        return this.#calls;
+    }
+}
+
+class Circle extends Shape {
+    readonly #r: num;
+    #calls: num = 100; // independent of the private name in the base class
+    constructor(r: num) {
+        super("circle");
+        this.#r = r;
+    }
+    override fn area() -> num {
+        this.#calls = this.#calls + 1;
+        return 3 * this.#r * this.#r;
+    }
+    override get fn kind() -> str {
+        return "round";
+    }
+    fn #scaled(k: num) -> num {
+        return this.area() * k;
+    }
+    fn twice() -> num {
+        return this.#scaled(2);
+    }
+    fn sameSize(other: Circle) -> bool {
+        return this.#r == other.#r; // the private field of another instance
+    }
+    get fn ownCalls() -> num {
+        return this.#calls;
+    }
+    static #made: num = 0;
+    static fn make(r: num) -> Circle {
+        Circle.#made = Circle.#made + 1;
+        return new Circle(r);
+    }
+    static get fn made() -> num {
+        return Circle.#made;
+    }
+}
+
+class Rect extends Shape {
+    readonly w: num;
+    readonly h: num;
+    constructor(w: num, h: num) {
+        super("rect");
+        this.w = w;
+        this.h = h;
+    }
+    override fn area() -> num {
+        return this.w * this.h;
+    }
+    override get fn kind() -> str {
+        return "flat";
+    }
+}
+
+fn total(shapes: Array<Shape>) -> num {
+    let sum: num = 0;
+    for (let i: num = 0; i < shapes.@length; i = i + 1) {
+        sum = sum + shapes[i].area();
+    }
+    return sum;
+}
+
+fn main() -> num {
+    let c: Circle = Circle.make(2);
+    let r: Rect = new Rect(3, 4);
+    let shapes: Array<Shape> = <Shape>[c, r];
+    console.log(c.describe());
+    console.log(r.describe());
+    console.log(total(shapes));
+    console.log(c.twice());
+    console.log(c.sameSize(Circle.make(2)));
+    console.log(c.sameSize(Circle.make(5)));
+    console.log(c.calls);
+    console.log(c.ownCalls);
+    console.log(Circle.made);
+    console.log(Shape.sides);
+    console.log(r.w + r.h);
+    console.log(shapes[0] instanceof Circle);
+    return 0;
+}

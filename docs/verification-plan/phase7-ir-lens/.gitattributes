@@ -1,0 +1,4 @@
+# check.sh and the conversion scripts must keep LF line endings, so that bash
+# and perl can run them from a Windows checkout made with core.autocrlf=true.
+check.sh text eol=lf
+tools/*.pl text eol=lf

@@ -1,0 +1,47 @@
+// Type-alias probe: plain aliases and nested function types (owner decisions Q27 and Q28)
+type Meters = num;
+type Km /* kilometres */ = Meters; // an alias of an alias
+type Point = { x: num, y: num };
+type Origin = Point;
+type Pred = (x: num) -> bool;
+type Nums = Array<num>;
+
+fn twice(m: Meters) -> Meters {
+    return m * 2;
+}
+
+fn count(xs: Nums, keep: Pred) -> num {
+    let n: num = 0;
+    for (let i: num = 0; i < xs.@length; i = i + 1) {
+        if (keep(xs[i])) {
+            n = n + 1;
+        }
+    }
+    return n;
+}
+
+fn applyTo(p: Point, f: (q: Point) -> num) -> num {
+    return f(p);
+}
+
+fn compose(f: (g: (x: num) -> num) -> num) -> num {
+    return f((x: num) -> num => x + 1); // a function type inside a function type
+}
+
+fn scale(k: Km) -> (m: Meters) -> Meters {
+    return (m: Meters) -> Meters => m * k;
+}
+
+fn main() -> num {
+    let d: Meters = 21;
+    console.log(twice(d));
+    let xs: Nums = <num>[3, -1, 4, -1, 5];
+    let positive: Pred = (x: num) -> bool => x > 0;
+    console.log(count(xs, positive));
+    let o: Origin = Point{ x: 3, y: 4 };
+    console.log(applyTo(o, (q: Point) -> num => q.x * q.y));
+    console.log(compose((g: (x: num) -> num) -> num => g(41)));
+    let toKm: (m: Meters) -> Meters = scale(1000);
+    console.log(toKm(2));
+    return 0;
+}

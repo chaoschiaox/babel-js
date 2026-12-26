@@ -57,6 +57,7 @@ Structured JS-MIR (Explicit Types, Closure-Converted, Monotonic BlockId Heap)
 - [`04-syntax-semantic-conversion.md`](04-syntax-semantic-conversion.md) — Lexing, parsing, structured source emission, and bridging the C++/C# formal-semantics gap
 - [`05-execution-plan.md`](05-execution-plan.md) — Complete Phase 0 → Phase 6 engineering & verification roadmap (all phases implemented in `sources/`)
 - [`06-roundtrip-bijective-design.md`](06-roundtrip-bijective-design.md) — Phase 6 coupled bidirectional lens, live C++20/C# 13 `JS-MIR` decompilers, `BJR1` `compact.rt` codec, and 8-stage `Door::exchange` Rattle/AnTT pipeline
+- [`07-hub-ir-zero-sidecar-lens.md`](07-hub-ir-zero-sidecar-lens.md) — **Design proposal, not implemented in `sources/`:** Phase 7 `BJS` hub form and zero-sidecar `JS <=> BJS <=> C# 13` byte-identity lens (no footer payload), object model (records, `type` aliases, classes with interfaces, static members, accessors, `readonly` fields, private names and abstract classes, marked optionals, explicit dynamic tier), `using` disposal, lifetime contract, and gates `ZSG-1`–`ZSG-8`; design-stage checked examples in [`phase7-ir-lens/`](phase7-ir-lens/README.md)
 
 ### Core Lean 4 Formal Proofs, AnTT Cubical Proof & Dual-Agent `fable` A/B Suites (`0 sorry`s Across All 21 Lean Files)
 - [`demo/ConstFold.lean`](demo/ConstFold.lean) — Parametric (`Int` & `Float`) bottom-up constant folding soundness proof

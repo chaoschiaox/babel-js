@@ -1,0 +1,16 @@
+// Sample 02: Pure backward-liveness Dead Code Elimination & variable shadowing
+fn main() -> num {
+    let liveSeed: num = 12 + 8;
+    let dead1: num = 999 * 999;
+    let dead2: num = dead1 + 12345;
+    let acc: num = liveSeed * 2;
+    if (acc > 10) {
+        let innerDead: num = 777;
+        let innerLive: num = acc + 5;
+        acc = innerLive;
+    } else {
+        acc = 0;
+    }
+    console.log(acc);
+    return acc;
+}

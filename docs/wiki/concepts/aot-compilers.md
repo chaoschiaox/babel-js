@@ -3,8 +3,8 @@ title: AOT compilers
 type: concept
 summary: Ahead-of-time compilers turn JavaScript into native code, IL, bytecode or Wasm before it runs; they either accept a typed subset or ship a JavaScript runtime, and they give up eval and usually Proxy.
 tags: [converters, aot, transpiler, wasm, csharp, cpp]
-sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-wasm.md, raw/converters/js-to-go-rust.md]
-updated: 2026-12-20
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-wasm.md, raw/converters/js-to-go-rust.md, raw/lifetime-management/javascript-lifetime-management.md, raw/lifetime-management/aot-compilers-and-dotnet-bridges.md]
+updated: 2026-12-26
 ---
 
 # AOT compilers
@@ -56,8 +56,25 @@ The same gaps appear across projects:
 
 When the input is arbitrary real-world JavaScript, the converter documents point to [embedding an engine](embedded-engines.md) instead.
 
+## Update (2026-12-26): what these compilers do about memory
+
+The lifetime series read the memory management of several projects on this page from their sources, as of 2026-12-26.
+
+| Project | Memory management, as read | Limit the project documents |
+|---|---|---|
+| Static Hermes | The Hades collector with precise roots; each natively compiled function links an `SHLocals` record into the runtime's root list | The runtime's C++ must follow a rooting discipline |
+| Porffor (alpha-28) | Its own non-moving generational collector in the emitted C runtime, with a conservative stack scan; a bump allocator as an option | False roots need mitigation |
+| tslang | Four modes: the Boehm collector (default), reference counting, no freeing, and inferred ownership (in development) | The counting mode "does not collect reference cycles" |
+| scriptc | Reference counting plus a cycle collector; arenas where it can prove that a group is released together | In compiled code a `WeakRef` never clears and a `FinalizationRegistry` never calls back |
+| ts2c | `malloc` and `free` placed by static escape analysis | Values it cannot bound are kept on a program-wide list |
+
+Compilers that target WebAssembly GC (JS², Wasmnizer-ts) leave reclamation to the host, which offers reachability and nothing else: no finalizers and no weak references. Among the projects the series surveyed, every one that changed strategy moved from reference counting to tracing, and none moved the other way.
+
+This narrows the Static Hermes item under "Unverified": its collector has now been read, and its string internals and flag set have not. See [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md) and [Lifetime strategy for a JavaScript compiler](../analyses/lifetime-strategy-for-a-js-compiler.md).
+
 ## Related pages
 
+- [Lifetime strategy for a JavaScript compiler](../analyses/lifetime-strategy-for-a-js-compiler.md) — which memory strategy each compile target invites.
 - [Why JavaScript-to-X is hard](why-js-to-x-is-hard.md) — the semantic list these projects confront.
 - [Embedded engines](embedded-engines.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
@@ -71,10 +88,11 @@ When the input is arbitrary real-world JavaScript, the converter documents point
 - [raw/converters/js-to-java.md §1, §3, §4.1](../../raw/converters/js-to-java.md) — GaltaJS, Rhino `jsc`, Nashorn bytecode.
 - [raw/converters/js-to-wasm.md §1, §3, §6](../../raw/converters/js-to-wasm.md) — JS², Jawsm, Static Hermes, Porffor, Wasmnizer-ts.
 - [raw/converters/js-to-go-rust.md §1](../../raw/converters/js-to-go-rust.md) — Godzilla and ts2go as the near-absence of the approach in Go.
+- [raw/lifetime-management/aot-compilers-and-dotnet-bridges.md](../../raw/lifetime-management/aot-compilers-and-dotnet-bridges.md) — key questions 1, 2 and 5; and [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — section "Without a host collector, four strategies coexist" (the 2026-12-26 update).
 
 ## Unverified
 
 - Every conformance and performance figure is a project claim.
-- Static Hermes's GC and string internals, and its full flag set, were not verified.
+- Static Hermes's string internals and its full flag set were not verified. Its collector was read for the 2026-12-26 update, from headers and internal documents only.
 - Porffor's per-feature Test262 percentages were not transcribed; its overall pass rate is not published.
 - YantraJS's generator and `async` support is contradicted by its own documents.

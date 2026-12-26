@@ -3,8 +3,8 @@ title: JavaScript engines
 type: entity
 summary: The engines that the converter documents name — the C/C++ embeddable engines and the pure-language engines for .NET, the JVM, Go, Rust, Python, PHP and Ruby — with status as of 20 December 2026.
 tags: [engine, javascript, converters]
-sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md]
-updated: 2026-12-20
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/lifetime-management/javascript-lifetime-management.md, raw/lifetime-management/engine-memory-management.md]
+updated: 2026-12-26
 ---
 
 # JavaScript engines
@@ -64,8 +64,24 @@ QuickJS and SpiderMonkey are the two engines packaged for Wasm in production: Ja
 
 QuickJS is the most widely embedded small engine in this research. Its site says it "supports the ES2025 specification" (release 2026-06-04). **QuickJS-NG** is the maintained community fork ("Latest ECMAScript specification" per its README). **rqjs-core** is a pure-Rust reimplementation of QuickJS-NG, and **go-quickjs** began as a pure-Go reimplementation. Bindings often pin older QuickJS releases and describe them with the wording of the time ("ES2020"), so a binding's README is not a statement about current upstream.
 
+## Update (2026-12-26): how these engines manage memory
+
+The lifetime series read the memory management of six of the engines above from each project's default branch on 2026-12-25 and 2026-12-26.
+
+| Engine | Collector | Objects move | Roots on the native stack |
+|---|---|---|---|
+| V8 | Parallel scavenger; incremental, concurrent mark-sweep with selective compaction | Yes | Precise handles |
+| JavaScriptCore | Riptide: concurrent, generational through sticky mark bits | No | Conservative scan |
+| SpiderMonkey | Incremental, generational, parallel; compaction rare | Yes | Exact rooting, enforced by static analysis |
+| Hermes | Hades: generational, old generation concurrent on 64-bit | Young generation; old generation compacted one segment at a time | Precise |
+| QuickJS | Reference counting plus a whole-heap cycle pass | No | None needed |
+| Moddable XS | Mark-sweep over fixed slots and compacted chunks | Chunks only | Explicit (`xsVars`, `xsRemember`) |
+
+The same series records that Duktape offers three build-time models (reference counting with mark-and-sweep, reference counting alone, mark-and-sweep alone), and that JerryScript's internals document describes a counter for references from outside the object graph plus a mark-sweep collector. The engines also differ in how much a closure retains and in what happens on stack overflow and heap exhaustion; see [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md).
+
 ## Related pages
 
+- [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md) — collectors, closure retention, handle APIs and failure behaviour of six engines.
 - [Embedded engines](../concepts/embedded-engines.md) — how these are bound into hosts, and what each binding must decide.
 - [AOT compilers](../concepts/aot-compilers.md) — the engines' compile-ahead cousins.
 - [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
@@ -80,11 +96,12 @@ QuickJS is the most widely embedded small engine in this research. Its site says
 - [raw/converters/js-to-python-ruby.md §1, §3](../../raw/converters/js-to-python-ruby.md) — Js2Py.
 - [raw/converters/js-to-php-lua.md §1, §3](../../raw/converters/js-to-php-lua.md) — phasis.
 - [raw/converters/js-to-wasm.md §1, §3](../../raw/converters/js-to-wasm.md) — Javy, StarlingMonkey, quickjs-emscripten.
+- [raw/lifetime-management/engine-memory-management.md](../../raw/lifetime-management/engine-memory-management.md) — §1 per-engine collector design, §2 reference counting in QuickJS and the other counting engines; [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — the engine table (the 2026-12-26 update).
 
 ## Unverified
 
 - Every conformance figure is the project's own claim and was not reproduced.
 - SpiderMonkey's and JavaScriptCore's ECMAScript edition claims were not verified in the raw document.
-- JerryScript's GC details and Moddable XS's licence breakdown were not fetched.
+- Moddable XS's licence breakdown was not fetched. JerryScript's collector is described in the 2026-12-26 update from its internals document only, which may be stale relative to its source; the source was not read.
 - LibJS states no ECMAScript edition or Test262 result.
 - The QuickJS version bundled by each binding was not verified.

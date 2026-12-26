@@ -1,0 +1,28 @@
+﻿// records with aligned fields
+type Point = {
+    x: num,   // abscissa
+    y: num    // ordinate
+};
+type Box2D = { minX: num, minY: num, maxX: num, maxY: num };
+
+fn boxArea(b: Box2D) -> num {
+    return (b.maxX - b.minX)
+         * (b.maxY - b.minY);
+}
+
+fn main() -> num {
+    let p: Point = Point{ x: 3, y: 4 };
+    p.x = p.x + 2;
+    let rect: Box2D = Box2D{
+        minX: 1,
+        minY: 2,
+        maxX: p.x + 6,   // widened
+        maxY: p.y + 8,
+    };
+    let area:   num = boxArea(rect);
+    let label:  str = "area=" + "verified // not a comment";
+    console.log(label);
+    console.log(label . @length);
+    console.log(area);
+    return area + label.@length;
+}

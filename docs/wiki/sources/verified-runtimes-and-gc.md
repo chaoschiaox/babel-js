@@ -94,6 +94,7 @@ The raw document's §4.3, all `[inference]`:
 - [JavaScript engines and JIT compilers, 2024–2026](javascript-engines-and-jit-verification.md) · [Verified compilation and mechanised semantics, 2025–2026](latest-verified-compilers-2026.md) · [LLM-assisted translation, validation and proof writing](llm-assisted-translation-and-verification.md)
 - [Verified source-to-source translation, 2024–2026](verified-source-to-source-latest.md) · [The CompCert family and derivatives](compcert-family-deep-dive.md) · [WebAssembly and machine code](wasm-and-machine-code.md) · [JavaScript formal semantics](javascript-formal-semantics.md)
 - [Formal verification for a JavaScript-to-C++/C# converter](../analyses/formal-verification-for-js-converters.md)
+- [JavaScript lifetime management for compilers](javascript-lifetime-management.md) — a later series (2026-12-26) on what these collector proofs state about termination, completeness and exhaustion, and on reference counting. · [Lifetime strategy for a JavaScript compiler](../analyses/lifetime-strategy-for-a-js-compiler.md)
 
 ## Sources
 

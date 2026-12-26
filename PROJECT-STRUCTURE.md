@@ -85,7 +85,7 @@ sources/
 ```text
 docs/
 ├── SCHEMA.md                 # LLM wiki schema & citation rules
-├── llms.txt                  # Complete index of wiki, verification plan, and 30 raw files
+├── llms.txt                  # Complete index of wiki, verification plan, and 36 raw files
 ├── verification-plan/        # Redesigned `babel-js` formal verification specifications & Lean 4 proofs
 │   ├── README.md
 │   ├── 00-executive-summary.md
@@ -95,6 +95,7 @@ docs/
 │   ├── 04-syntax-semantic-conversion.md
 │   ├── 05-execution-plan.md
 │   ├── 06-roundtrip-bijective-design.md
+│   ├── 07-hub-ir-zero-sidecar-lens.md # Design proposal (not implemented): Phase 7 `BJS` hub form, zero-sidecar `JS <=> BJS <=> C# 13` lens, object model, `using` disposal, lifetime
 │   ├── ab-duel/              # 14 `fable` Team A / Team B Lean 4 proof modules (`Phase0`..`Phase6`, 0 sorry)
 │   ├── antt-roundtrip/       # `AnTT` cubical proof (`RoundtripProof.antt`, 0 holes)
 │   ├── babel-js-lean/        # Rattle-methodology `BabelJs` Lean 4.16.0 package (`28` theorems, `Proved.lean`, `248`-poison `Recheck.lean`, `634`-vector `Main.lean`)
@@ -108,10 +109,11 @@ docs/
 │   │   └── VERIFICATION-REPORT.md
 │   ├── phase5-verification/
 │   │   └── JsMirRefinement.lean # Closures, heap, `ToInt32` `bv_decide`, Rattle `IsCompiledFrom` (0 sorry)
-│   └── phase6-roundtrip/
-│       └── RoundtripBijection.lean # `compact.rt`, lossless CST, pool-coupled `JS <-> C++20/C#13` bijection (0 sorry)
-├── wiki/                     # 50 cross-linked synthesis pages (`analyses/`, `concepts/`, `entities/`, `sources/`)
-└── raw/                      # 30 audited raw research documents (`converters/`, `formal-verification/`)
+│   ├── phase6-roundtrip/
+│   │   └── RoundtripBijection.lean # `compact.rt`, lossless CST, pool-coupled `JS <-> C++20/C#13` bijection (0 sorry)
+│   └── phase7-ir-lens/       # Design-stage checked examples for `07-hub-ir-zero-sidecar-lens.md` (`check.sh`, prototype C# prelude, samples in three forms, hazard probes; no Lean, not built by `make`)
+├── wiki/                     # 52 cross-linked synthesis pages (`analyses/`, `concepts/`, `entities/`, `sources/`)
+└── raw/                      # 30 audited raw research documents (`converters/`, `formal-verification/`) plus 6 lifetime-management documents of 2026-12-26 (`lifetime-management/`)
 ```
 
 ---

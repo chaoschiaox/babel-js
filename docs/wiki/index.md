@@ -3,13 +3,13 @@ title: Index
 type: meta
 summary: One line per page in the wiki — start here to find the page that answers a question.
 tags: [spec, javascript, cpp, csharp, converters]
-sources: [raw/README.md, raw/formal-verification/rattle-deep-investigation.md]
-updated: 2026-12-20
+sources: [raw/README.md, raw/formal-verification/rattle-deep-investigation.md, raw/lifetime-management/javascript-lifetime-management.md]
+updated: 2026-12-26
 ---
 
 # Index
 
-This wiki reorganises thirty files in [`docs/raw`](../raw/README.md) (`raw/README.md` plus twenty-nine research documents — eleven on the specifications and converters, and eighteen on formal verification: six from the first pass, eight 2026 deep dives, and four Rattle + `babel` investigations) into cross-linked pages, alongside the project's redesigned compiler architecture and proofs in [`docs/verification-plan`](../verification-plan/README.md). It is a snapshot of **20 December 2026**; third-party conformance figures in the wiki are each project's own claim. Read [Overview](overview.md) first, then use the list below.
+This wiki reorganises thirty files in [`docs/raw`](../raw/README.md) (`raw/README.md` plus twenty-nine research documents — eleven on the specifications and converters, and eighteen on formal verification: six from the first pass, eight 2026 deep dives, and four Rattle + `babel` investigations) into cross-linked pages, alongside the project's redesigned compiler architecture and proofs in [`docs/verification-plan`](../verification-plan/README.md). It is a snapshot of **20 December 2026**; third-party conformance figures in the wiki are each project's own claim. Six further documents on JavaScript object lifetime, under [`docs/raw/lifetime-management`](../raw/lifetime-management/javascript-lifetime-management.md), were added on **26 December 2026** and carry that date. Read [Overview](overview.md) first, then use the list below.
 
 ## Start here
 
@@ -26,6 +26,7 @@ This wiki reorganises thirty files in [`docs/raw`](../raw/README.md) (`raw/READM
 - [Choosing a JavaScript converter](analyses/choosing-a-js-converter.md) — A decision guide for anyone who needs JavaScript in another language — what to ask first, which approach each answer leads to, and the options per target.
 - [JavaScript to C++ and C#: the conversion path](analyses/js-to-cpp-csharp-path.md) — Stage by stage from JavaScript source to C, C++ or .NET output — the six routes, what each does with values, objects, closures, memory and async, and where each one stops.
 - [Formal verification for a JavaScript-to-C++/C# converter](analyses/formal-verification-for-js-converters.md) — What it would take to give a JavaScript-to-C++ or C# converter a formal guarantee — three missing prerequisites, the six conversion routes ranked by the assurance each could reach, and the nine hard items mapped to existing verified technique; no route has a verified precedent and every converter in the wiki is tested only.
+- [Lifetime strategy for a JavaScript compiler](analyses/lifetime-strategy-for-a-js-compiler.md) — A decision guide for the memory side of a JavaScript compiler — what the standard leaves free, what it fixes, which strategy each target invites, what the measurements say about counting against tracing, and what verification can and cannot say about a collector.
 
 ## Concepts
 
@@ -77,6 +78,7 @@ One page per raw document (or cohesive raw series), with headline findings and c
 - [The CompCert family and derivatives: a deep dive](sources/compcert-family-deep-dive.md) — 40 table entries — CompCert 3.18 is the latest release; verified separate compilation covers only CompCert-linked units; CompCertM, CompCertELF, CompCertS, CompCertTSO, CompCert-KVX/Chamois, CompCertSSA and CompCertOC live in forks; the 2026 Lean ports CompCert4Lean and VessaCC are agent-driven; no C++ front end and no CompCert ABI validation exists.
 - [Translation validation, 2024–2026: Alive2, back ends, fuzzing and verified decompilation](sources/translation-validation-deep.md) — 28 table entries — Alive2 is still the unverified workhorse (101 LLVM and 24 Z3 bugs listed); arm-tv, TurboTV, Optimuzz, mlir-tv and Faultless extend SMT validation to AArch64, V8's TurboFan and MLIR; Trivet, R2C2, DeCompCert and Zero-Trust Formal Methods move the final check into Lean, Rocq or Isabelle in 2026; no validator exists for a JavaScript→C++/C# converter.
 - [Rattle compiler, AnTT proof assistant, and x86-model verification](sources/rattle-compiler-verification.md) — Anthropic's research-preview Rattle compiler, 20-crate AnTT Cartesian cubical proof assistant, and dual Lean/AnTT x86-model prove structured MIR compilation down to x86-64 Linux 6.18 ELF bytes across a 7-link proof spine, informing babel-js's hybrid verification architecture.
+- [JavaScript lifetime management for compilers](sources/javascript-lifetime-management.md) — Six documents of 25–26 December 2026 — ECMA-262 guarantees no reclamation and makes collection visible only through WeakRef and FinalizationRegistry; the browser engines and Hermes trace while QuickJS counts; every JavaScript system on .NET that was examined uses the CLR collector; native compilers split four ways; counting with a cycle pass runs in production and loses the one controlled measurement found; verified collectors prove graph preservation, and verified compilers assume infinite memory or allow a resource-limit outcome.
 
 ## Raw documents
 
@@ -87,11 +89,13 @@ Evidence corpus in [`docs/raw`](../raw/README.md), plus the active `babel-js` ve
 - Formal verification: [compcert.md](../raw/formal-verification/compcert.md) · [verified-compilers.md](../raw/formal-verification/verified-compilers.md) · [source-to-source-verification.md](../raw/formal-verification/source-to-source-verification.md) · [translation-validation.md](../raw/formal-verification/translation-validation.md) · [javascript-formal-semantics.md](../raw/formal-verification/javascript-formal-semantics.md) · [wasm-and-machine-code.md](../raw/formal-verification/wasm-and-machine-code.md)
 - Formal verification deep dives (2026): [latest-verified-compilers-2026.md](../raw/formal-verification/latest-verified-compilers-2026.md) · [llm-assisted-translation-and-verification.md](../raw/formal-verification/llm-assisted-translation-and-verification.md) · [cpp-csharp-java-formal-semantics.md](../raw/formal-verification/cpp-csharp-java-formal-semantics.md) · [javascript-engines-and-jit-verification.md](../raw/formal-verification/javascript-engines-and-jit-verification.md) · [verified-runtimes-and-gc.md](../raw/formal-verification/verified-runtimes-and-gc.md) · [verified-source-to-source-latest.md](../raw/formal-verification/verified-source-to-source-latest.md) · [compcert-family-deep-dive.md](../raw/formal-verification/compcert-family-deep-dive.md) · [translation-validation-deep.md](../raw/formal-verification/translation-validation-deep.md)
 - Rattle & `babel` investigations (2026): [rattle-deep-investigation.md](../raw/formal-verification/rattle-deep-investigation.md) · [rattle-technical-deep-dive.md](../raw/formal-verification/rattle-technical-deep-dive.md) · [rattle-key-learnings.md](../raw/formal-verification/rattle-key-learnings.md) · [rattle-babel-js-common-research.md](../raw/formal-verification/rattle-babel-js-common-research.md)
+- Lifetime management (2026-12-26): [javascript-lifetime-management.md](../raw/lifetime-management/javascript-lifetime-management.md) · [ecmascript-lifetime-semantics.md](../raw/lifetime-management/ecmascript-lifetime-semantics.md) · [engine-memory-management.md](../raw/lifetime-management/engine-memory-management.md) · [aot-compilers-and-dotnet-bridges.md](../raw/lifetime-management/aot-compilers-and-dotnet-bridges.md) · [reference-counting-and-ownership-inference.md](../raw/lifetime-management/reference-counting-and-ownership-inference.md) · [verified-memory-management.md](../raw/lifetime-management/verified-memory-management.md)
 
 ## Sources
 
 - [raw/README.md](../raw/README.md) — index of the specification, converter, and formal-verification raw documents.
 - [raw/formal-verification/rattle-deep-investigation.md](../raw/formal-verification/rattle-deep-investigation.md) — Rattle, AnTT, and `x86-model` overview.
+- [raw/lifetime-management/javascript-lifetime-management.md](../raw/lifetime-management/javascript-lifetime-management.md) — the lifetime-management synthesis report (snapshot 2026-12-26; not listed in `raw/README.md`).
 
 ## Unverified
 

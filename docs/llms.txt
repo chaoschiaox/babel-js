@@ -1,6 +1,6 @@
 # JavaScript, C++ and C# specifications, JavaScript converters, and formal verification — LLM wiki
 
-> A snapshot of 20 December 2026 in three parts: the structure of the ECMA-262, ISO/IEC 14882 and ECMA-334 specifications, the state of JavaScript-to-other-language converters (C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua, WebAssembly), and formal verification of compilers, runtimes and transformations. Thirty files in `raw/` (`raw/README.md` plus twenty-nine research documents: eleven on specifications and converters, and eighteen on formal verification — six first-pass surveys, eight 2026 deep dives, and four Rattle + `babel` investigations) are the evidence base; `wiki/` reorganises them into cross-linked pages, and `verification-plan/` holds the redesigned `babel-js` verified compiler architecture, Lean 4 metatheory (`0 sorry`s), and live Z3 + 4-way verification reports. Third-party conformance figures in the wiki are each project's own claim.
+> A snapshot of 20 December 2026 in three parts: the structure of the ECMA-262, ISO/IEC 14882 and ECMA-334 specifications, the state of JavaScript-to-other-language converters (C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua, WebAssembly), and formal verification of compilers, runtimes and transformations. Thirty files in `raw/` (`raw/README.md` plus twenty-nine research documents: eleven on specifications and converters, and eighteen on formal verification — six first-pass surveys, eight 2026 deep dives, and four Rattle + `babel` investigations) are the evidence base; `wiki/` reorganises them into cross-linked pages, and `verification-plan/` holds the redesigned `babel-js` verified compiler architecture, Lean 4 metatheory (`0 sorry`s), and live Z3 + 4-way verification reports. Third-party conformance figures in the wiki are each project's own claim. A fourth part, six documents on JavaScript object lifetime and what a compiler may do about it, was added on 26 December 2026 and carries that date.
 
 Paths are relative to this file.
 
@@ -21,6 +21,7 @@ Paths are relative to this file.
 - [wiki/analyses/choosing-a-js-converter.md](wiki/analyses/choosing-a-js-converter.md): decision guide for embedding, AOT compiling or translating JavaScript into another language.
 - [wiki/analyses/js-to-cpp-csharp-path.md](wiki/analyses/js-to-cpp-csharp-path.md): the four routes from JavaScript to C++ or C#, what exists on each, and the nine design choices a real converter cannot avoid.
 - [wiki/analyses/formal-verification-for-js-converters.md](wiki/analyses/formal-verification-for-js-converters.md): what formal verification means for a JavaScript-to-C++/C# converter across all eighteen formal-verification documents — missing prerequisites, six routes, nine hard items, and Rattle/`babel` methodology.
+- [wiki/analyses/lifetime-strategy-for-a-js-compiler.md](wiki/analyses/lifetime-strategy-for-a-js-compiler.md): decision guide for the memory side of a JavaScript compiler — what the standard leaves free, which strategy each target invites, what the measurements say, and what verification can say about a collector (as of 2026-12-26).
 
 ## Concepts
 
@@ -68,6 +69,10 @@ Paths are relative to this file.
 - [wiki/sources/spec-comparison.md](wiki/sources/spec-comparison.md): side-by-side comparison of ECMA-262, ISO C++ and ECMA-334.
 - [wiki/sources/js-to-c-cpp.md](wiki/sources/js-to-c-cpp.md), [js-to-csharp.md](wiki/sources/js-to-csharp.md), [js-to-java.md](wiki/sources/js-to-java.md), [js-to-python-ruby.md](wiki/sources/js-to-python-ruby.md), [js-to-go-rust.md](wiki/sources/js-to-go-rust.md), [js-to-php-lua.md](wiki/sources/js-to-php-lua.md), [js-to-wasm.md](wiki/sources/js-to-wasm.md): the seven converter target surveys.
 
+## Lifetime-management source page (`wiki/sources/`, added 2026-12-26)
+
+- [wiki/sources/javascript-lifetime-management.md](wiki/sources/javascript-lifetime-management.md): six documents on JavaScript object lifetime — ECMA-262 guarantees no reclamation, engines differ in collector and failure behaviour, .NET systems use the CLR collector, native compilers split four ways, counting loses the one controlled measurement, and verified collectors prove graph preservation.
+
 ## Raw research documents (`raw/`)
 
 - [raw/README.md](raw/README.md): index of the specification, converter, and formal-verification raw corpus.
@@ -76,6 +81,7 @@ Paths are relative to this file.
 - [raw/formal-verification/compcert.md](raw/formal-verification/compcert.md), [verified-compilers.md](raw/formal-verification/verified-compilers.md), [source-to-source-verification.md](raw/formal-verification/source-to-source-verification.md), [translation-validation.md](raw/formal-verification/translation-validation.md), [javascript-formal-semantics.md](raw/formal-verification/javascript-formal-semantics.md), [wasm-and-machine-code.md](raw/formal-verification/wasm-and-machine-code.md): round-1 formal verification surveys.
 - [raw/formal-verification/latest-verified-compilers-2026.md](raw/formal-verification/latest-verified-compilers-2026.md), [llm-assisted-translation-and-verification.md](raw/formal-verification/llm-assisted-translation-and-verification.md), [cpp-csharp-java-formal-semantics.md](raw/formal-verification/cpp-csharp-java-formal-semantics.md), [javascript-engines-and-jit-verification.md](raw/formal-verification/javascript-engines-and-jit-verification.md), [verified-runtimes-and-gc.md](raw/formal-verification/verified-runtimes-and-gc.md), [verified-source-to-source-latest.md](raw/formal-verification/verified-source-to-source-latest.md), [compcert-family-deep-dive.md](raw/formal-verification/compcert-family-deep-dive.md), [translation-validation-deep.md](raw/formal-verification/translation-validation-deep.md): 2026 deep dives.
 - [raw/formal-verification/rattle-deep-investigation.md](raw/formal-verification/rattle-deep-investigation.md), [rattle-technical-deep-dive.md](raw/formal-verification/rattle-technical-deep-dive.md), [rattle-key-learnings.md](raw/formal-verification/rattle-key-learnings.md), [rattle-babel-js-common-research.md](raw/formal-verification/rattle-babel-js-common-research.md): audited Rattle + `babel` lane investigations.
+- [raw/lifetime-management/javascript-lifetime-management.md](raw/lifetime-management/javascript-lifetime-management.md), [ecmascript-lifetime-semantics.md](raw/lifetime-management/ecmascript-lifetime-semantics.md), [engine-memory-management.md](raw/lifetime-management/engine-memory-management.md), [aot-compilers-and-dotnet-bridges.md](raw/lifetime-management/aot-compilers-and-dotnet-bridges.md), [reference-counting-and-ownership-inference.md](raw/lifetime-management/reference-counting-and-ownership-inference.md), [verified-memory-management.md](raw/lifetime-management/verified-memory-management.md): JavaScript lifetime management, a synthesis report and five notes files (snapshot 2026-12-26; not listed in `raw/README.md`).
 
 ## Navigation anchors in `wiki/index.md`
 

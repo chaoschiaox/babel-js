@@ -64,6 +64,7 @@ ECMA-262 defines the language, its built-ins, its execution model and its memory
 - [Spec currency](../analyses/spec-currency.md) · [Spec comparison](../analyses/spec-comparison.md)
 - [How specifications are written](../concepts/spec-writing-styles.md) · [Standardisation processes](../concepts/standardization-processes.md)
 - [Standards documents](../entities/standards-documents.md) · [Specification bodies](../entities/specification-bodies.md)
+- [JavaScript lifetime management for compilers](javascript-lifetime-management.md) — what ECMA-262 says about object lifetime, weak references and explicit resource management, as of 2026-12-26.
 
 ## Sources
 

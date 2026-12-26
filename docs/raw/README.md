@@ -1,6 +1,6 @@
 # Research: language specifications and JavaScript converters
 
-Research snapshot: **20 December 2026**. Everything here was gathered from live sources fetched on that date.
+Research snapshot: **20 December 2026**. Everything here was gathered from live sources fetched on that date, except the lifetime-management series, which was gathered on **26 December 2026**.
 
 ## What is in this directory
 
@@ -12,6 +12,7 @@ Research snapshot: **20 December 2026**. Everything here was gathered from live 
 | [comparison.md](comparison.md) | The three specifications side by side | How they differ in currency, governance, writing style, type and memory models, and library boundary. |
 | [converters/](converters/) | JavaScript-to-other-language converters | Seven documents covering C/C++, C#, Java, Python and Ruby, Go and Rust, PHP and Lua, and WebAssembly. |
 | [formal-verification/](formal-verification/) | Formal verification of compilers, runtimes, semantics, and Rattle | Eighteen documents: six first-pass surveys, eight 2026 deep dives, and four Rattle + `babel` lane investigations. |
+| [lifetime-management/](lifetime-management/) | JavaScript lifetime management, for a compiler design (snapshot of 26 December 2026) | Six documents: [one report](lifetime-management/javascript-lifetime-management.md) and its five research notes. ECMA-262 requires no garbage collection and makes collection observable only through `WeakRef` and `FinalizationRegistry`; every JavaScript system on .NET that was examined leaves objects to the CLR collector; native back ends split between tracing, counting, never freeing and ownership inference. |
 
 ## The specification documents
 
@@ -56,5 +57,6 @@ The reasons are the same in every document: JavaScript's value model (doubles wi
 ## Notes on scope when gathered
 
 - At the time these raw research documents were originally gathered, no implementation had yet been built; see the repository root (`sources/`, `docs/verification-plan/`) for the verified compiler implementation added afterward.
-- All 30 files under `docs/raw/` are tracked in git on `main`.
+- The 30 files of the 20 December 2026 snapshot are tracked in git on `main`. The six files of `lifetime-management/` were added on 26 December 2026.
+- The lifetime-management series has its own date: its statements about the web are as of 26 December 2026, and the report carries the citations.
 - ISO catalogue pages (iso.org) refuse automated fetches; C++ edition facts come from isocpp.org, open-std.org, cppreference and the official ISO/IEC preview PDF.

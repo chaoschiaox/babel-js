@@ -1,0 +1,31 @@
+// Sample 07: Structured while + for loops with continue (preserving step) and break
+fn collatzSteps(start: num) -> num {
+    let n: num = start;
+    let steps: num = 0;
+    while (n > 1) {
+        if (n % 2 == 0) {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    return steps;
+}
+
+fn main() -> num {
+    let c27: num = collatzSteps(27);
+    let sumOdd: num = 0;
+    for (let i: num = 0; i < 20; i = i + 1) {
+        if (i % 2 == 0) {
+            continue;
+        }
+        if (i > 15) {
+            break;
+        }
+        sumOdd = sumOdd + i;
+    }
+    console.log(c27);
+    console.log(sumOdd);
+    return c27 + sumOdd;
+}

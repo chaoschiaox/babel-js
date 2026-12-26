@@ -3,8 +3,8 @@ title: Spec currency
 type: analysis
 summary: Which edition of each specification is current, what is pending, and how far each published document lags the language it describes.
 tags: [spec, javascript, cpp, csharp]
-sources: [raw/javascript.md, raw/cpp.md, raw/csharp.md, raw/comparison.md]
-updated: 2026-12-20
+sources: [raw/javascript.md, raw/cpp.md, raw/csharp.md, raw/comparison.md, raw/lifetime-management/javascript-lifetime-management.md, raw/lifetime-management/ecmascript-lifetime-semantics.md]
+updated: 2026-12-26
 ---
 
 # Spec currency
@@ -72,8 +72,22 @@ See [Standardisation processes](../concepts/standardization-processes.md). In sh
 
 The refresh workflow for any of these is in [SCHEMA.md](../../SCHEMA.md) §7.3: write a new raw document, then update this page with a dated "Update" note.
 
+### Update (2026-12-26): ECMAScript items
+
+The lifetime series read the state of several ECMA-262 items on 2026-12-26.
+
+| Item | State on 2026-12-26 |
+|---|---|
+| Explicit Resource Management | TC39 recorded Stage 4 on 19 May 2026 and the specification text was merged on 24 June 2026. The feature is absent from ECMAScript 2026 and is listed for publication in 2027, as the table above expects. Issue tc39/ecma262 #4039 (disposers are not run for modules with top-level await) was open |
+| The `WeakRef` kept-alive rule | Pull request tc39/ecma262 #3974, opened 2026-09-13, would make the kept-alive list track `WeakRef` objects instead of their targets; open and unmerged |
+| Proper tail calls | Pull request tc39/ecma262 #3957, which would make them optional, has been open since August 2026 |
+| `DataView.prototype.byteLength` on a detached buffer | Throws in ES2026; returns +0 in the ES2027 draft after a change merged on 2026-10-31 (tc39/ecma262 #3972) |
+
+Source: [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md).
+
 ## Related pages
 
+- [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md) — the ECMA-262 items that bear on object lifetime, as of 2026-12-26.
 - [Spec comparison](spec-comparison.md) · [Choosing a JavaScript converter](choosing-a-js-converter.md)
 - [Standardisation processes](../concepts/standardization-processes.md) · [Standards documents](../entities/standards-documents.md) · [Specification bodies](../entities/specification-bodies.md)
 - Source pages: [ECMAScript](../sources/ecmascript-spec.md) · [C++](../sources/cpp-standard.md) · [C#](../sources/csharp-spec.md)
@@ -84,6 +98,7 @@ The refresh workflow for any of these is in [SCHEMA.md](../../SCHEMA.md) §7.3: 
 - [raw/cpp.md §1.5, §5.1, §5.3](../../raw/cpp.md) — the C++26 timeline and editions.
 - [raw/csharp.md status table, §5.1, §5.4–5.7](../../raw/csharp.md) — C# versions and the standard's lag.
 - [raw/comparison.md §2](../../raw/comparison.md) — the at-a-glance table.
+- [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — section "ECMA-262 sets a floor on what stays alive and no ceiling on what is kept"; [raw/lifetime-management/ecmascript-lifetime-semantics.md §1, §3, §5, §6](../../raw/lifetime-management/ecmascript-lifetime-semantics.md) — the kept-alive pull request, Explicit Resource Management, the `DataView` change and proper tail calls (the 2026-12-26 update).
 
 ## Unverified
 
@@ -93,3 +108,4 @@ The refresh workflow for any of these is in [SCHEMA.md](../../SCHEMA.md) §7.3: 
 - **ECMA-334 8th edition**: its C# version and publication date are unconfirmed.
 - **ECMAScript publication month**: the process document says July approval; editions are dated June.
 - **ISO catalogue pages** could not be fetched (HTTP 403).
+- **TC39 outcomes for tc39/ecma262 #3974 and #3957** at the meeting of 29 September to 1 October 2026 could not be verified; the meeting notes were not published on 2026-12-26.

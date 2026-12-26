@@ -4,7 +4,7 @@ type: meta
 summary: How wiki pages cite the raw documents, label project claims and unverified items, and stay inside the snapshot date.
 tags: [governance]
 sources: [SCHEMA.md]
-updated: 2026-12-20
+updated: 2026-12-26
 ---
 
 # Conventions
@@ -38,7 +38,7 @@ No test suite was run and no project was built for this research. A wiki page mu
 
 ## The snapshot date
 
-Everything is as of **20 December 2026**. Write status in that frame:
+Everything is as of **20 December 2026**, except what comes from the lifetime-management series (`raw/lifetime-management/`), which is as of **26 December 2026**. Write status in the frame of its source:
 
 - Good: "Active as of 2026-12-20 (latest commit 2026-12-16)."
 - Bad: "Active." — it will be read as current and is not.

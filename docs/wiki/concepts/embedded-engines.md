@@ -3,8 +3,8 @@ title: Embedded engines
 type: concept
 summary: Embedding a JavaScript engine is the production answer in every surveyed target language; the choices differ in engine, binding style, binary size, threading and sandboxing.
 tags: [converters, engine, javascript, wasm]
-sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md]
-updated: 2026-12-20
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/converters/js-to-java.md, raw/converters/js-to-python-ruby.md, raw/converters/js-to-go-rust.md, raw/converters/js-to-php-lua.md, raw/converters/js-to-wasm.md, raw/lifetime-management/javascript-lifetime-management.md, raw/lifetime-management/aot-compilers-and-dotnet-bridges.md]
+updated: 2026-12-26
 ---
 
 # Embedded engines
@@ -50,8 +50,19 @@ All seven converter documents reach the same conclusion: to run real-world JavaS
 
 The engines themselves are listed in [JavaScript engines](../entities/javascript-engines.md).
 
+## Update (2026-12-26): handles and cycles across the boundary
+
+The lifetime series looked at the boundary from the memory side, as of 2026-12-26.
+
+- **Handle APIs follow the engine's collector.** Engines with precise moving collectors expose scoped stack handles plus persistent handles that must be released explicitly (V8, Node-API, SpiderMonkey). JavaScriptCore, which scans the native stack conservatively, lets native code hold raw values on the stack and asks for a protect count on values stored elsewhere. QuickJS exposes ownership conventions: arguments are borrowed, results are owned, and a kept value is duplicated and later freed.
+- **Finalizers are best-effort in every engine read.** V8 gives no guarantee that a weak callback runs at all, JavaScriptCore may finalize on any thread, Node-API and JSI may defer the finalizer, and V8 and QuickJS forbid running JavaScript from it. The report's conclusion is that a host object should release memory in its finalizer and everything else explicitly.
+- **The .NET bridges share one construction.** A handle table holds a strong root on the side that owns the object, and the other side holds a proxy whose disposal or finalization releases it (Blazor interop, `[JSImport]`/`[JSExport]`, ClearScript, node-api-dotnet). None traces across the two heaps, so a cycle through both is not reclaimed until someone breaks it. That conclusion is the series' inference; no vendor states it.
+
+See [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md).
+
 ## Related pages
 
+- [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md) — engine handle APIs, finalizers and cross-heap cycles.
 - [Why JavaScript-to-X is hard](why-js-to-x-is-hard.md) · [AOT compilers](aot-compilers.md) · [Test262 and conformance claims](test262-and-conformance-claims.md)
 - [Converter landscape](../analyses/converter-landscape.md) · [Choosing a JavaScript converter](../analyses/choosing-a-js-converter.md)
 - [JavaScript engines](../entities/javascript-engines.md)
@@ -59,6 +70,7 @@ The engines themselves are listed in [JavaScript engines](../entities/javascript
 ## Sources
 
 - [raw/converters/js-to-c-cpp.md §2.2, §4](../../raw/converters/js-to-c-cpp.md) · [raw/converters/js-to-csharp.md §4.1–4.4](../../raw/converters/js-to-csharp.md) · [raw/converters/js-to-java.md §1, §4.2–4.3](../../raw/converters/js-to-java.md) · [raw/converters/js-to-python-ruby.md §1, §4.1–4.3](../../raw/converters/js-to-python-ruby.md) · [raw/converters/js-to-go-rust.md §1, §4.1–4.2](../../raw/converters/js-to-go-rust.md) · [raw/converters/js-to-php-lua.md §1, §4.1–4.2](../../raw/converters/js-to-php-lua.md) · [raw/converters/js-to-wasm.md §1, §5–6](../../raw/converters/js-to-wasm.md).
+- [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — sections "Handle APIs follow the collector, and finalizers are best-effort everywhere" and "Every .NET bridge leaks cross-heap cycles unless someone disposes"; [raw/lifetime-management/aot-compilers-and-dotnet-bridges.md](../../raw/lifetime-management/aot-compilers-and-dotnet-bridges.md) — key question 3 (the 2026-12-26 update).
 
 ## Unverified
 
@@ -66,3 +78,4 @@ The engines themselves are listed in [JavaScript engines](../entities/javascript
 - PythonMonkey's cross-language GC and ECMAScript edition are undocumented.
 - J2V8's bundled V8 version was not verified.
 - The engine identity behind Android's `JavaScriptEngine` is not stated by the project.
+- In the 2026-12-26 update, that a cycle crossing a JavaScript heap and the CLR heap is never reclaimed is the lifetime series' inference from sources and general statements; no bridge vendor states it.

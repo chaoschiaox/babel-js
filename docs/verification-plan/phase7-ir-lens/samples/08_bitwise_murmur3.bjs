@@ -1,0 +1,30 @@
+// Sample 08: ECMAScript ToInt32 / ToUint32 bitwise ops & Murmur3 32-bit mixing
+fn rotl32(x: num, r: num) -> num {
+    return (x << r) | (x >>> (32 - r));
+}
+
+fn mix32(k: num, seed: num) -> num {
+    let h: num = seed | 0;
+    let c1: num = 3432918353 | 0;
+    let c2: num = 461845907 | 0;
+    let k1: num = (k ^ (k >>> 16)) & 65535;
+    k1 = (k1 * (c1 & 65535)) | 0;
+    k1 = rotl32(k1, 15);
+    k1 = (k1 * (c2 & 65535)) | 0;
+    h = h ^ k1;
+    h = rotl32(h, 13);
+    h = ((h * 5) + 3864292196) | 0;
+    return h >>> 0;
+}
+
+fn main() -> num {
+    let unsignedMax: num = -1 >>> 0;
+    let signedNeg: num = -1 >> 0;
+    let shifted: num = 1 << 37;
+    let hashVal: num = mix32(123456, 42);
+    console.log(unsignedMax);
+    console.log(signedNeg);
+    console.log(shifted);
+    console.log(hashVal);
+    return (hashVal & 1048575) + shifted + signedNeg;
+}

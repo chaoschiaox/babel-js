@@ -2,6 +2,33 @@
 
 Append-only. New entries go at the top; existing entries are never edited or deleted. Format: `## [YYYY-MM-DD] <ingest | refresh | analysis | lint | restructure> | <short subject>`.
 
+## [2026-12-26] lint | Health check after the lifetime-management ingest and the control-document wording change
+
+- **Scope:** all 52 files under `wiki/` (51 pages with front matter plus this log) and their links into the 36 files under `raw/`.
+- **Result:** 1,028 relative links (289 to raw documents, 725 between wiki pages, 14 elsewhere) resolved; 0 broken links, 0 orphans, 0 index summary drift. The checking script also reports two false positives in older entries of this log, where a bracketed number is followed by a parenthesis; they are not links and the entries were left as they are.
+- **Not checked:** external URLs. Nothing was fetched, built or measured for this check.
+
+## [2026-12-26] restructure | Control documents: four bodies of research, two snapshot dates
+
+- **Why:** the ingest entry below left `docs/SCHEMA.md` describing three bodies of research, one snapshot date and 30 raw files, and proposed a wording change. The user agreed to it on 2026-12-26.
+- **`docs/SCHEMA.md`:** section 2 names four bodies of research and both dates, and gains item 4 (JavaScript lifetime management, 6 raw files); the directory layout shows 36 raw files with `raw/lifetime-management/` and 52 wiki files; rule 4 of section 6 names both snapshot dates.
+- **`docs/raw/README.md`:** the snapshot line names the later date of the series; the document table has one row for `lifetime-management/`; the note on tracked files distinguishes the 30 files of the first snapshot from the six added on 26 December 2026.
+- **`wiki/conventions.md`:** "The snapshot date" names both dates; `updated: 2026-12-26`.
+- **`CLAUDE.md`:** the research-wiki paragraph says that figures carry the snapshot date of their source.
+- **Not changed:** no wiki page was added, removed or renamed, so `index.md` and `docs/llms.txt` are as the ingest left them. Nothing is committed.
+
+## [2026-12-26] ingest | JavaScript lifetime management: six research documents
+
+- **Added:** six raw documents under `raw/lifetime-management/`, written by five research agents and one report writer at the user's request (an investigation of JavaScript lifetime management for the `babel-js` compiler design): the synthesis report `javascript-lifetime-management.md` and the notes files `ecmascript-lifetime-semantics.md`, `engine-memory-management.md`, `aot-compilers-and-dotnet-bridges.md`, `reference-counting-and-ownership-inference.md` and `verified-memory-management.md`. The files were moved byte for byte from the working folders `reports/` and `research_notes/` at the repository root and renamed to kebab case. `raw/README.md` was not changed and does not list them.
+- **Snapshot date:** the series was gathered on 25 and 26 December 2026, six days after the 20 December 2026 snapshot of the rest of the corpus. The new pages and the dated update notes say "as of 2026-12-26". `docs/SCHEMA.md` still describes three bodies of research, one snapshot date and 30 raw files; a wording change is proposed to the user and not applied here.
+- **Source page (1):** `sources/javascript-lifetime-management.md`, one page for the cohesive series.
+- **Analysis page (1):** `analyses/lifetime-strategy-for-a-js-compiler.md`, the synthesis page the user asked for with the ingest: what a program can observe, which strategy each target invites, what the measurements say, and what verification can say.
+- **Updated with a dated note:** `concepts/why-js-to-x-is-hard.md`, `concepts/aot-compilers.md`, `concepts/embedded-engines.md`, `entities/javascript-engines.md`, `analyses/js-to-cpp-csharp-path.md`, `analyses/formal-verification-for-js-converters.md`, `analyses/spec-currency.md` and `overview.md`. Each also gained the raw documents in its front matter and "Sources", and `updated: 2026-12-26`. Four "Unverified" items were narrowed by the new evidence: Static Hermes's collector (on two pages), TypeScript2Cxx's memory management, and JerryScript's collector. `sources/verified-runtimes-and-gc.md` and `sources/ecmascript-spec.md` gained a related-page link only.
+- **Updated:** `index.md` (two page lines, the six raw documents, a sentence on the later snapshot date) and `docs/llms.txt` (the same).
+- **Headline findings:** ECMA-262 guarantees no reclamation and makes collection observable only through `WeakRef` and `FinalizationRegistry`; the three browser engines and Hermes trace, and QuickJS counts with a whole-heap cycle pass; every JavaScript system on .NET that was examined uses the CLR collector; without a host collector four strategies coexist, and every surveyed project that changed strategy moved from counting to tracing; the one controlled comparison found (Frampton's thesis, on Java benchmarks) reports cycle tracing about 20% better and trial deletion about 70% worse than its base algorithm; verified collectors prove preservation of the reachable graph, and no mechanised proof of a cycle collector was found.
+- **Labels:** every figure is the cited paper's or project's own report; the recommendations on the analysis page and the cross-heap cycle conclusion are marked `[inference]`; the report's "repository" statements describe the `babel-js` checkout and are flagged as such.
+- **Not done:** nothing was built or measured for the research; nothing is committed.
+
 ## [2026-12-20] lint | Full ground-truth audit across raw corpus, 50 wiki pages, and verification plan
 
 - **Scope:** all 30 files in `docs/raw/`, `docs/SCHEMA.md`, `docs/llms.txt`, and all 50 files in `docs/wiki/`.

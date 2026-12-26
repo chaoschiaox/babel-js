@@ -1,0 +1,141 @@
+// Class-feature probe: interfaces, static members, accessors (owner decision Q18)
+interface Shape {
+    fn area() -> num;
+    get fn label() -> str; // accessor signature
+}
+
+interface Scalable {
+    get fn factor() -> num;
+    set fn factor(value: num);
+}
+
+interface Solid extends Shape, Scalable {
+    fn volume(depth: num) -> num;
+}
+
+class Registry {
+    static count: num = 0;
+    static last: str = "";
+    static fn note(label: str) -> num {
+        Registry.count = Registry.count + 1;
+        Registry.last = label;
+        return Registry.count;
+    }
+    static get fn summary() -> str {
+        return Registry.last + "#";
+    }
+    static set fn summary(value: str) {
+        Registry.last = value;
+    }
+}
+
+class Square implements Shape {
+    side: num;
+    constructor(side: num) {
+        this.side = side;
+    }
+    fn area() -> num {
+        return this.side * this.side;
+    }
+    get fn label() -> str {
+        return "square";
+    }
+}
+
+class Box extends Square /* base first */ implements Solid {
+    scale: num = 1;
+    constructor(side: num) {
+        super(side);
+    }
+    override fn area() -> num {
+        return super.area() * this.scale;
+    }
+    override get fn label() -> str {
+        return "box/" + super.label;
+    }
+    get fn factor() -> num {
+        return this.scale;
+    } // getter ends
+    set fn factor(value: num) {
+        this.scale = value;
+        Registry.note(this.label);
+    }
+    fn volume(depth: num) -> num {
+        return this.area() * depth;
+    }
+}
+
+class Temp {
+    c: num = 0;
+    set fn f(value: num) { // setter first
+        this.c = (value - 32) * 5 / 9;
+    }
+    get fn f() -> num {
+        return this.c * 9 / 5 + 32;
+    }
+}
+
+class LoggedTemp extends Temp {
+    writes: num = 0;
+    override get fn f() -> num {
+        return super.f;
+    }
+    override set fn f(value: num) {
+        this.writes = this.writes + 1;
+        super.f = value;
+    }
+}
+
+fn describe(s: Shape) -> str {
+    return s.label;
+}
+
+fn total(shapes: Array<Shape>) -> num {
+    let sum: num = 0;
+    for (let i: num = 0; i < shapes.@length; i = i + 1) {
+        sum = sum + shapes[i].area();
+    }
+    return sum;
+}
+
+fn grow(s: Scalable, amount: num) -> num {
+    s.factor = s.factor + amount;
+    return s.factor;
+}
+
+fn sideOf(s: Shape) -> num {
+    if (s instanceof Square) {
+        return s!Square.side;
+    }
+    return -1;
+}
+
+fn main() -> num {
+    let sq: Square = new Square(3);
+    let box: Box = new Box(2);
+    let shapes: Array<Shape> = <Shape>[sq, box];
+    console.log(describe(sq));
+    console.log(describe(box));
+    console.log(total(shapes));
+    console.log(grow(box, 2));
+    console.log(total(shapes));
+    console.log(box.volume(5));
+    console.log(sideOf(box));
+    console.log(Registry.count);
+    console.log(Registry.summary);
+    Registry.summary = "reset";
+    console.log(Registry.summary);
+    console.log(Registry.note("x"));
+    let bump: (label: str) -> num = Registry.note; // a static method as a value
+    console.log(bump("y"));
+    let t: LoggedTemp = new LoggedTemp();
+    t.f = 212;
+    console.log(t.c);
+    console.log(t.f);
+    console.log(t.writes);
+    let plain: Temp = t;
+    plain.f = 32;
+    console.log(plain.c);
+    console.log(t.writes);
+    return 0;
+}

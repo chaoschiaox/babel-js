@@ -1,0 +1,19 @@
+// Sample 06: Structural heap records, nested field access, mutation, and strings
+type Point = { x: num, y: num };
+type Box2D = { minX: num, minY: num, maxX: num, maxY: num };
+
+fn boxArea(b: Box2D) -> num {
+    return (b.maxX - b.minX) * (b.maxY - b.minY);
+}
+
+fn main() -> num {
+    let p: Point = Point{ x: 3, y: 4 };
+    p.x = p.x + 2;
+    let rect: Box2D = Box2D{ minX: 1, minY: 2, maxX: p.x + 6, maxY: p.y + 8 };
+    let area: num = boxArea(rect);
+    let label: str = "area=" + "verified";
+    console.log(label);
+    console.log(label.@length);
+    console.log(area);
+    return area + label.@length;
+}

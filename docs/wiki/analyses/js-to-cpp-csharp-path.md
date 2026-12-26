@@ -3,8 +3,8 @@ title: "JavaScript to C++ and C#: the conversion path"
 type: analysis
 summary: Stage by stage from JavaScript source to C, C++ or .NET output — the six routes, what each does with values, objects, closures, memory and async, and where each one stops.
 tags: [converters, cpp, csharp, aot, transpiler, engine]
-sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/javascript.md]
-updated: 2026-12-20
+sources: [raw/converters/js-to-c-cpp.md, raw/converters/js-to-csharp.md, raw/javascript.md, raw/lifetime-management/javascript-lifetime-management.md, raw/lifetime-management/aot-compilers-and-dotnet-bridges.md]
+updated: 2026-12-26
 ---
 
 # JavaScript to C++ and C#: the conversion path
@@ -186,8 +186,22 @@ The production answer on both targets is not to convert.
 
 [Choosing a JavaScript converter](choosing-a-js-converter.md) covers the other targets the same way.
 
+## Update (2026-12-26): the memory column
+
+The lifetime series read the memory management of several projects in the tables above from their sources, as of 2026-12-26.
+
+- **TypeScript2Cxx** emits `std::shared_ptr` for class instances, and its support library defines objects, arrays and functions as shared pointers. Its README makes no statement on cycles or collection, which is what "undocumented" above refers to, and no cycle handling appears in the lines that were read.
+- **Static Hermes** uses the Hades collector with precise roots: each compiled function owns an `SHLocals` record that the runtime links into its root list.
+- **Porffor** (alpha-28) carries its own non-moving generational collector with a conservative stack scan in its C output.
+- **tslang**'s four heap modes are the Boehm collector (the default), reference counting that by its own documentation "does not collect reference cycles", no freeing, and an ownership mode in development.
+- **Jint, Jurassic and YantraJS** all leave script objects to the CLR collector; none ships a second one.
+- **Bridges between a JavaScript heap and the CLR** (ClearScript, Blazor interop, `[JSImport]`/`[JSExport]`, node-api-dotnet) hold objects of the other side through a handle table and proxies. That a cycle crossing the two heaps is not reclaimed is the series' inference; no vendor states it.
+
+Which strategy each target invites, and what the measurements say, is on [Lifetime strategy for a JavaScript compiler](lifetime-strategy-for-a-js-compiler.md). The source page is [JavaScript lifetime management for compilers](../sources/javascript-lifetime-management.md).
+
 ## Related pages
 
+- [Lifetime strategy for a JavaScript compiler](lifetime-strategy-for-a-js-compiler.md) — the memory side of these routes, target by target.
 - [Converter landscape](converter-landscape.md) · [Choosing a JavaScript converter](choosing-a-js-converter.md) · [Spec comparison](spec-comparison.md) · [Spec currency](spec-currency.md)
 - [Why JavaScript-to-X is hard](../concepts/why-js-to-x-is-hard.md) · [AOT compilers](../concepts/aot-compilers.md) · [Embedded engines](../concepts/embedded-engines.md) · [Test262 and conformance claims](../concepts/test262-and-conformance-claims.md)
 - [JavaScript engines](../entities/javascript-engines.md) · [ECMAScript specification](../sources/ecmascript-spec.md)
@@ -199,10 +213,11 @@ The production answer on both targets is not to convert.
 - [raw/converters/js-to-c-cpp.md](../../raw/converters/js-to-c-cpp.md) — §1 summary, §2 landscape, §3.1–3.13 and §3.25–3.27 per-implementation detail, §4 gaps, §6 unverified.
 - [raw/converters/js-to-csharp.md](../../raw/converters/js-to-csharp.md) — §1 summary, §2 landscape, §3.1–3.11 detail, §4 gaps and guidance, §6 unverified.
 - [raw/javascript.md](../../raw/javascript.md) — §3.3–3.4 (clauses 6–10), §4.3–4.5 (Completion Records, specification types, internal slots).
+- [raw/lifetime-management/aot-compilers-and-dotnet-bridges.md](../../raw/lifetime-management/aot-compilers-and-dotnet-bridges.md) — key questions 1, 3 and 4; [raw/lifetime-management/javascript-lifetime-management.md](../../raw/lifetime-management/javascript-lifetime-management.md) — section "Compilers borrow the host collector where one exists; without one, full-JavaScript projects ended up tracing" (the 2026-12-26 update).
 
 ## Unverified
 
 - Nothing was built or run. Every conformance, coverage and performance figure is a project claim: ts2c's 70% of ES3, JROC's 96.82%, Jint's 99.9%, Porffor's 28 of 50 Node modules, Perry's 97% of Node's test suite.
 - Status labels are as of 2026-12-20.
-- JS-CMP's pipeline and NectarJS/Nerd's C++ emission are inferred from repository files. jsxx's details come from its author's blog post. Memory management is undocumented for jspp, TypeScript2Cxx and geatsc.
-- Static Hermes's GC and string internals were not verified. scriptc's number, string, exception and async handling is not summarised in its documentation.
+- JS-CMP's pipeline and NectarJS/Nerd's C++ emission are inferred from repository files. jsxx's details come from its author's blog post. Memory management is undocumented for jspp and geatsc; for TypeScript2Cxx see the 2026-12-26 update, which read only its README and part of one support header.
+- Static Hermes's string internals were not verified; its collector was read for the 2026-12-26 update, from headers and internal documents only. scriptc's number, string, exception and async handling is not summarised in its documentation.

@@ -19,11 +19,12 @@ This file is the control document for the wiki in `docs/wiki`. Any agent (Claude
 
 ## 2. What this wiki is about
 
-Three bodies of research, all snapshots of **20 December 2026**:
+Four bodies of research. The first three are snapshots of **20 December 2026**; the fourth is a snapshot of **26 December 2026**:
 
 1. **Language specifications** — the structure of ECMA-262 (ECMAScript), ISO/IEC 14882 (C++) and ECMA-334 (C#), and how the three compare (`4` raw files + `README.md`).
 2. **JavaScript converters** — implementations that take JavaScript as input and target C/C++, C#, Java, Python, Ruby, Go, Rust, PHP, Lua or WebAssembly, by translating it or by running it (`7` raw files).
 3. **Formal verification of compilers, runtimes, and language conversions** — CompCert and its family, CakeML, CertiRocq, Vellvm, CertiGC, SafeJIT, Alive2, R2C2, Trivet, verified lexers/parsers, and Anthropic's Rattle/AnTT/`x86-model` + sibling `babel` verification architecture (`18` raw files: `6` first-pass surveys, `8` 2026 deep dives, and `4` Rattle + `babel` investigations).
+4. **JavaScript lifetime management** — what ECMA-262 fixes about the lifetime of objects, how engines, ahead-of-time compilers and JavaScript-to-.NET bridges manage memory, reference counting and ownership inference against tracing, and mechanically verified collectors (`6` raw files: one report and its five research notes).
 
 Out of scope for the converter survey: JavaScript-to-JavaScript-only tooling (SWC, esbuild, TypeScript's JS emitter, Terser).
 
@@ -35,7 +36,7 @@ Out of scope for the converter survey: JavaScript-to-JavaScript-only tooling (SW
 docs/
 ├── SCHEMA.md                     # this file
 ├── llms.txt                      # concise index for agents
-├── raw/                          # 30 raw research Markdown files (1 index + 29 studies)
+├── raw/                          # 36 raw research Markdown files (1 index + 35 studies)
 │   ├── README.md
 │   ├── javascript.md
 │   ├── cpp.md
@@ -49,27 +50,34 @@ docs/
 │   │   ├── js-to-go-rust.md
 │   │   ├── js-to-php-lua.md
 │   │   └── js-to-wasm.md
-│   └── formal-verification/      # 18 formal-verification & Rattle studies
-│       ├── compcert.md
-│       ├── compcert-family-deep-dive.md
-│       ├── verified-compilers.md
-│       ├── latest-verified-compilers-2026.md
-│       ├── source-to-source-verification.md
-│       ├── verified-source-to-source-latest.md
-│       ├── translation-validation.md
-│       ├── translation-validation-deep.md
-│       ├── javascript-formal-semantics.md
-│       ├── javascript-engines-and-jit-verification.md
-│       ├── cpp-csharp-java-formal-semantics.md
-│       ├── verified-runtimes-and-gc.md
-│       ├── wasm-and-machine-code.md
-│       ├── llm-assisted-translation-and-verification.md
-│       ├── rattle-deep-investigation.md
-│       ├── rattle-technical-deep-dive.md
-│       ├── rattle-key-learnings.md
-│       └── rattle-babel-js-common-research.md
+│   ├── formal-verification/      # 18 formal-verification & Rattle studies
+│   │   ├── compcert.md
+│   │   ├── compcert-family-deep-dive.md
+│   │   ├── verified-compilers.md
+│   │   ├── latest-verified-compilers-2026.md
+│   │   ├── source-to-source-verification.md
+│   │   ├── verified-source-to-source-latest.md
+│   │   ├── translation-validation.md
+│   │   ├── translation-validation-deep.md
+│   │   ├── javascript-formal-semantics.md
+│   │   ├── javascript-engines-and-jit-verification.md
+│   │   ├── cpp-csharp-java-formal-semantics.md
+│   │   ├── verified-runtimes-and-gc.md
+│   │   ├── wasm-and-machine-code.md
+│   │   ├── llm-assisted-translation-and-verification.md
+│   │   ├── rattle-deep-investigation.md
+│   │   ├── rattle-technical-deep-dive.md
+│   │   ├── rattle-key-learnings.md
+│   │   └── rattle-babel-js-common-research.md
+│   └── lifetime-management/      # 1 report + 5 research notes, snapshot of 2026-12-26
+│       ├── javascript-lifetime-management.md
+│       ├── ecmascript-lifetime-semantics.md
+│       ├── engine-memory-management.md
+│       ├── aot-compilers-and-dotnet-bridges.md
+│       ├── reference-counting-and-ownership-inference.md
+│       └── verified-memory-management.md
 ├── verification-plan/            # babel-js redesigned architecture, Lean 4 proofs & reports
-└── wiki/                         # LLM-maintained synthesis (50 files)
+└── wiki/                         # LLM-maintained synthesis (52 files)
     ├── index.md                  # content inventory — read this first
     ├── overview.md               # top-level synthesis
     ├── log.md                    # append-only operation journal
@@ -125,7 +133,7 @@ These rules exist because the raw research mixes verified facts, project claims 
 1. **Attribute every fact to a raw document.** The raw document is the evidence; the wiki page is a pointer. If a raw document and a wiki page disagree, verify against ground truth and keep them aligned.
 2. **Mark project claims.** Conformance figures (test262 percentages), benchmark numbers and coverage percentages from third-party projects are the projects' own reports. Write "claims", "reports" or "self-reported" next to them.
 3. **Carry the `[unverified]` label.** If a raw document flags a claim as unverified, the wiki page must flag it too, in its "Unverified" section. Do not promote an unverified claim to a fact by summarising it.
-4. **Keep the snapshot date.** The research is as of 20 December 2026. Version numbers, release dates and "active"/"dormant" statuses go stale. Pages say "as of 2026-12-20" where status matters.
+4. **Keep the snapshot date.** The research is as of 20 December 2026, and the lifetime-management series is as of 26 December 2026. Version numbers, release dates and "active"/"dormant" statuses go stale. Pages say "as of 2026-12-20", or "as of 2026-12-26" for that series, where status matters.
 5. **Never invent.** Do not add a version, date, licence, URL or figure that is not verified in a raw document or primary source. If a reader needs something that is not there, say so in "Unverified" or leave it out.
 6. **Quote sparingly.** Short quoted phrases from a specification are fine with attribution; do not paste long passages from the raw documents.
 
