@@ -3,7 +3,8 @@
 #
 #   usage: bash check.sh [path-to-babel-js-binary]
 #
-# Needs perl and cmp. Uses `dotnet` and a `babel-js` binary when they are present and says what it skipped.
+# Needs perl and cmp. Uses `dotnet`, a `babel-js` binary and Lean 4.16.0 when they are present and says what it
+# skipped. Lean is taken from $LEAN, from PATH, or from build/tools/lean-4.16.0-*/bin/.
 # Everything is written under build/phase7-ir-lens/ (untracked); nothing under docs/ is modified.
 set -u
 
@@ -33,6 +34,16 @@ if [ -z "$BJ" ]; then
 fi
 HAVE_DOTNET=no
 command -v dotnet >/dev/null 2>&1 && HAVE_DOTNET=yes
+LEAN_BIN="${LEAN:-}"
+if [ -z "$LEAN_BIN" ]; then
+    if command -v lean >/dev/null 2>&1; then
+        LEAN_BIN="$(command -v lean)"
+    else
+        for cand in "$REPO"/build/tools/lean-4.16.0-*/bin/lean "$REPO"/build/tools/lean-4.16.0-*/bin/lean.exe; do
+            if [ -x "$cand" ]; then LEAN_BIN="$cand"; break; fi
+        done
+    fi
+fi
 
 rm -rf "$WORK"
 mkdir -p "$WORK/text" "$WORK/work/runtime" "$WORK/work/src" "$WORK/out"
@@ -181,8 +192,51 @@ else
 fi
 [ -n "$BJ" ] || skipped="$skipped babel-js(reference interpreter cross-check in step 5)"
 
+if [ -n "$LEAN_BIN" ]; then
+    echo "== 7. Lean model of leg E (JS <=> BJS): proofs, axioms, and the model run on the stored files =="
+    mkdir -p "$WORK/lean"
+    CANON="$HERE/lean/JsBjsLens.lean"
+    model_block() { tr -d '\r' < "$1" | sed -n '/^-- BEGIN MODEL$/,/^-- END MODEL$/p'; }
+    for module in "$CANON"; do
+        name="$(basename "$module" .lean)"
+        if [ ! -f "$module" ]; then bad "$name: module is missing"; continue; fi
+        # (a) the kernel accepts every declaration
+        if "$LEAN_BIN" "$module" > "$WORK/lean/$name.log" 2>&1 && ! grep -q -E '(^|: )error' "$WORK/lean/$name.log"; then ok; else bad "$name: Lean reports an error (see build/phase7-ir-lens/lean/$name.log)"; fi
+        # (b) at least one axiom report, and none names an axiom other than propext and Quot.sound
+        if grep -q -E "depends on axioms|does not depend on any axioms" "$WORK/lean/$name.log" \
+           && ! grep -E "depends on axioms" "$WORK/lean/$name.log" | grep -v -q -E "depends on axioms: \[(propext|Quot\.sound)(, (propext|Quot\.sound))*\]$"; then ok; else bad "$name: an axiom other than propext and Quot.sound, or no axiom report"; fi
+        # (c) no proof hole and none of the constructs that would put code or assumptions outside the kernel's view
+        #     (the hole word anywhere, as the repository gate greps it; the other words only where they are Lean syntax)
+        if ! grep -n -E '(^|[^A-Za-z0-9_])sorry([^A-Za-z0-9_]|$)|native_decide|^[[:space:]]*((private|protected|noncomputable)[[:space:]]+)*(unsafe|partial|opaque|axiom)[[:space:]]|@\[[^]]*(implemented_by|extern|csimp)' "$module" > "$WORK/lean/$name.forbidden" \
+           && ! grep -q "sorry" "$WORK/lean/$name.log"; then ok; else bad "$name: a proof hole or a forbidden construct (see build/phase7-ir-lens/lean/$name.forbidden and $name.log)"; fi
+        # (d) the duel modules speak about the canonical model: their copy of the model block is byte-identical
+        if [ "$module" != "$CANON" ]; then
+            model_block "$CANON" > "$WORK/lean/model.canon"; model_block "$module" > "$WORK/lean/model.$name"
+            if [ -s "$WORK/lean/model.canon" ] && cmp -s "$WORK/lean/model.canon" "$WORK/lean/model.$name"; then ok; else bad "$name: its copy of the model block differs from lean/JsBjsLens.lean"; fi
+        fi
+    done
+    # (e) the model's type-blind `erase` turns every stored hub text into its stored JavaScript text
+    pairs=""; npairs=0
+    while IFS='|' read -r js dir; do
+        pairs="$pairs $js $dir/$(basename "$js" .js).bjs"; npairs=$((npairs + 1))
+    done <<EOF
+$(triples)
+EOF
+    for probe in object_model class_features disposal type_aliases class_extras; do
+        pairs="$pairs $HERE/probes/$probe.js $HERE/probes/$probe.bjs"; npairs=$((npairs + 1))
+    done
+    # shellcheck disable=SC2086
+    "$LEAN_BIN" --run "$CANON" $pairs > "$WORK/lean/pairs.log" 2>&1
+    okpairs="$(grep -c '^ok ' "$WORK/lean/pairs.log")"
+    i=0; while [ "$i" -lt "$okpairs" ]; do ok; i=$((i + 1)); done
+    [ "$okpairs" -eq "$npairs" ] || { grep -v '^ok ' "$WORK/lean/pairs.log" | sed 's/^/  /'; bad "the Lean model reproduces $okpairs of $npairs stored pairs"; }
+    step_done
+else
+    skipped="$skipped lean(step 7: proofs of the leg E model and its run on the stored files)"
+fi
+
 echo
-echo "tools: perl=yes dotnet=$HAVE_DOTNET babel-js=${BJ:-absent}"
+echo "tools: perl=yes dotnet=$HAVE_DOTNET babel-js=${BJ:-absent} lean=${LEAN_BIN:-absent}"
 [ -n "$skipped" ] && echo "skipped:$skipped"
 echo "checks passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

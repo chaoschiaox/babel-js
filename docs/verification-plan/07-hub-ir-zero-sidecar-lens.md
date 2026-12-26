@@ -213,7 +213,14 @@ Marks are **claims, not trusted facts**. A `BJS` text that did not come from `el
 
 ### 6.4 Identifiers in the hub
 
-User identifiers are spelled as in JavaScript. `num`, `bool`, `str`, `dyn`, `dict` are keywords only in type position and `fn`, `fresh` only at the positions shown above, so a JavaScript variable named `str` needs no escape. `using` is a keyword only where JavaScript reads it as one: at the start of a statement, with a name after it on the same line. A user *type* named like a hub type keyword takes one trailing underscore, by the same closure rule as section 10.3 *(default)*.
+User identifiers are spelled as in JavaScript. A hub word is a keyword only where the reader of section 8.1 looks for it, so a JavaScript variable named `str`, `num` or `fn` needs no escape.
+
+- `num`, `bool`, `str`, `dyn`, `dict` are keywords in type position, and `obj` after a narrowing `!`.
+- `fn` is a keyword at the start of a statement in front of a name, and at the start of a class or interface member in front of a member name. `fresh` is one directly after `for`.
+- `dyn` is a keyword directly in front of `(` where an operand starts. This is the one place where a hub word and a JavaScript identifier collide: the call `dyn(41)` of a user function named `dyn` is the hub text of the injection mark, and `erase` turns it into `41` (theorem `h01_dyn_collision`, section 23.5). The strict domain therefore refuses a variable, a parameter or a function named `dyn` (section 11). A *member* named `dyn` is unaffected: a name after `.` is never read as a mark.
+- `using` is a keyword only where JavaScript reads it as one: at the start of a statement, with a name after it on the same line.
+
+A user *type* whose name is `num`, `bool`, `str`, `dyn`, `dict` or `obj`, or one of these followed by underscores, takes one more underscore in the hub *(default)*: `class num` is `class num_`. `obj` belongs to the set because `x!obj` is the narrowing tag of an object value, and a class of that name would give `x!obj` a second meaning. The rule applies in type position only: the declared name, annotations, `extends` and `implements`, the name after `new` and after `instanceof`.
 
 ## 7. Worked example
 
@@ -298,6 +305,56 @@ Five kinds of mark come from analysis; everything else is token respelling.
 | `dyn(…)`, `dict{`, `@instanceof` | the static types on both sides of a tier crossing |
 
 `override` is not inferred. The JavaScript source must write it (TypeScript's `override` modifier), the checker verifies it, and the lens maps it token for token (section 14). `static`, `get`, `set`, `interface` and `implements` are ordinary tokens in the same way: the source writes them, and the class features of Q18 add no mark. Neither do `using` and `[Symbol.dispose]` *(owner, Q23)*, nor `readonly`, `abstract` and private names *(owner, Q26)*. The scaffold of the C# file is not an input of `elaborate` either: `respell` computes its alias lines from the function-type atoms and the `type` declarations of the hub text.
+
+### 8.1 How a hub text is read without types
+
+`erase` is the definition of how a hub text relates to a JavaScript text, so it has to be exact. It is not a token-by-token substitution: `->` stands for a return-type colon in one place and for the arrow of a function type in another, `fn` is a keyword, a member marker or a plain name, and `Point{` is a literal mark in an expression and a type in front of a body in `fn f() -> Point{`. The reader below decides each case from syntax alone. It is the function `scan` of the Lean model `phase7-ir-lens/lean/JsBjsLens.lean`; section 23.5 says what was proved about it and what it was run on.
+
+**Lexemes.** Both texts are cut by one lexer into whitespace runs, line terminators, line comments, block comments, words, numbers, strings and punctuators. A byte order mark is a lexeme of its own and may only come first. The punctuators of more than one character are `===`, `!==`, `<<=`, `==`, `!=`, `=>`, `->`, `<<`, `<=`, `++`, `--`, `&&` and `||`, longest first. `>` is always one lexeme, so that a type may end in `>>` and a type may be followed directly by `=` or `=>`. A word starts with a letter, `_`, `$`, `#` or a byte above 127. These lexemes are finer than ECMAScript tokens in places (`>>>` is three lexemes) and coarser in none that a rule touches.
+
+**The reader** walks the lexemes once. It keeps a stack of the open brackets with the kind of each (parameter list, grouping or call, control head, `dyn(` mark, block, class body, record type, record literal, square bracket) and a few facts about the last two tokens. Its answer is an edit script: keep, delete or insert, one entry per lexeme.
+
+| Hub lexemes | Read as | Where | Edit |
+|---|---|---|---|
+| `fn`, a gap, a name | function declaration | at the start of a statement, at top level or in a block | `fn` becomes `function` |
+| `fn␣` and a member name or `[` | member marker | at the start of a class or interface member, after its modifiers | deleted with its space |
+| `)␣->␣T` | return type | the `)` closes a parameter list | the first space and `->` become `:`; `T` is respelled |
+| `(…)␣->␣T` | function type | inside a type atom | `->` becomes `=>` |
+| a word | type name | in type position: after an annotation colon, in a return type, in a `type` declaration, in a class header, after `new` and after `instanceof` | section 6.1, and the underscore rule of section 6.4 |
+| `==`, `!=` | equality | everywhere | `===`, `!==` |
+| `<T>[` | array literal mark | where an operand starts | `<T>` deleted |
+| a word and `{` | record or dynamic object literal mark | where an operand starts, but not at the start of a statement and not after `=>` | the word deleted |
+| `dyn(` … `)` | injection mark | where an operand starts | `dyn(` and its `)` deleted |
+| a word, `!`, optionally a word | narrowing mark | the first word is not a keyword | `!` and the tag deleted |
+| `@` and a word | builtin member, `@instanceof` | after `.`, or in front of `instanceof` | `@` deleted |
+| `for␣fresh`, a gap, `(` | fresh loop | | the space and `fresh` deleted |
+
+- *A parameter list* is the `(` after `fn name`, after `constructor`, and a `(` where an operand starts whose matching `)` is followed by `␣->␣`: every arrow function of the strict domain writes its return type.
+- *An annotation colon* is a `:` directly inside a parameter list, a record type or a class body outside an initializer, and the `:` after the name of a `let`, `const` or `using` binding. A type atom follows, in its one spelling. Every other `:` is kept as it is.
+- *A member name* is the word after `.`, after `.@` and after the member marker, and the key of a record literal. It is never read as a keyword or as a mark, so `o.dyn(1)`, `o.fn` and `{ type: 1 }` are ordinary.
+- *An operand starts* after an operator, an opening bracket, a comma, a keyword such as `return`, the `)` of a control head, and the `}` of a block. It does not start after a name, a literal, the `)` of a call or grouping, `]`, or the `}` of a record literal.
+
+The reader refuses a text with a JavaScript spelling the hub respells (`function`, `===`, `!==`, `number`, a `:` after a parameter list), a literal bracket without its mark, a rigid slot that holds anything but its fixed content, a type atom followed by a token that cannot follow it, `->` or `@` anywhere else, and unbalanced brackets.
+
+**Three checks stand between the reader and the result**, and they are what the conservation laws of section 5 rest on, whatever the reader does (theorems T05 to T07 hold for every reader):
+
+1. *reads*: the script reads exactly the lexemes of the hub text;
+2. *edits*: it inserts and deletes nothing but words and punctuators without a line terminator, and single spaces, so a comment, a line terminator, a string or a number can only be kept;
+3. *relex*: the text it writes lexes into exactly the lexemes it wrote, so no two tokens fuse on the JavaScript side.
+
+The same reader is the hub's own first step: the meaning of a hub text is the meaning the frontend gives its erasure, with the marks as claims that the type checker verifies. Leg R reads the hub with the same lexer and the same bracket kinds.
+
+### 8.2 Token fusion
+
+`elaborate` inserts a mark next to a token and copies the gap between them, which may be empty. The hub text must still be cut into the lexemes that were meant. Three insertions can fuse with a neighbour, and in each the reader then sees something else and refuses (theorems `h02` to `h04`):
+
+| JavaScript | Hub text by the rules | What the lexer sees |
+|---|---|---|
+| `a<[1, 2].length` | `a<<num>[1, 2].@length` | `<<`, a shift |
+| `return{ x: 1 }`, `return(v)` where the operand is injected into the dynamic tier | `returnPoint{ x: 1 }`, `returndyn((v))` | one word |
+| `x===y` where `x` is a narrowed read | `x!==y` | `!==`, which the hub does not have |
+
+The strict domain refuses these three spellings on the JavaScript side (section 11). One space resolves each, and `normalize` adds it. No other insertion and no respelling of section 6.2 can fuse: a mark that starts or ends with a punctuator meets no punctuator it could extend, the respelled words stay words, and the slots around `->` are rigid spaces. Should a case have been overlooked, the gate `erase(elaborate(js)) == js` refuses it, because `erase` reads the bytes and not the tokens that were meant.
 
 ## 9. Leg R: `BJS <=> C#-S`
 
@@ -440,6 +497,16 @@ The strict domain is the set of JavaScript programs the lens accepts. A program 
 | Keys of a dynamic object literal | a quoted key that is an identifier (`{ "a": 1 }`), a numeric key |
 | No trailing comma in parameter and argument lists | `f(a, b,)`. A trailing comma in an array or record literal is hosted, because C# initializers allow one |
 | Commas are present | `f(a b)`, `[1 2]`: accepted by today's parser, a frontend defect *(owner, Q15)* |
+
+**The hub cannot host it.** Each row is backed by a theorem about the reader of section 8.1 (section 23.5).
+
+| Refused in JavaScript | Why |
+|---|---|
+| A variable, a parameter or a function named `dyn` | its call `dyn(…)` is the hub text of the injection mark, and `erase` would delete it (`h01_dyn_collision`) |
+| `<` directly in front of an array literal: `a<[1, 2].length` | the mark fuses with it into `<<` (`h02_fusion_shift`) |
+| A keyword directly in front of a record literal, of a dynamic object literal, or of an operand that is injected into the dynamic tier: `return{ x: 1 }`, `return(v)` | the mark fuses with the keyword into one word (`h04_fusion_keyword`) |
+| A narrowed read directly in front of `===`: `x===y` | the mark fuses with `==` into `!==` (`h03_fusion_narrow_equal`) |
+| A type named `number`, `boolean`, `string`, `unknown`, `Record` or `Array` | each has a hub spelling of its own; TypeScript refuses most of them as well |
 
 **C# cannot host it.** Each row is backed by a compiler diagnostic or an observed behaviour (section 23.3).
 
@@ -957,6 +1024,7 @@ And for Q26 to Q29. Several of these still compile and run unchanged, so only th
 ## 21. Z3, Lean, differential execution, A/B
 
 - **Z3.** New meta-theorems under the existing four-gate protocol (`Q1` soundness with a complete unsat core, `Q2` per-branch non-vacuity, `Q3` discriminability with a witness, `Q4` coupling to the live Rust validator). Candidates: the identifier escape and the trailing-underscore rule are injective on bounded strings and avoid the reserved sets; the slot assignment of every rule is an order-preserving bijection on free slots; the scaffold rule for line terminator and BOM is invertible; dealing a list of parameter names out to the function types of a target in pre-order, by their parameter counts, is injective; `JsBits` operators equal the ECMAScript operators; the `for fresh` pattern equals the per-iteration environment for bounded iteration counts; comment blanking preserves the token classification.
+- **Lean, leg E.** `phase7-ir-lens/lean/JsBjsLens.lean` exists (section 23.5): a concrete model of the lexer, of the type-blind reader of section 8.1 and of the two gated directions of `JS <=> BJS`, with the elaborator as untrusted advice. It is the first of the standalone modules; `make verify` and the CI `lean` job check it.
 - **Lean, standalone.** `phase7-ir-lens/HubLens.lean` over an abstract document (`gaps`, `tokens`) and an abstract rule table: if every rule's slot map is an order-preserving bijection on free slots and the cluster grammar is deterministic, the induced maps are mutually inverse and conserve the free gaps in order. Corollaries: comment conservation, trivia independence, no sidecar. A second module states the soundness of the collection checker (18.4). A third states the exit-path lowering of `using` (section 14.4) over the structured statements of `JS-MIR`: on every path that leaves a scope without a trap, each disposer declared so far runs exactly once, in reverse order.
 - **Lean package.** `babel-js-lean` gains an executable model of `erase` and of both respellers for the first-version rule table, pinned theorems, poison tests, and vectors for the live Rust-to-Lean bridge.
 - **Differential execution.** The compiled C#-S text becomes a fifth engine next to Node.js, the interpreter, Clang++ and the MIR-shaped .NET build. A fuzzer over the strict domain generates layout as well as programs: comments in every free slot, mixed line terminators, a BOM, a missing final newline.
@@ -1008,8 +1076,9 @@ Everything in this section ran on one Windows 11 host on 2026-12-26 and can be r
 | `babel-js` | debug build of commit `61b66ff` | `babel-js run`: the reference interpreter. Z3 is absent on this host, so every function ran on its unoptimized baseline |
 | .NET SDK | 11.0.101; the examples target `net9.0`, `LangVersion` 13.0, `RollForward=LatestMajor`, and ran on runtime 11.0.1 | compiles and runs the C#-S files with the prototype prelude |
 | Perl, `cmp`, Bash | 5.44.0, GNU diffutils 3.12, 5.3.20 | the transcription scripts and byte comparison |
+| Lean | 4.16.0 (`x86_64-w64-windows-gnu`, commit `128a1e6b0a82`), the release archive of `leanprover/lean4` unpacked under `build/tools/`, which git ignores | checks the model of section 23.5 and runs it on the stored files |
 
-Absent on this host: Node.js, Z3, a C++ compiler, Lean, `make`. No Node oracle, no Z3 query, no Lean check and no `make verify` stands behind this document.
+Absent on this host: Node.js, Z3, a C++ compiler, `make`. No Node oracle, no Z3 query and no `make verify` stands behind this document. Lean stands behind section 23.5 only.
 
 ### 23.2 The 178 checks
 
@@ -1128,13 +1197,47 @@ Run in this session with the same `babel-js` build.
 - `type Meters = number;`, an alias of a record (`type Origin = Point;`) and a function type inside a function type are all accepted today: three small programs print 42, 12 and 42. Today's footer lens converts each of them to C# and back byte for byte (`compile --roundtrip`, then `reverse`, at `tier=baseline`), and the alias names appear nowhere in the C# text it writes: they travel in the payload. A zero-sidecar lens has to host them in the C# text, which is what Q27 decided. The JavaScript of the type-alias example runs on this frontend as it stands. A union type is not accepted (`Expected Semi, found '|'`), so optionals are new to the frontend.
 - The parser has no `throw`, `try`, `catch` or `finally`; the words are reserved and nothing else. The Node.js wrapper ends a trap with `process.exit(101)` and turns an engine `RangeError` into exit code 102 by catching it at the top level. Section 14.4 depends on both facts.
 
+### 23.5 The Lean model of leg E
+
+`phase7-ir-lens/lean/JsBjsLens.lean` is one standalone module of Core Lean 4 (`Init` only, no declared axiom, no proof hole). `lean` checks it in about ten seconds, and step 7 of `check.sh` repeats what this section reports.
+
+**What the module defines.** A text is a list of code units. `lex` cuts it into the lexemes of section 8.1. `scan` is the type-blind reader of section 8.1: it answers with an edit script (keep, insert, delete) or refuses. `erase` accepts the script only behind the three checks of section 8.1. `toBjs` and `toJs` are the two directions of the leg for an arbitrary function `adv` from JavaScript text to hub text, which stands for `elaborate`: `toBjs` accepts `adv j` only if `erase` gives `j` back, and `toJs` accepts `erase b` only if `adv` gives `b` back.
+
+**What it proves.** 42 theorems. `#print axioms` reports no axiom for 26 of them, `propext` for 13, and `propext` with `Quot.sound` for 3.
+
+| Theorems | Statement |
+|---|---|
+| T01 | lexing loses nothing: the lexemes of a text, concatenated, are the text |
+| T02 to T04 | an edit script that passes the edit check conserves comments and line terminators in order, string and number literals in order, and the number of line terminators |
+| T05 to T07 | the same for every result of erasure, **for every reader**: the three checks give it, not `scan` |
+| T08 to T12 | **for every elaborator**: `JS -> BJS -> JS` and `BJS -> JS -> BJS` are the identity on bytes, the two directions are inverse partial functions, and each is injective |
+| T13 | an accepted conversion conserves line terminators, comments and literals, whatever the elaborator proposed |
+| T14 to T16 | inverse partial functions compose, so leg E followed by any second leg with the same property gives both composites of Core Principle 6 |
+| W01 to W12 | witnesses, by kernel evaluation: one hub text and its erasure for every respelling of section 6.2 and every mark of section 6.3, a text with a byte order mark, comments, tabs and CR LF, and an elaborator for which the premises of T08 and T09 hold |
+| F01 to F06 | faults: for each of the three checks a hostile reader that the full checks refuse and that is accepted once exactly that check is off; for each gate an elaborator that is accepted once the gate is off; and `erase` alone cannot tell two hub texts apart that differ in a mark |
+| H01 to H08 | hazards: the `dyn(` collision, the three token fusions of section 8.2, the rigid slots, unmarked literals, JavaScript spellings in hub text, second spellings of a type atom |
+
+**What it was run on.** The module ends in a small program: `lean --run JsBjsLens.lean a.js a.bjs …` erases each hub file and compares the result with the JavaScript file. All 16 stored pairs agree byte for byte: the eight samples, the three stress files, and the five hand-written examples of `probes/`. This is the first time a tool read the hand-written hub forms.
+
+The same binary checked the 21 standalone proof modules of Phases 0 to 6 on this host (`lean <file>`, exit code 0 for each, 142 seconds in all). Until then no Lean proof of this repository had been run on the authoring host.
+
+**What the model does not show.**
+
+- *Completeness.* Nothing proves that `scan` reads the hub text of every program of the strict domain. The evidence is the witnesses and the 16 files.
+- *Agreement with the frontend.* Nothing relates the brackets and positions `scan` assumes to the parse of the JavaScript frontend. The theorems are about bytes and lexemes.
+- *`elaborate`.* It is not modelled: it is the arbitrary function `adv`. What the theorems say holds for every such function, and says nothing about which programs a real `elaborate` accepts.
+- *The token law for a hostile reader.* The edit check lets a reader insert or delete any word, punctuator or single space. T05 to T07 therefore protect comments, line terminators, literals and all other white space from a wrong reader, and nothing else. That every edit of `scan` is an instance of a rule of section 6 is true by reading its definition, not by a theorem.
+- *Lexemes are not ECMAScript tokens.* `1e-5` is three lexemes, `>>=` is three, a regular-expression literal and a template literal are not lexemes at all (the frontend refuses both).
+
 ## 24. What was not shown
 
 - **No lens exists.** The four scripts in `phase7-ir-lens/tools/` are regular-expression transcriptions of the rules that the eleven files exercise. They are type-blind and depend on two facts about their inputs: every literal initializes an annotated binding, and no user member is named `length` or `push`. They implement neither the identifier map nor the alias-name escapes nor carried literals. Of the scaffold they write and check the namespace line and the lines for function types; they know nothing of `type` aliases, of function types inside function types, or of classes.
 - **The whitespace half of `ZSG-2`** was not checked, because the scripts anchor on line starts.
 - **The five hand-written examples** (`probes/object_model.*`, `probes/class_features.*`, `probes/disposal.*`, `probes/class_extras.*`, `probes/type_aliases.*`). The three forms of each were written by hand, and a tool checked only the order of the comments and line conservation between the JavaScript and the C#. The C# forms compiled without warnings, and their 25, 18, 52, 13 and 6 output lines equal predictions written before the C# was built. Nothing yet tests that the mapping of these examples is invertible: a `readonly` deleted from the C# of the class-extras example, for instance, would pass every check of the script.
-  - For the first four, the JavaScript and the hub form were never parsed or run: the frontend has no classes, optionals, dynamic tier or `using`, and Node.js is absent. The predictions are from ECMAScript semantics.
-  - For the type-alias example, the JavaScript is accepted by today's frontend, and `babel-js run` prints the same six lines as the C#. Its hub form was not parsed by any tool.
+  - For the first four, the JavaScript was never parsed or run: the frontend has no classes, optionals, dynamic tier or `using`, and Node.js is absent. The predictions are from ECMAScript semantics.
+  - For the type-alias example, the JavaScript is accepted by today's frontend, and `babel-js run` prints the same six lines as the C#.
+  - The hub form of all five is read by the Lean model of leg E, which reproduces the JavaScript from it (section 23.5). No tool reads their hub form for leg R.
+- **Leg E beyond bytes.** The Lean model proves byte identity and conservation for every elaborator. It does not prove that the reader accepts every program of the strict domain, nor that it brackets a text the way the frontend parses it (section 23.5).
 - **`using` outside C#.** Three statements of section 14.4 rest on documentation and were not run: that `process.exit` in Node.js and `std::exit` in C++ run no pending disposer, that a stack overflow in .NET ends the process without running `finally`, and that an engine `RangeError` in Node.js runs the disposers of the scopes it passes. The exit-path lowering does not exist, and no Node.js of version 24 or later was available to run the JavaScript form.
 - **Rules marked C or D** in section 9 have no automated round-trip evidence. For the rules marked C, the C# form compiles and behaves as intended; that the mapping is invertible is argued in this document, not tested, and their slot assignments are not yet written out.
 - **Diagnostics** were observed with the compiler of SDK 11.0.101 at `LangVersion` 13.0. CI uses .NET 9, which the examples target but which was not available to run them here.

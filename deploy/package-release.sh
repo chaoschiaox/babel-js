@@ -23,6 +23,7 @@ cp "$REPO_ROOT/docs/verification-plan/demo/"*.lean "$STAGE_DIR/proofs/"
 cp "$REPO_ROOT/docs/verification-plan/phase0-implementation/"*.lean "$STAGE_DIR/proofs/"
 cp "$REPO_ROOT/docs/verification-plan/phase5-verification/"*.lean "$STAGE_DIR/proofs/"
 cp "$REPO_ROOT/docs/verification-plan/phase6-roundtrip/"*.lean "$STAGE_DIR/proofs/"
+cp "$REPO_ROOT/docs/verification-plan/phase7-ir-lens/lean/"*.lean "$STAGE_DIR/proofs/"
 cp "$REPO_ROOT/docs/verification-plan/ab-duel/"*.lean "$STAGE_DIR/proofs/"
 mkdir -p "$STAGE_DIR/proofs/babel-js-lean/BabelJs/Proofs"
 cp "$REPO_ROOT/docs/verification-plan/babel-js-lean/lean-toolchain" \

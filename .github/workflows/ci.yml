@@ -76,7 +76,7 @@ jobs:
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.16.0
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
-      - name: Typecheck all 21 standalone Lean 4 proof modules + Rattle babel-js-lean Proved & Recheck
+      - name: Typecheck all 22 standalone Lean 4 proof modules + Rattle babel-js-lean Proved & Recheck
         run: |
           for f in \
             docs/verification-plan/demo/ConstFold.lean \
@@ -86,6 +86,7 @@ jobs:
             docs/verification-plan/phase0-implementation/DCE-Complete.lean \
             docs/verification-plan/phase5-verification/JsMirRefinement.lean \
             docs/verification-plan/phase6-roundtrip/RoundtripBijection.lean \
+            docs/verification-plan/phase7-ir-lens/lean/JsBjsLens.lean \
             docs/verification-plan/ab-duel/Phase0TeamA.lean \
             docs/verification-plan/ab-duel/Phase0TeamB.lean \
             docs/verification-plan/ab-duel/Phase1TeamA.lean \

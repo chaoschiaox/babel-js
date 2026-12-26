@@ -101,10 +101,10 @@ JS bytes ── frontend::parse_program ──► JsProgram ── frontend::typ
 
 ### Proofs (`docs/verification-plan/`)
 
-- Standalone Core Lean 4 modules (`demo/`, `phase0-implementation/`, `phase5-verification/`, `phase6-roundtrip/`, `ab-duel/Phase<N>Team{A,B}.lean`), each checked alone with `lean <file>`.
+- Standalone Core Lean 4 modules (`demo/`, `phase0-implementation/`, `phase5-verification/`, `phase6-roundtrip/`, `phase7-ir-lens/lean/`, `ab-duel/Phase<N>Team{A,B}.lean`), each checked alone with `lean <file>`.
 - `babel-js-lean/` — a dependency-free Lake package: `Model`, `Validator`, pinned theorems (`Theorems`, `Converse`), the compile-time audit `Proofs/Proved.lean`, the standalone replay and poison tests `Recheck.lean` (`babel-js-recheck`), and the batch oracle `Main.lean` (`babel-js-live`) that the Rust bridge drives. Its trust boundary is written down in `babel-js-lean/TRUST.md`.
 - `antt-roundtrip/` — the AnTT proof; its project file mounts libraries from the original author's machine.
-- `07-hub-ir-zero-sidecar-lens.md` and `phase7-ir-lens/` — **a design proposal, not implemented**: a textual hub form (`BJS`) and a zero-sidecar `JS <=> BJS <=> C# 13` lens meant to replace the C# footer lens. Nothing under `sources/` reads them, `make verify` does not run `phase7-ir-lens/check.sh` (design-stage evidence: perl, `cmp`, and `dotnet` when present), and Core Principle 6 keeps its wording until that lens exists and is gated. Section 2 of the document lists the owner's decisions; section 23 says what was executed.
+- `07-hub-ir-zero-sidecar-lens.md` and `phase7-ir-lens/` — **a design proposal, not implemented**: a textual hub form (`BJS`) and a zero-sidecar `JS <=> BJS <=> C# 13` lens meant to replace the C# footer lens. Nothing under `sources/` reads them, `make verify` does not run `phase7-ir-lens/check.sh` (design-stage evidence: perl, `cmp`, and `dotnet` and Lean when present), and Core Principle 6 keeps its wording until that lens exists and is gated. The one part `make verify` and CI do check is `phase7-ir-lens/lean/JsBjsLens.lean`, a Lean model of the `JS <=> BJS` leg: its theorems hold for every untrusted elaborator, but they are about a model of a design, and neither completeness of its reader nor agreement with the frontend's parse is proved. Section 2 of the document lists the owner's decisions; section 23 says what was executed.
 
 `PROJECT-STRUCTURE.md` has the complete file map.
 

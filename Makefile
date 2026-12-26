@@ -52,7 +52,7 @@ verify: build
 	@! grep -rn --include="*.lean" -w "sorry" docs/verification-plan/
 	@if command -v lean >/dev/null 2>&1; then \
 		set -e; \
-		echo "Running Lean 4 kernel on all 21 standalone proof modules (7 core + 14 fable A/B duels)..."; \
+		echo "Running Lean 4 kernel on all 22 standalone proof modules (8 core + 14 fable A/B duels)..."; \
 		for f in \
 			docs/verification-plan/demo/ConstFold.lean \
 			docs/verification-plan/demo/BugDemo.lean \
@@ -61,6 +61,7 @@ verify: build
 			docs/verification-plan/phase0-implementation/DCE-Complete.lean \
 			docs/verification-plan/phase5-verification/JsMirRefinement.lean \
 			docs/verification-plan/phase6-roundtrip/RoundtripBijection.lean \
+			docs/verification-plan/phase7-ir-lens/lean/JsBjsLens.lean \
 			docs/verification-plan/ab-duel/Phase0TeamA.lean \
 			docs/verification-plan/ab-duel/Phase0TeamB.lean \
 			docs/verification-plan/ab-duel/Phase1TeamA.lean \
@@ -77,7 +78,7 @@ verify: build
 			docs/verification-plan/ab-duel/Phase6TeamB.lean; do \
 			ELAN_TOOLCHAIN=leanprover/lean4:v4.16.0 lean "$$f" >/dev/null; \
 		done; \
-		echo "✓ All 21 standalone Lean 4 proof modules kernel-verified"; \
+		echo "✓ All 22 standalone Lean 4 proof modules kernel-verified"; \
 		if command -v lake >/dev/null 2>&1; then \
 			echo "Building Rattle-methodology babel-js-lean package (Proved.lean + 307-poison Recheck binary)..."; \
 			if [ "$$(uname -s)" = "Darwin" ] && [ -x /usr/bin/clang ]; then \

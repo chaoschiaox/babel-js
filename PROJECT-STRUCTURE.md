@@ -111,7 +111,7 @@ docs/
 │   │   └── JsMirRefinement.lean # Closures, heap, `ToInt32` `bv_decide`, Rattle `IsCompiledFrom` (0 sorry)
 │   ├── phase6-roundtrip/
 │   │   └── RoundtripBijection.lean # `compact.rt`, lossless CST, pool-coupled `JS <-> C++20/C#13` bijection (0 sorry)
-│   └── phase7-ir-lens/       # Design-stage checked examples for `07-hub-ir-zero-sidecar-lens.md` (`check.sh`, prototype C# prelude, samples in three forms, hazard probes; no Lean, not built by `make`)
+│   └── phase7-ir-lens/       # Design-stage checked examples for `07-hub-ir-zero-sidecar-lens.md` (`check.sh`, prototype C# prelude, samples in three forms, hazard probes, and `lean/JsBjsLens.lean`, the Lean 4 model of the `JS <=> BJS` leg, which `make verify` checks; `check.sh` itself is not run by `make`)
 ├── wiki/                     # 52 cross-linked synthesis pages (`analyses/`, `concepts/`, `entities/`, `sources/`)
 └── raw/                      # 30 audited raw research documents (`converters/`, `formal-verification/`) plus 6 lifetime-management documents of 2026-12-26 (`lifetime-management/`)
 ```

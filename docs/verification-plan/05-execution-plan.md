@@ -7,7 +7,7 @@
 
 ## Overview of the Seven Executed Phases
 
-Each phase builds strictly on the verified foundation of the previous phase, pairing `#![forbid(unsafe_code)]` Rust code in `sources/src/`, Core Lean 4 metatheory (`21` modules = `7` core + `14` `fable` A/B duels, `0 sorry`s) in `docs/verification-plan/`, live Z3 `5.5.0` SMT verification, and executable binary demonstrations (`phase0`..`phase6` and `babel-js`).
+Each phase builds strictly on the verified foundation of the previous phase, pairing `#![forbid(unsafe_code)]` Rust code in `sources/src/`, Core Lean 4 metatheory (`22` modules = `8` core + `14` `fable` A/B duels, `0 sorry`s) in `docs/verification-plan/`, live Z3 `5.5.0` SMT verification, and executable binary demonstrations (`phase0`..`phase6` and `babel-js`).
 
 | Phase | Binary Target | Core Capability Delivered | Formal Verification Gate | Status |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Each phase builds strictly on the verified foundation of the previous phase, pai
 ```bash
 make build          # Build release binaries (`babel-js`, `phase0`..`phase6`) into `build/artifacts/`
 make test           # Run unit, integration, and `proptest` property-based tests
-make verify         # Check all 21 Lean 4 proofs + live Z3 + 4-way + Phase 6 round-trip + A/B duel gate
+make verify         # Check all 22 Lean 4 proofs + live Z3 + 4-way + Phase 6 round-trip + A/B duel gate
 ./build/artifacts/babel-js ab-duel  # Run Dual-Agent A/B Team Prover vs. Adversary duels (Phase 0..6)
 make run-phase0     # Execute Phase 0 demo
 make run-phase1     # Execute Phase 1 (functions & closures) demo
